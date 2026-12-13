@@ -90,6 +90,7 @@ fun MiniPlayer(
     tabletDock: Boolean = false,
     tabletCompressed: Boolean = false,
     tabletCompression: Float = if (tabletCompressed) 1f else 0f,
+    foldingChrome: Boolean = false,
     onOpen: () -> Unit,
 ) {
     val pc = LocalContainer.current.player
@@ -141,8 +142,11 @@ fun MiniPlayer(
         MiniPlayerStyle.PILL -> RoundedCornerShape(50)
     }
     val morph = compactProgress.coerceIn(0f, 1f)
-    val artSize = if (tabletDock) 40.dp else (if (chromeHeight != null && !settings.view.miniLargeCover) 40.dp else miniArtSize(style, settings.view.miniLargeCover)) - 4.dp * morph
-    val artShape = if (style == MiniPlayerStyle.PILL && chromeHeight != null && !tabletDock) ui.shape(8.dp) else if (style == MiniPlayerStyle.PILL) ui.smallArt else if (bar) ui.smallArt else ui.shape(9.dp)
+    val artSize = if (tabletDock) 40.dp else if (foldingChrome) {
+        val expanded = if (settings.view.miniLargeCover) 44.dp else 40.dp
+        (expanded + (32.dp - expanded) * morph).coerceAtMost((height - 8.dp).coerceAtLeast(1.dp))
+    } else (if (chromeHeight != null && !settings.view.miniLargeCover) 40.dp else miniArtSize(style, settings.view.miniLargeCover)) - 4.dp * morph
+    val artShape = if (foldingChrome) ui.shape(8.dp - 2.dp * morph) else if (style == MiniPlayerStyle.PILL && chromeHeight != null && !tabletDock) ui.shape(8.dp) else if (style == MiniPlayerStyle.PILL) ui.smallArt else if (bar) ui.smallArt else ui.shape(9.dp)
     // The shown song's length with its shown place (the chosen song's during a skip-blend, Q0), not the one fading out's.
     fun fraction() = (position.value.toFloat() / pc.shownDuration.coerceAtLeast(1)).coerceIn(0f, 1f)
     val dark = com.prism.music.ui.theme.LocalIsDark.current
@@ -270,7 +274,7 @@ fun MiniPlayer(
                 .padding(start = if (style == MiniPlayerStyle.PILL) 12.dp - 4.dp * morph else if (bar) (if (settings.view.miniLargeCover) 8.dp else 16.dp) else 8.dp, end = if (style == MiniPlayerStyle.PILL) 8.dp - 4.dp * morph else if (bar) 8.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(com.prism.music.data.PlaylistCovers.artOf(s), with(CoverFlight) { Modifier.size(artSize).then(if (tabletDock) Modifier.tabletCapsuleClick("Open player", onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).testTag("miniCover").miniCover(ui.r(if (style == MiniPlayerStyle.SLIM) 9.dp else 10.dp)).graphicsLayer { alpha = if (flying) 0f else 1f } }, artShape, size = 226)
+            Artwork(com.prism.music.data.PlaylistCovers.artOf(s), with(CoverFlight) { Modifier.size(artSize).then(if (tabletDock) Modifier.tabletCapsuleClick("Open player", onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).testTag("miniCover").miniCover(ui.r(if (foldingChrome) 8.dp - 2.dp * morph else if (style == MiniPlayerStyle.SLIM) 9.dp else 10.dp)).graphicsLayer { alpha = if (flying) 0f else 1f } }, artShape, size = 226)
             Spacer(Modifier.width(if (tabletDock) 12.dp - 6.dp * tabletCompression.coerceIn(0f, 1f) else 10.dp - 4.dp * morph))
             AnimatedContent(
                 s,
@@ -290,10 +294,20 @@ fun MiniPlayer(
                         PlayerMarquee(song.title, MaterialTheme.typography.titleSmall, scheme.onSurface, !settings.reduceMotion)
                         PlayerMarquee(song.artistText, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant, !settings.reduceMotion, delayMs = 5000)
                     } else {
-                        MiniFadingText(song.title, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), scheme.onSurface)
-                        if (style != MiniPlayerStyle.SLIM || song.artistText.isNotBlank()) MiniFadingText(
-                            song.artistText, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant,
-                        )
+                        MiniFadingText(song.title, if (foldingChrome) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), scheme.onSurface)
+                        if (style != MiniPlayerStyle.SLIM || song.artistText.isNotBlank()) {
+                            if (foldingChrome) {
+                                // Auris retains title size and removes the secondary line as the
+                                // accessory folds inline. Keep the same artwork and title node.
+                                val artistHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
+                                    MaterialTheme.typography.bodySmall.lineHeight.toDp()
+                                }.coerceAtLeast(16.dp)
+                                if (morph < .999f) Box(Modifier.height(artistHeight * (1f - morph)).clipToBounds()
+                                    .graphicsLayer { alpha = (1f - morph * 1.5f).coerceIn(0f, 1f) }) {
+                                    MiniFadingText(song.artistText, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant)
+                                }
+                            } else MiniFadingText(song.artistText, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
@@ -309,7 +323,7 @@ fun MiniPlayer(
                     contentAlignment = Alignment.Center,
                 ) {
                     Crossfade(playing, animationSpec = if (settings.reduceMotion) snap() else tween(140), label = "miniTransport") { active ->
-                        Icon(if (active) PrismIcons.Pause else PrismIcons.Play, null, Modifier.size(if (tabletDock) 24.dp else 30.dp), tint = scheme.onSurface)
+                        Icon(if (active) PrismIcons.Pause else PrismIcons.Play, null, Modifier.size(if (tabletDock) 24.dp else if (foldingChrome) 32.dp - 8.dp * morph else 30.dp), tint = scheme.onSurface)
                     }
                 }
             } else {

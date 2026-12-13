@@ -725,7 +725,10 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         val compactChrome = compactEligible && barCompact
         LaunchedEffect(settings.navHideOnScroll) { if (!settings.navHideOnScroll) barCompact = false }
         val chromeMotion = if (settings.reduceMotion) snap<Float>() else spring<Float>(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)
-        val compactProgress = animateFloatAsState(if (compactChrome) 1f else 0f, chromeMotion, label = "chromeCompact")
+        // Auris uses distinct fold and unfold timing. Keep one root-owned progress for all consumers.
+        val foldMotion = if (settings.reduceMotion || settings.navStyle != NavBarStyle.FLOATING) chromeMotion else tween<Float>(
+            durationMillis = if (compactChrome) 560 else 470, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+        val compactProgress = animateFloatAsState(if (compactChrome) 1f else 0f, foldMotion, label = "chromeCompact")
         val searchAnimated = animateFloatAsState(if (searchChrome) 1f else 0f,
             if (tabletLayout && !settings.reduceMotion) spring(dampingRatio = .84f, stiffness = Spring.StiffnessMediumLow) else chromeMotion, label = "chromeSearch")
         val searchBack = remember { androidx.compose.animation.core.Animatable(1f) }
@@ -735,19 +738,23 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
             if (searchTracking) searchBack.value else searchRouteExit?.value ?: searchAnimated.value
         } }
         val miniProgress = animateFloatAsState(if (chromeSong) 1f else 0f, chromeMotion, label = "chromeMini")
+        val keyboardProgress = animateFloatAsState(if (sharedSearch && searchActive && keyboardVisible) 1f else 0f,
+            chromeMotion, label = "chromeKeyboard")
         // Same motion and geometry as the visible chrome. Read the animated values only in the consuming page.
-        val bottomPadding by remember(navInset, useRail, tabletLayout, tabletBottomRoom, settings.navStyle, settings.navBarSize, settings.miniPlayerStyle, song != null, inSession, compactProgress, searchProgress, miniProgress) {
+        val bottomPadding by remember(navInset, useRail, tabletLayout, tabletBottomRoom, settings.navStyle, settings.navBarSize, settings.miniPlayerStyle, song != null, inSession, compactProgress, searchProgress, miniProgress, keyboardProgress) {
             derivedStateOf {
                 (if (tabletLayout) 0.dp else navInset) + (if (tabletLayout) tabletBottomRoom else if (!useRail && settings.navStyle == NavBarStyle.FLOATING) {
-                    PrismChromeGeometry.bounds(360f, compactProgress.value, searchProgress.value, miniProgress.value).height.dp + 12.dp
+                    PrismChromeGeometry.bounds(360f, compactProgress.value, searchProgress.value, miniProgress.value, keyboardProgress.value).height.dp + 12.dp
                 } else {
                     (if (useRail) 16.dp else navHeight(settings.navStyle, settings.navBarSize) + (if (settings.navStyle == NavBarStyle.DOCKED) 0.dp else 16.dp)) +
                         (if (song != null) miniHeight(settings.miniPlayerStyle) + 8.dp else 0.dp)
                 }) + (if (inSession) 42.dp else 0.dp)
             }
         }
-        val searchBodyPadding by animateDpAsState(if (chromeSong) 144.dp else 80.dp,
-            if (settings.reduceMotion) snap() else spring(dampingRatio = .9f, stiffness = Spring.StiffnessMediumLow), label = "searchInsets")
+        val searchBodyPadding by remember(compactProgress, searchProgress, miniProgress, keyboardProgress, inSession) {
+            derivedStateOf { PrismChromeGeometry.bounds(360f, compactProgress.value, searchProgress.value,
+                miniProgress.value, keyboardProgress.value).height.dp + 12.dp + if (inSession) 42.dp else 0.dp }
+        }
         val activateSearch: (Boolean) -> Unit = { voice ->
             searchVoice = voice
             searchFocus = !voice
@@ -792,7 +799,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
 
         // Reuse Prism's root nested-scroll connection for all browsing containers. Only consumed
         // user input counts: flings, overscroll, programmatic scroll and layout changes do not.
-        val scrollContractThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+        val scrollContractThreshold = with(androidx.compose.ui.platform.LocalDensity.current) { (if (settings.navStyle == NavBarStyle.FLOATING) 50.dp else 28.dp).toPx() }
         val scrollDirection = remember(scrollContractThreshold) { PrismScrollDirection(scrollContractThreshold) }
         val browsing = route != null && !route.startsWith("settings") && route !in listOf(
             Routes.EQ, Routes.BACKGROUNDS, Routes.LOOK_SCAN, Routes.BLEND_SCAN, Routes.ACCOUNT,
@@ -1182,12 +1189,12 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                     }
                   }
                     if (edgeEnabled) {
-                        val edgeHeight = if (useRail) tabletEdgeHeight else com.prism.music.ui.theme.ChromeEdgeHeight(compactProgress, searchProgress, miniProgress, edgeInset, inSession && route != Routes.TOGETHER)
+                        val edgeHeight = if (useRail) tabletEdgeHeight else com.prism.music.ui.theme.ChromeEdgeHeight(compactProgress, searchProgress, miniProgress, keyboardProgress, edgeInset, inSession && route != Routes.TOGETHER)
                         com.prism.music.ui.theme.ChromeEdgeTint(rootAppearance.background, edgeHeight, Modifier.align(Alignment.BottomCenter).then(edgeModifier).then(edgeBounds))
                     }
                 }
                 if (edgeEnabled && !playerCover.hides && !settings.performanceMode && com.prism.music.ui.theme.glassSamplesThePage(settings)) {
-                    val edgeHeight = if (useRail) tabletEdgeHeight else com.prism.music.ui.theme.ChromeEdgeHeight(compactProgress, searchProgress, miniProgress, edgeInset, inSession && route != Routes.TOGETHER)
+                    val edgeHeight = if (useRail) tabletEdgeHeight else com.prism.music.ui.theme.ChromeEdgeHeight(compactProgress, searchProgress, miniProgress, keyboardProgress, edgeInset, inSession && route != Routes.TOGETHER)
                     com.prism.music.ui.theme.ChromeEdgeBlur(haze, edgeHeight, Modifier.align(Alignment.BottomCenter).then(edgeModifier).then(edgeBounds))
                 }
 
@@ -1354,7 +1361,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         // "Joined to the tab bar" (1.7.6): one piece of glass, the mini player on top of the tabs.
                         if (settings.navStyle == NavBarStyle.FLOATING) {
                             com.prism.music.ui.theme.AdaptiveGlassContent(rootAppearance.background.value) {
-                            PrismGlassChrome(tabs, activePrimary, settings, compactChrome, searchChrome, compactProgress, searchProgress, miniProgress,
+                            PrismGlassChrome(tabs, activePrimary, settings, compactChrome, searchChrome, compactProgress, searchProgress, miniProgress, keyboardProgress,
                                 onExpand = { scrollDirection.reset(); barCompact = false }, onSelect = selectTab,
                                 onSearch = { if (searchChrome) closeSearch() else searchExpanded = true }, onActivateSearch = activateSearch,
                                 onOpenPlayer = { playerOpen = true }, searchActive = searchActive,

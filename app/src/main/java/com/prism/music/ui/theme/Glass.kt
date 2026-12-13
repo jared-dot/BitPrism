@@ -201,7 +201,7 @@ fun GlassSurface(
     val shadowStrength = settings.view.glass.shadow
     val shadowTone = if (adaptive) rootTone?.value ?: (if (dark) 1f else 0f) else if (dark) 1f else 0f
     val externalAlpha = GlassMaterialPolicy.shadowAlpha(shadowStrength, shadowTone)
-    val surfaceBounds = if (navigationLens || elevation <= 0.dp || !refract) modifier else modifier.dropShadow(
+    val surfaceBounds = if (navigationLens || elevation <= 0.dp || !refract || hidden || externalAlpha <= 0f) modifier else modifier.dropShadow(
         shape, Shadow(radius = (elevation.value * 2f).coerceIn(3f, GlassMaterialPolicy.SHADOW_RADIUS_DP).dp, color = Color.Black.copy(alpha = externalAlpha),
             offset = DpOffset(0.dp, minOf(elevation, GlassMaterialPolicy.SHADOW_OFFSET_DP.dp)), spread = 0.dp),
     )
@@ -352,7 +352,7 @@ fun GlassSurface(
         Box(
             surfaceBounds
                 .clip(shape)
-                .hazeBlur(input = input, style = style, performanceMode = if (menuSurface) glassFidelity(blurDp) else frostedInput(thin))
+                .hazeBlur(input = input, style = style, performanceMode = if (menuSurface) glassFidelity(blurDp) else frostedInput(thin), expandLayerBounds = !menuSurface)
                 .rim(Color.White.copy(alpha = if (dark || onMedia) 0.18f else 0.55f), Color.White.copy(alpha = 0.03f), shape, all = refract),
             content = contentWithInk,
         )

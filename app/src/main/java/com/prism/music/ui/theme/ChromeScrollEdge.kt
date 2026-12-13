@@ -22,8 +22,8 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
 
 @Composable
-internal fun ChromeEdgeHeight(compact: State<Float>, search: State<Float>, mini: State<Float>, inset: Dp, session: Boolean): Dp =
-    ScrollOpticsPolicy.bottomHeight(PrismChromeGeometry.bounds(360f, compact.value, search.value, mini.value).height, inset.value, session).dp
+internal fun ChromeEdgeHeight(compact: State<Float>, search: State<Float>, mini: State<Float>, keyboard: State<Float>, inset: Dp, session: Boolean): Dp =
+    ScrollOpticsPolicy.bottomHeight(PrismChromeGeometry.bounds(360f, compact.value, search.value, mini.value, keyboard.value).height, inset.value, session).dp
 
 /** Drawn inside the already-owned page source, so floating optics see its neutral/adaptive color fade. */
 @Composable

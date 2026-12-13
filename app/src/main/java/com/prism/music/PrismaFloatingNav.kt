@@ -35,15 +35,15 @@ import com.prism.music.ui.Routes
 import com.prism.music.ui.theme.GlassSurface
 import com.prism.music.ui.theme.PrismIcons
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** Unclipped optical lens is a sibling of the glass capsule, never a child of its clipped surface. */
 @Composable
 internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, compact: Float, settings: AppSettings,
                                tint: Color, onSelect: (String) -> Unit, onExpand: (() -> Unit)? = null,
-                               compactTarget: Boolean = false, searchMorph: Float = 0f, searchInteractionBlocked: Boolean = false) {
-    val search = remember(tabs) { tabs.firstOrNull { it.route == Routes.SEARCH } }
-    val main = remember(tabs) { tabs.filterNot { it.route == Routes.SEARCH } }
+                               compactTarget: Boolean = false, searchMorph: Float = 0f, searchInteractionBlocked: Boolean = false,
+                               integratedSearch: Boolean = false, detachedSearchAlpha: Float = 0f, fullGroupWidth: Dp? = null) {
+    val search = remember(tabs, integratedSearch) { if (integratedSearch) null else tabs.firstOrNull { it.route == Routes.SEARCH } }
+    val main = remember(tabs, integratedSearch) { if (integratedSearch) tabs else tabs.filterNot { it.route == Routes.SEARCH } }
     val searching = search != null && route?.substringBefore('?') == Routes.SEARCH
     var previous by remember { mutableStateOf(main.firstOrNull()?.route) }
     LaunchedEffect(route, main) { main.firstOrNull { isSelected(it, route) }?.let { previous = it.route } }
@@ -87,23 +87,34 @@ internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, com
                 } else deformation.floatValue = 0f
             }
             BoxWithConstraints(Modifier.weight(1f).height(height)) {
+                val availableWidth = maxWidth
                 CompositionLocalProvider(com.prism.music.ui.theme.LocalAdaptiveGlassDark provides com.prism.music.ui.theme.LocalAdaptiveGlassDark.current) {
                 com.prism.music.ui.theme.AdaptiveGlassContent {
-                val cell = maxWidth / main.size
+                val fixedGroup = integratedSearch && fullGroupWidth != null
+                val groupWidth = fullGroupWidth ?: availableWidth
+                val groupAlpha = if (fixedGroup) (1f - morph * 3f).coerceIn(0f, 1f) else 1f
+                val cell = (if (fixedGroup) groupWidth else availableWidth) / main.size
                 val otherWeight = (1f - morph).coerceAtLeast(.001f)
                 val selectedWeight = 1f + (main.size - 1) * morph
-                val normalCell = maxWidth * (otherWeight / (selectedWeight + (main.size - 1) * otherWeight))
-                val selectedCell = maxWidth - normalCell * (main.size - 1)
-                val lensCell = if (morph > 0f) selectedCell else cell
-                val lensVisibility = ((1f - morph) * (1f - searchMorph)).coerceIn(0f, 1f)
+                val normalCell = availableWidth * (otherWeight / (selectedWeight + (main.size - 1) * otherWeight))
+                val selectedCell = availableWidth - normalCell * (main.size - 1)
+                val lensCell = if (!fixedGroup && morph > 0f) selectedCell else cell
+                val lensVisibility = ((if (fixedGroup) groupAlpha else 1f - morph) * (1f - searchMorph)).coerceIn(0f, 1f)
                 // Local capture only exists while a moving lens consumes it. It contains the
                 // rendered base bar AND tab glyphs, never the lens itself (no feedback loop).
                 Box(Modifier.matchParentSize().then(if (movingGlass) Modifier.hazeSource(lensBackdrop) else Modifier)) {
                 GlassSurface(Modifier.matchParentSize(), shape = RoundedCornerShape(50), tint = tint, adaptive = true) {}
                 if (lensVisibility > .001f && !searching) PrismaSelectionLens(
-                    maxWidth, lensCell, height, normalCell, selectedCell, actualTarget, morph,
+                    availableWidth, lensCell, height, normalCell, selectedCell, actualTarget, if (fixedGroup) 0f else morph,
                     lensPosition, expansion, deformation, lensVisibility, false, movingGlass)
-                Row(Modifier.matchParentSize().pointerInput(main, rtl) {
+                // Auris keeps the expanded row at its original width and clips it to the
+                // shrinking capsule. The selected glyph has its own moving layer below.
+                if (!fixedGroup || groupAlpha > .001f) Box(Modifier.matchParentSize()
+                    .then(if (fixedGroup && morph > .001f) Modifier.clip(RoundedCornerShape(50)) else Modifier)) {
+                val rowModifier = if (fixedGroup) Modifier.wrapContentSize(Alignment.CenterStart, unbounded = true)
+                    .requiredSize(groupWidth, height).graphicsLayer { alpha = groupAlpha }
+                else Modifier.matchParentSize()
+                Row(rowModifier.pointerInput(main, rtl) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         if (!canDrag) return@awaitEachGesture
@@ -135,14 +146,18 @@ internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, com
                     main.forEachIndexed { index, tab ->
                         val active = if (pressed && lensEnabled) index == PrismaLens.target(point, main.size) else index == actualTarget
                         val isCurrent = index == actualTarget
-                        val visible = if (isCurrent) 1f else (1f - morph * 1.35f).coerceIn(0f, 1f)
-                        val interactive = !searchInteractionBlocked && searchMorph < .01f && (isCurrent || (!compactTarget && morph < .05f))
-                        // Same active tab instance slides to the center as the other cells shrink and fade.
-                        // Hidden tabs have no hit target or accessibility nodes.
-                        Box(Modifier.weight(if (isCurrent) selectedWeight else otherWeight).fillMaxHeight()) {
-                            if (visible > 0f) TabItem(tab, active, settings.navLabels, compact,
+                        val visible = if (fixedGroup) {
+                            if (tab.route == Routes.SEARCH) (1f - detachedSearchAlpha).coerceIn(0f, 1f) else 1f
+                        } else if (isCurrent) 1f else (1f - morph * 1.35f).coerceIn(0f, 1f)
+                        val interactive = !searchInteractionBlocked && searchMorph < .01f &&
+                            (if (fixedGroup) !compactTarget && morph < .05f else isCurrent || (!compactTarget && morph < .05f))
+                        // The legacy non-folding path retains its existing weighted cells.
+                        // The full folding row never squeezes label widths during handoff.
+                        Box(Modifier.weight(if (fixedGroup) 1f else if (isCurrent) selectedWeight else otherWeight).fillMaxHeight()) {
+                            if (visible > .001f) TabItem(tab, active, settings.navLabels, if (fixedGroup) 0f else morph,
                                 Modifier.fillMaxSize().graphicsLayer { alpha = visible * (1f - searchMorph) }
-                                    .then(if (isCurrent && onExpand != null && (compactTarget || morph > .01f)) Modifier.testTag("prism:expand-nav") else Modifier)
+                                    .then(if (integratedSearch && tab.route == Routes.SEARCH && interactive) Modifier.testTag("prism:search-toggle") else Modifier)
+                                    .then(if (!fixedGroup && isCurrent && onExpand != null && (compactTarget || morph > .01f)) Modifier.testTag("prism:expand-nav") else Modifier)
                                     .then(if (!interactive) Modifier.clearAndSetSemantics { hideFromAccessibility() } else Modifier),
                                 externalIndicator = true, enabled = interactive,
                                 clickLabel = if (isCurrent && onExpand != null && (compactTarget || morph > .01f)) "Expand navigation" else tab.label) {
@@ -152,8 +167,25 @@ internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, com
                     }
                 }
                 }
+                if (fixedGroup && morph > .001f) {
+                    val tab = main[actualTarget]
+                    val circle = minOf(height, availableWidth)
+                    val originalX = cell * (actualTarget + .5f) - circle / 2
+                    val selectedX = (originalX * (1f - morph)).coerceIn(0.dp, (availableWidth - circle).coerceAtLeast(0.dp))
+                    val enabled = !searchInteractionBlocked && (compactTarget || morph >= .05f)
+                    Box(Modifier.align(Alignment.CenterStart).offset(x = selectedX).size(circle, height)
+                        .graphicsLayer { alpha = morph }) {
+                        TabItem(tab, true, com.prism.music.data.prefs.NavLabels.NEVER, 1f,
+                            Modifier.fillMaxSize().then(if (enabled) Modifier.testTag("prism:expand-nav")
+                                else Modifier.clearAndSetSemantics { hideFromAccessibility() }),
+                            externalIndicator = true, enabled = enabled, clickLabel = "Expand navigation") {
+                            onExpand?.invoke()
+                        }
+                    }
+                }
+                }
                 if (movingGlass && lensVisibility > .001f) CompositionLocalProvider(LocalHazeState provides lensBackdrop) {
-                    PrismaSelectionLens(maxWidth, lensCell, height, normalCell, selectedCell, actualTarget, morph,
+                    PrismaSelectionLens(availableWidth, lensCell, height, normalCell, selectedCell, actualTarget, morph,
                         lensPosition, expansion, deformation, lensVisibility, true, true)
                 }
                 }
