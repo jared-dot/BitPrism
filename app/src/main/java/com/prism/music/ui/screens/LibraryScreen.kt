@@ -531,7 +531,7 @@ fun LibraryScreen(bottomPadding: Dp) {
             var libraryMenu by remember { mutableStateOf(false) }
             Box {
                 com.prism.music.ui.components.RoundAction(PrismIcons.More, tr(R.string.more), glass = true) { libraryMenu = true }
-                androidx.compose.material3.DropdownMenu(libraryMenu, { libraryMenu = false }) {
+                com.prism.music.ui.components.PrismDropdownMenu(libraryMenu, { libraryMenu = false }) {
                     if (settings.isLoggedIn) androidx.compose.material3.DropdownMenuItem(
                         text = { Text(tr(R.string.sync_with_youtube_music)) }, enabled = sync != SyncState.SYNCING,
                         onClick = { libraryMenu = false; scope.launch { c.library.sync() } }, leadingIcon = { Icon(PrismIcons.Sync, null) },

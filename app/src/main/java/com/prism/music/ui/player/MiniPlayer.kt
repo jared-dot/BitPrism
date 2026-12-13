@@ -65,6 +65,14 @@ import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.LocalUi
 import com.prism.music.ui.theme.hairline
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import com.prism.music.ui.tour.TourAnchor
 import com.prism.music.ui.tour.tourAnchor
 import kotlinx.coroutines.launch
@@ -130,8 +138,8 @@ fun MiniPlayer(
         MiniPlayerStyle.PILL -> RoundedCornerShape(50)
     }
     val morph = compactProgress.coerceIn(0f, 1f)
-    val artSize = if (tabletDock) 40.dp else miniArtSize(style, settings.view.miniLargeCover) - 4.dp * morph
-    val artShape = if (style == MiniPlayerStyle.PILL) ui.smallArt else if (bar) ui.smallArt else ui.shape(9.dp)
+    val artSize = if (tabletDock) 40.dp else (if (chromeHeight != null && !settings.view.miniLargeCover) 40.dp else miniArtSize(style, settings.view.miniLargeCover)) - 4.dp * morph
+    val artShape = if (style == MiniPlayerStyle.PILL && chromeHeight != null && !tabletDock) ui.shape(8.dp) else if (style == MiniPlayerStyle.PILL) ui.smallArt else if (bar) ui.smallArt else ui.shape(9.dp)
     // The shown song's length with its shown place (the chosen song's during a skip-blend, Q0), not the one fading out's.
     fun fraction() = (position.value.toFloat() / pc.shownDuration.coerceAtLeast(1)).coerceIn(0f, 1f)
     val dark = com.prism.music.ui.theme.LocalIsDark.current
@@ -256,11 +264,14 @@ fun MiniPlayer(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Artwork(com.prism.music.data.PlaylistCovers.artOf(s), with(CoverFlight) { Modifier.size(artSize).then(if (tabletDock) Modifier.tabletCapsuleClick("Open player", onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).testTag("miniCover").miniCover(ui.r(if (style == MiniPlayerStyle.SLIM) 9.dp else 10.dp)).graphicsLayer { alpha = if (flying) 0f else 1f } }, artShape, size = 226)
-            Spacer(Modifier.width(if (tabletDock) 12.dp - 6.dp * tabletCompression.coerceIn(0f, 1f) else 12.dp - 6.dp * morph))
+            Spacer(Modifier.width(if (tabletDock) 12.dp - 6.dp * tabletCompression.coerceIn(0f, 1f) else 10.dp - 4.dp * morph))
             AnimatedContent(
                 s,
-                transitionSpec = { (slideInHorizontally { it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 } + fadeOut()) },
-                modifier = with(CoverFlight) { Modifier.weight(1f).then(if (tabletDock) Modifier.tabletCapsuleClick("Open player", onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).creditBounds(s.id, MaterialTheme.typography.titleSmall,
+                transitionSpec = {
+                    if (settings.reduceMotion) (fadeIn(snap()) togetherWith fadeOut(snap()))
+                    else (slideInHorizontally(tween(220)) { it / 4 } + fadeIn(tween(180))) togetherWith (slideOutHorizontally(tween(180)) { -it / 4 } + fadeOut(tween(140)))
+                },
+                modifier = with(CoverFlight) { Modifier.weight(1f).then(if (tabletDock) Modifier.tabletCapsuleClick("Open player", onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).creditBounds(s.id, if (tabletDock) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     MaterialTheme.typography.bodySmall, scheme.onSurface, scheme.onSurfaceVariant, full = false)
                     .graphicsLayer { alpha = if (creditFlying(s.id)) 0f else 1f } },
                 label = "mini",
@@ -272,10 +283,9 @@ fun MiniPlayer(
                         PlayerMarquee(song.title, MaterialTheme.typography.titleSmall, scheme.onSurface, !settings.reduceMotion)
                         PlayerMarquee(song.artistText, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant, !settings.reduceMotion, delayMs = 5000)
                     } else {
-                        Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = marqueeTextStyle(song.title, MaterialTheme.typography.titleSmall))
-                        if (style != MiniPlayerStyle.SLIM || song.artistText.isNotBlank()) Text(
-                            song.artistText, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
+                        MiniFadingText(song.title, MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), scheme.onSurface)
+                        if (style != MiniPlayerStyle.SLIM || song.artistText.isNotBlank()) MiniFadingText(
+                            song.artistText, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -288,9 +298,13 @@ fun MiniPlayer(
                 if (!settings.miniSkipButtons) Spacer(Modifier.width(8.dp))
             } else if (style == MiniPlayerStyle.PILL) {
                 Box(
-                    Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.play_pause)) { haptics.click(); pc.togglePlay() } else Modifier.clickable { haptics.click(); pc.togglePlay() }),
+                    Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.play_pause)) { haptics.click(); pc.togglePlay() } else Modifier.clickable(onClickLabel = tr(R.string.play_pause)) { haptics.click(); pc.togglePlay() }),
                     contentAlignment = Alignment.Center,
-                ) { Icon(if (playing) PrismIcons.Pause else PrismIcons.Play, tr(R.string.play_pause), Modifier.size(24.dp), tint = scheme.onSurface) }
+                ) {
+                    Crossfade(playing, animationSpec = if (settings.reduceMotion) snap() else tween(140), label = "miniTransport") { active ->
+                        Icon(if (active) PrismIcons.Pause else PrismIcons.Play, null, Modifier.size(if (tabletDock) 24.dp else 30.dp), tint = scheme.onSurface)
+                    }
+                }
             } else {
                 IconButton(onClick = { haptics.click(); pc.togglePlay() }, modifier = Modifier.size(44.dp)) {
                     Icon(if (playing) PrismIcons.Pause else PrismIcons.Play, tr(R.string.play_pause), Modifier.size(if (style == MiniPlayerStyle.SLIM) 26.dp else 28.dp))
@@ -356,4 +370,27 @@ internal fun miniArtSize(style: MiniPlayerStyle, largeCover: Boolean): androidx.
     MiniPlayerStyle.CARD -> if (largeCover) 52.dp else 44.dp
     MiniPlayerStyle.SLIM -> 40.dp
     MiniPlayerStyle.PILL -> 44.dp
+}
+/** Draw a small trailing fade only when the one-line credit actually overflows. */
+@Composable
+private fun MiniFadingText(text: String, style: androidx.compose.ui.text.TextStyle, color: Color) {
+    var overflow by remember(text) { mutableStateOf(false) }
+    var rtl by remember(text) { mutableStateOf(false) }
+    Text(text, style = marqueeTextStyle(text, style), color = color, maxLines = 1, softWrap = false,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { result ->
+            overflow = result.hasVisualOverflow
+            rtl = text.isNotEmpty() && result.getParagraphDirection(0) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+        },
+        modifier = Modifier.fillMaxWidth().then(if (!overflow) Modifier else Modifier.graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+        }.drawWithContent {
+            drawContent()
+            val fade = 18.dp.toPx().coerceAtMost(size.width)
+            if (fade > 0f) drawRect(Brush.horizontalGradient(
+                colors = if (rtl) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent),
+                startX = if (rtl) 0f else size.width - fade,
+                endX = if (rtl) fade else size.width,
+            ), blendMode = BlendMode.DstIn)
+        }))
 }

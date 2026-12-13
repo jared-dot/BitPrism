@@ -235,7 +235,7 @@ internal fun SettingsRootContent(
 }
 
 /** A root entry's tile: 36 dp, rounded square, a white glyph. */
-private val TILE = 36.dp
+private val TILE = 34.dp
 private val TILE_GAP = 14.dp
 
 /**
@@ -256,7 +256,7 @@ internal fun RootRow(pageKey: String, icon: ImageVector, tile: Color, title: Str
             // The page open beside the root (wide windows) is marked.
             .then(if (selected) Modifier.background(scheme.onSurface.copy(alpha = 0.08f)) else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = ui.gap(64.dp).coerceAtLeast(48.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
+            .heightIn(min = ui.gap(60.dp).coerceAtLeast(48.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(TILE).clip(RoundedCornerShape(10.dp)).background(tile), contentAlignment = Alignment.Center) {
@@ -271,7 +271,7 @@ internal fun RootRow(pageKey: String, icon: ImageVector, tile: Color, title: Str
             )
         }
         Spacer(Modifier.width(12.dp))
-        Icon(PrismIcons.ChevronRight, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
+        Icon(PrismIcons.ChevronRight, null, Modifier.size(16.dp), tint = scheme.onSurfaceVariant.copy(alpha = .72f))
     }
 }
 

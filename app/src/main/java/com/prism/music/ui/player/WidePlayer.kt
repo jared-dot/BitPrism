@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -366,7 +365,7 @@ internal fun PlayerCredits(song: Song, onMore: () -> Unit, onCollapse: () -> Uni
                     },
                     delayMs = 5500,
                 )
-                DropdownMenu(pickArtist, { pickArtist = false }) {
+                com.prism.music.ui.components.PrismDropdownMenu(pickArtist, { pickArtist = false }) {
                     linked.forEach { a ->
                         DropdownMenuItem({ Text(a.name) }, { pickArtist = false; onCollapse(); nav.openArtist(a) }, leadingIcon = { Icon(PrismIcons.Person, null) })
                     }

@@ -734,10 +734,11 @@ fun PrismSheet(
         } }
         MenuWindowBlur(menuSettings.menuBlur * exposure, !menuSettings.performancePauses(com.prism.music.data.prefs.PerformancePart.GLASS), scrim = .16f * exposure)
         // Keep the sheet legible while it travels; only the final part softens along with the underlay.
-        val opacity = menuSettings.menuTint * (.85f + .15f * exposure)
+        val opacity = menuSettings.menuTint.coerceIn(0f, 1f) * (.85f + .15f * exposure)
+        val menuShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
         val keep = remember { KeepFlingsOffSheet() }
         androidx.compose.runtime.CompositionLocalProvider(LocalMenuMaterial provides true) {
-            Column(Modifier.fillMaxWidth().onSizeChanged { sheetHeight = it.height }.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(menuColor.copy(alpha = opacity)).nestedScroll(keep)) {
+            Column(Modifier.fillMaxWidth().onSizeChanged { sheetHeight = it.height }.clip(menuShape).background(menuColor.copy(alpha = opacity)).border(.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .10f), menuShape).nestedScroll(keep)) {
                 MenuAppearance(menuColor, menuSettings.menuTint) {
                     dragHandle?.invoke()
                     content(close)
@@ -1256,7 +1257,7 @@ fun <T> SortButton(options: List<T>, selected: T, label: (T) -> String, modifier
             Spacer(Modifier.width(6.dp))
             Text(label(selected), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
         }
-        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+        com.prism.music.ui.components.PrismDropdownMenu(open, { open = false }) {
             options.forEach { o ->
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(label(o), fontWeight = if (o == selected) FontWeight.Medium else FontWeight.Normal) },

@@ -143,7 +143,7 @@ private fun YourEqPresets(eq: EqSettings, onApply: (EqSettings) -> Unit) {
                         eq.enabled && eq.preset == p.name, { onApply(p.applyTo(eq)) }, p.name,
                         onLongClick = { menuFor = p },
                     )
-                    androidx.compose.material3.DropdownMenu(menuFor == p, { menuFor = null }) {
+                    com.prism.music.ui.components.PrismDropdownMenu(menuFor == p, { menuFor = null }) {
                         androidx.compose.material3.DropdownMenuItem({ Text(tr(R.string.share_as_a_code)) }, {
                             menuFor = null
                             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${p.name}: an equalizer preset for Prism\n${EqPresetStore.code(p)}"), null))

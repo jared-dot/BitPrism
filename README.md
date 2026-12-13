@@ -176,3 +176,8 @@ Third-party trademarks, music, artwork, lyrics and other copyrighted materials r
 A personal project by [Jared Alasa-as](https://github.com/jared-dot).
 
 </div>
+
+
+### Development history
+
+Historical Prism Glass build reports and previous delivery records are in [docs/build-history](docs/build-history/README.md). The repository tracks the extracted source directly; keep generated source-export ZIPs, APKs, Gradle caches and delivery bundles outside the checkout.

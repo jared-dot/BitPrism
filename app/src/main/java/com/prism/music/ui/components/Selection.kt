@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -290,7 +289,7 @@ private fun MoreButton(ink: androidx.compose.ui.graphics.Color, hidden: List<Bar
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }, if (probe) Modifier.clearAndSetSemantics {} else Modifier.testTag(SelectionTags.MORE)) { Icon(PrismIcons.More, tr(R.string.more), tint = ink) }
-        DropdownMenu(open, { open = false }, Modifier.testTag(SelectionTags.MORE_MENU)) {
+        com.prism.music.ui.components.PrismDropdownMenu(open, { open = false }, Modifier.testTag(SelectionTags.MORE_MENU)) {
             hidden.forEach { a ->
                 DropdownMenuItem(
                     text = { Text(a.label) },

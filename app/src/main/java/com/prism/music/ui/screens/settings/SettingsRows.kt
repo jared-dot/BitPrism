@@ -172,14 +172,19 @@ private fun RowFrame(
     val scheme = MaterialTheme.colorScheme
     var open by rememberSaveable(title, type) { mutableStateOf(false) }
     // The page-spacing setting still scales rows; never under a finger's reach.
-    val min = if (stacked) 44.dp else ui.gap(if (value != null) 64.dp else 56.dp).coerceAtLeast(48.dp)
+    val min = if (stacked) 48.dp else ui.gap(if (value != null) 62.dp else 54.dp).coerceAtLeast(48.dp)
     Column(
-        modifier.fillMaxWidth().then(HairlineInset(if (icon != null) 56.dp else 16.dp))
+        modifier.fillMaxWidth().then(HairlineInset(if (icon != null) 62.dp else 16.dp))
             .testTag(type).semantics { settingsRowValue = spoken; settingsRowChanged = changed }
             .then(interaction).then(if (enabled) Modifier else Modifier.alpha(0.38f)),
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = min).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) { Icon(icon, null, Modifier.size(24.dp), tint = scheme.onSurfaceVariant); Spacer(Modifier.width(16.dp)) }
+            if (icon != null) {
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(scheme.onSurface.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, Modifier.size(21.dp), tint = scheme.onSurface)
+                }
+                Spacer(Modifier.width(14.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // No line limit: at large text the title wraps and the row grows.
@@ -251,7 +256,7 @@ fun PickRow(
                 Box(Modifier.size(44.dp, 30.dp).clip(frame).border(1.dp, scheme.hairline, frame), contentAlignment = Alignment.Center) { thumbnail() }
                 Spacer(Modifier.width(8.dp))
             }
-            Icon(PrismIcons.ChevronRight, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
+            Icon(PrismIcons.ChevronRight, null, Modifier.size(16.dp), tint = scheme.onSurfaceVariant.copy(alpha = .72f))
         },
     )
 }

@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -339,7 +338,7 @@ fun SettingsPageScaffold(
                 if (onSearch != null) RoundAction(PrismIcons.Search, tr(R.string.search_settings), Modifier.testTag(SettingsTags.PAGE_SEARCH), glass = true, onClick = onSearch)
                 if (reset != null || menu.isNotEmpty()) Box {
                     RoundAction(PrismIcons.More, tr(R.string.more), Modifier.testTag(SettingsTags.PAGE_MORE), glass = true) { menuOpen = true }
-                    DropdownMenu(menuOpen, { menuOpen = false }) {
+                    com.prism.music.ui.components.PrismDropdownMenu(menuOpen, { menuOpen = false }) {
                         if (reset != null) DropdownMenuItem(
                             text = { Text(tr(R.string.reset_this_page)) }, enabled = reset.changes.isNotEmpty(),
                             onClick = { menuOpen = false; asking = true }, modifier = Modifier.testTag(SettingsTags.RESET_ITEM),

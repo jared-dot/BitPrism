@@ -152,7 +152,8 @@ private fun buildArtistTransition(decoded: Bitmap, ratio: Float, checkpoint: () 
 /** Same edge-to-edge bounds for immediate thumbnail and processed hero; extension never affects measurement. */
 @Composable
 internal fun CollectionArtwork(art: PrismaArtistArt?, url: String?, heroHeight: Dp, background: Color,
-                               modifier: Modifier = Modifier, scrollProgress: () -> Float = { 0f }) {
+                               modifier: Modifier = Modifier, scrollProgress: () -> Float = { 0f },
+                               motionUrl: String? = null, onArtworkError: () -> Unit = {}) {
     val scroll = rememberUpdatedState(scrollProgress)
     val dynamicBlur = remember {
         dev.chrisbanes.haze.blur.HazeBlurStyle {
@@ -189,7 +190,7 @@ internal fun CollectionArtwork(art: PrismaArtistArt?, url: String?, heroHeight: 
         if (art == null && url == null) Box(Modifier.matchParentSize().background(
             Brush.verticalGradient(listOf(background, androidx.compose.ui.graphics.lerp(background, com.prism.music.ui.theme.LocalUserAccent.current, .12f), background))))
         if (art == null && url != null) {
-            AsyncImage(url, null, contentScale = ContentScale.Crop,
+            AsyncImage(url, null, contentScale = ContentScale.Crop, onError = { onArtworkError() },
                 modifier = Modifier.fillMaxWidth().height(heroHeight))
         }
         if (art != null) ComposeCanvas(Modifier.matchParentSize()) {
@@ -198,6 +199,11 @@ internal fun CollectionArtwork(art: PrismaArtistArt?, url: String?, heroHeight: 
             val imageHeight = (art.bitmap.height.toFloat() / art.originalHeight * hero).roundToInt().coerceAtLeast(1)
             clipRect { drawImage(art.bitmap, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.roundToInt().coerceAtLeast(1), imageHeight)) }
         }
+        }
+        // Borrow the existing silent, looping Canvas player only while the artist hero is visible.
+        if (motionUrl != null) key(motionUrl) {
+            com.prism.music.ui.player.CanvasPlayer(com.prism.music.data.canvas.CanvasArtwork(motionUrl),
+                saved = false, isPlaying = true, modifier = Modifier.matchParentSize(), bottomFade = .35f)
         }
         // The upper gradient is part of the actual shared artwork. When Navigation Compose
         // lifts it to its shared overlay, the gradient no longer stays behind the raw image.

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -230,15 +231,16 @@ private fun ActionRow(a: ActionItem, onClick: () -> Unit) {
         else -> scheme.onSurface
     }
     Row(
-        Modifier.fillMaxWidth().then(if (a.toggle != null) Modifier.actionTap(a, onClick) else Modifier.clickable(onClick = onClick))
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp).clip(RoundedCornerShape(14.dp))
+            .then(if (a.toggle != null) Modifier.actionTap(a, onClick) else Modifier.clickable(onClick = onClick))
+            .heightIn(min = 48.dp).padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            a.icon, null, Modifier.size(22.dp),
+            a.icon, null, Modifier.size(21.dp),
             tint = when { a.danger -> scheme.error; a.active -> scheme.primary; else -> scheme.onSurface },
         )
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(13.dp))
         Text(
             a.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
             color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,

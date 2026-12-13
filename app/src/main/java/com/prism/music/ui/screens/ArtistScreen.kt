@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.lifecycle.compose.currentStateAsState
 import com.prism.music.data.ArtistOpened
 import com.prism.music.data.FavoriteArtist
 import com.prism.music.data.ShareLinks
@@ -183,7 +184,8 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
     val c = LocalContainer.current
     val fromYouTube = opened.page
     // The listener's own photo of the artist (1.7.6), everywhere on the page, when they've picked one.
-    val page = c.covers.custom(c.covers.artistKey(fromYouTube.id))?.let { fromYouTube.copy(thumbnail = it) } ?: fromYouTube
+    val customArtwork = c.covers.custom(c.covers.artistKey(fromYouTube.id))
+    val page = customArtwork?.let { fromYouTube.copy(thumbnail = it) } ?: fromYouTube
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -206,13 +208,28 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
     // An uploaded artist's page (#332) has no mixes, shuffles or links of YouTube's: what plays is what it lists.
     val uploads = com.prism.music.data.innertube.Parser.isUploadArtist(page.id)
     val list = rememberLazyListState()
-    val palette = androidx.compose.runtime.key(page.id, page.thumbnail) { rememberArtPalette(page.thumbnail) }
+    val artistSettings = com.prism.music.ui.theme.LocalAppSettings.current
+    val metered by c.network.metered.collectAsState()
+    val motionPrefs = artistSettings.behavior.canvas
+    val dataAllowed = !offline && (!metered || (!artistSettings.dataSaver && motionPrefs.onCellular))
+    val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val hiddenByPlayer = com.prism.music.ui.components.LocalHiddenByPlayer.current
+    val activePage = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && !hiddenByPlayer()
+    val apple by androidx.compose.runtime.key(page.id, customArtwork, dataAllowed) {
+        produceState<com.prism.music.data.canvas.ArtistArtwork?>(null, page.id, activePage, dataAllowed, uploads) {
+            if (activePage && dataAllowed && !uploads && !opened.fromPhone && customArtwork == null)
+                value = c.canvas.artistArtwork.find(fromYouTube)
+        }
+    }
+    var failedHero by remember(apple?.hero) { mutableStateOf(false) }
+    val heroUrl = apple?.hero?.takeUnless { failedHero } ?: page.thumbnail
+    val palette = androidx.compose.runtime.key(page.id, heroUrl) { rememberArtPalette(heroUrl) }
     val viewport = com.prism.music.ui.theme.LocalCollectionViewport.current
     val actualWindow = com.prism.music.ui.theme.LocalWindowLayout.current
     val tabletChrome = com.prism.music.ui.theme.LocalTabletBrowsingChrome.current
     val cinematic = tabletChrome != null && viewport?.large == true
     val cinematicRatio = if (cinematic && viewport != null) com.prism.music.ui.theme.AdaptivePlayerPolicy.cinematicHeight(viewport.widthDp, viewport.heightDp) / viewport.widthDp.coerceAtLeast(1f) else null
-    val transition = rememberPrismaArtistArt(page.thumbnail, cinematicRatio ?: viewport?.artRatio(ArtistTransitionGeometry.ARTIST_HEIGHT_RATIO) ?: ArtistTransitionGeometry.ARTIST_HEIGHT_RATIO, viewport?.large == true)
+    val transition = rememberPrismaArtistArt(heroUrl, cinematicRatio ?: viewport?.artRatio(ArtistTransitionGeometry.ARTIST_HEIGHT_RATIO) ?: ArtistTransitionGeometry.ARTIST_HEIGHT_RATIO, viewport?.large == true)
     val dark = LocalIsDark.current
 
     // The name's typeface depends on the artist's genre; it's written on once that's known (cached after the first visit).
@@ -348,21 +365,31 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
     val ownColors by c.artistPrefs.colors.collectAsState()
     val ownColor = ownColors[page.id]?.let { Color(it) }
 
-    val pageBackground = com.prism.music.ui.components.rememberCollectionBackground(palette, dark)
-    val topDark = transition?.darkTop ?: (palette?.dominant?.let { com.prism.music.ui.components.collectionInk(it) == Color.White } ?: dark)
+    val motionAllowed = activePage && dataAllowed && motionPrefs.enabled && motionPrefs.covers && !artistSettings.reduceMotion &&
+        !artistSettings.performancePauses(com.prism.music.data.prefs.PerformancePart.CANVAS)
+    val heroVisible by remember(list, heroPx) { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < heroPx * .88f } }
+    val artistMotion = apple?.video?.takeIf { motionAllowed && heroVisible && !failedHero }
+    val artworkPalette = if (motionAllowed && apple?.video != null && apple?.background != null && !failedHero) {
+        val background = requireNotNull(apple?.background)
+        com.prism.music.ui.components.ArtPalette(Color(apple?.accent ?: background), Color(background))
+    } else palette
+    val pageBackground = com.prism.music.ui.components.rememberCollectionBackground(artworkPalette, dark)
+    val topDark = transition?.darkTop ?: (artworkPalette?.dominant?.let { com.prism.music.ui.components.collectionInk(it) == Color.White } ?: dark)
     val headerHaze = dev.chrisbanes.haze.rememberHazeState()
     val appearance = com.prism.music.ui.theme.LocalAppSettings.current
     val sampleHeader = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, appearance.liquidGlass, appearance.frostedGlass)
     val featured = latestRelease(sections)?.takeIf { !offline || it.id in reachable }
     val splitFeatured = viewport?.large == true && pageWidth >= (if (cinematic) 700.dp else 720.dp) && featured != null && sections.topSongs != null
-    com.prism.music.ui.components.CollectionColors(palette, pageBackground, override = ownColor) {
+    com.prism.music.ui.components.CollectionColors(artworkPalette, pageBackground, override = ownColor) {
         Box(Modifier.fillMaxSize().onSizeChanged { with(density) { pageHeight = it.height.toDp(); measuredPageWidth = it.width.toDp() } }) {
             Box(Modifier.fillMaxSize().background(pageBackground))
             LazyColumn(state = list, modifier = Modifier.fillMaxSize().then(if (sampleHeader) Modifier.hazeSource(headerHaze).background(pageBackground) else Modifier), contentPadding = PaddingValues(bottom = bottomPadding + 32.dp)) {
                 item("hero") {
                     Hero(
                         page, type, typeReady, heroHeight, transition, pageBackground, minTitleTop = statusTop + 68.dp, cinematic = cinematic,
-                        scrollProgress = scrollProgress,
+                        scrollProgress = scrollProgress, artworkUrl = heroUrl, motionUrl = artistMotion,
+                        logo = apple?.logo?.takeIf { signatures[page.id] == null && !failedHero }, logoAspect = apple?.logoAspect ?: 1f,
+                        onArtworkError = { if (heroUrl == apple?.hero) failedHero = true },
                         favorite = favorite,
                         onInfo = { showInfo = true },
                         onPlay = playTop,
@@ -493,7 +520,8 @@ private fun Hero(
     transition: PrismaArtistArt?, pageBackground: Color, minTitleTop: Dp,
     favorite: Boolean, onInfo: () -> Unit, onPlay: () -> Unit, onShuffle: () -> Unit, onFavorite: () -> Unit,
     onSignature: () -> Unit, featured: @Composable () -> Unit, scrollProgress: () -> Float,
-    cinematic: Boolean = false,
+    cinematic: Boolean = false, artworkUrl: String? = page.thumbnail, motionUrl: String? = null,
+    logo: String? = null, logoAspect: Float = 1f, onArtworkError: () -> Unit = {},
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     var titleHeight by remember(page.id) { mutableStateOf(64.dp) }
@@ -502,13 +530,25 @@ private fun Hero(
     val appearance = com.prism.music.ui.theme.LocalAppSettings.current
     val sampleControls = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, appearance.liquidGlass, appearance.frostedGlass)
     Box(Modifier.fillMaxWidth()) {
-        CollectionArtwork(transition, page.thumbnail, height, pageBackground, Modifier.matchParentSize().then(if (sampleControls) Modifier.hazeSource(controlHaze).background(pageBackground) else Modifier), scrollProgress = scrollProgress)
+        CollectionArtwork(transition, artworkUrl, height, pageBackground, Modifier.matchParentSize().then(if (sampleControls) Modifier.hazeSource(controlHaze).background(pageBackground) else Modifier), scrollProgress = scrollProgress,
+            motionUrl = motionUrl, onArtworkError = onArtworkError)
         androidx.compose.runtime.CompositionLocalProvider(LocalCollectionControlHaze provides controlHaze.takeIf { sampleControls }) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height((if (cinematic) (height.value * .82f - titleHeight.value / 2f).coerceAtLeast(minTitleTop.value) else ArtistTransitionGeometry.titleTop(height.value, titleHeight.value, minTitleTop.value)).dp))
-            ArtistSignature(page.name, type, typeReady,
-                Modifier.fillMaxWidth().collectionForegroundMotion().padding(horizontal = 22.dp).onSizeChanged { with(density) { titleHeight = it.height.toDp() } },
-                onLongPress = onSignature)
+            val titleModifier = Modifier.fillMaxWidth().collectionForegroundMotion().padding(horizontal = 22.dp)
+                .onSizeChanged { with(density) { titleHeight = it.height.toDp() } }
+            var logoReady by remember(logo) { mutableStateOf(false) }
+            var logoFailed by remember(logo) { mutableStateOf(false) }
+            if (logo != null && !logoFailed) {
+                Box(titleModifier, contentAlignment = Alignment.Center) {
+                    if (!logoReady) ArtistSignature(page.name, type, typeReady, onLongPress = onSignature)
+                    AsyncImage(logo, if (logoReady) page.name else null, contentScale = ContentScale.Fit,
+                        onSuccess = { logoReady = true }, onError = { logoFailed = true },
+                        modifier = Modifier.fillMaxWidth(.78f).heightIn(max = 100.dp).aspectRatio(logoAspect.coerceIn(.5f, 8f))
+                            .alpha(if (logoReady) 1f else 0f)
+                            .combinedClickable(onClick = {}, onLongClick = onSignature))
+                }
+            } else ArtistSignature(page.name, type, typeReady, titleModifier, onLongPress = onSignature)
             page.subscribers?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center, modifier = Modifier.collectionForegroundMotion().padding(top = 4.dp)) }
             Spacer(Modifier.height(14.dp))

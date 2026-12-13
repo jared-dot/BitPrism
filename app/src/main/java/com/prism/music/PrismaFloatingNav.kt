@@ -61,8 +61,8 @@ internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, com
             val lensEnabled = morph < .01f && !compactTarget && !searchInteractionBlocked && searchMorph < .01f
             val canDrag by rememberUpdatedState(lensEnabled)
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            val motion = if (settings.reduceMotion) snap<Float>() else spring<Float>(dampingRatio = .84f, stiffness = Spring.StiffnessMediumLow)
-            val expansion by animateFloatAsState(if (pressed && lensEnabled) 1f else 0f, motion, label = "prismaLensExpansion")
+            val motion = if (settings.reduceMotion) snap<Float>() else spring<Float>(dampingRatio = .80f, stiffness = Spring.StiffnessMedium)
+            val expansion by animateFloatAsState(if (pressed && lensEnabled && !settings.reduceMotion) 1f else 0f, motion, label = "prismaLensExpansion")
             val center by animateFloatAsState(if (pressed) point else actualTarget.toFloat(), if (dragging) snap() else motion, label = "prismaLensCenter")
             BoxWithConstraints(Modifier.weight(1f).height(height)) {
                 CompositionLocalProvider(com.prism.music.ui.theme.LocalAdaptiveGlassDark provides com.prism.music.ui.theme.LocalAdaptiveGlassDark.current) {
@@ -94,7 +94,7 @@ internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, com
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         if (!canDrag) return@awaitEachGesture
                         fun logical(x: Float) = if (rtl) size.width - x else x
-                        point = PrismaLens.target(PrismaLens.position(logical(down.position.x), size.width.toFloat(), main.size), main.size).toFloat()
+                        point = PrismaLens.position(logical(down.position.x), size.width.toFloat(), main.size)
                         pressed = true
                         var valid = true
                         try {

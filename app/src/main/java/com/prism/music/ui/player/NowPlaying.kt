@@ -60,7 +60,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -1508,7 +1507,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                                     },
                                     delayMs = 5500,
                                 )
-                                androidx.compose.material3.DropdownMenu(pickArtist, { pickArtist = false }) {
+                                com.prism.music.ui.components.PrismDropdownMenu(pickArtist, { pickArtist = false }) {
                                     linked.forEach { a ->
                                         androidx.compose.material3.DropdownMenuItem(
                                             { Text(a.name) }, { pickArtist = false; onCollapse(); nav.openArtist(a) },
