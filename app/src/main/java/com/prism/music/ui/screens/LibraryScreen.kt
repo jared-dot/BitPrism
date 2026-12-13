@@ -38,7 +38,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import com.prism.music.ui.components.PrismAlertDialog as AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -526,18 +526,18 @@ fun LibraryScreen(bottomPadding: Dp) {
     Column(Modifier.fillMaxSize()) {
         com.prism.music.ui.components.ScreenHeader(tr(R.string.library)) {
             // All of the library at once, with filters (1.8.3).
-            com.prism.music.ui.components.RoundAction(PrismIcons.Search, tr(R.string.search_your_library), Modifier.testTag("librarySearch")) { nav.go(Routes.librarySearch()) }
+            com.prism.music.ui.components.RoundAction(PrismIcons.Search, tr(R.string.search_your_library), Modifier.testTag("librarySearch"), glass = true) { nav.go(Routes.librarySearch()) }
             if (tabletLibrary) com.prism.music.ui.components.RoundAction(PrismIcons.Sort, "Filter current library tab") { localSearchOpen = !localSearchOpen }
             var libraryMenu by remember { mutableStateOf(false) }
             Box {
                 com.prism.music.ui.components.RoundAction(PrismIcons.More, tr(R.string.more), glass = true) { libraryMenu = true }
                 com.prism.music.ui.components.PrismDropdownMenu(libraryMenu, { libraryMenu = false }) {
-                    if (settings.isLoggedIn) androidx.compose.material3.DropdownMenuItem(
+                    if (settings.isLoggedIn) com.prism.music.ui.components.PrismDropdownMenuItem(
                         text = { Text(tr(R.string.sync_with_youtube_music)) }, enabled = sync != SyncState.SYNCING,
                         onClick = { libraryMenu = false; scope.launch { c.library.sync() } }, leadingIcon = { Icon(PrismIcons.Sync, null) },
                     )
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(tr(R.string.edit_tiles)) }, onClick = { libraryMenu = false; editingTiles = true }, leadingIcon = { Icon(PrismIcons.Edit, null) })
-                    if (viewTab != null) androidx.compose.material3.DropdownMenuItem(
+                    com.prism.music.ui.components.PrismDropdownMenuItem(text = { Text(tr(R.string.edit_tiles)) }, onClick = { libraryMenu = false; editingTiles = true }, leadingIcon = { Icon(PrismIcons.Edit, null) })
+                    if (viewTab != null) com.prism.music.ui.components.PrismDropdownMenuItem(
                         text = { Text(if (asList) tr(R.string.show_as_grid) else tr(R.string.show_as_list)) },
                         onClick = { libraryMenu = false; c.settings.setLibraryTabView(viewTab.name, if (asList) com.prism.music.data.prefs.LibraryView.GRID else com.prism.music.data.prefs.LibraryView.LIST) },
                         leadingIcon = { Icon(if (asList) PrismIcons.Customize else PrismIcons.Queue, null) },
@@ -550,7 +550,7 @@ fun LibraryScreen(bottomPadding: Dp) {
                         Triple(tr(R.string.liked_songs), Routes.liked(), PrismIcons.Heart),
                         Triple(tr(R.string.podcasts), Routes.PODCASTS, PrismIcons.Podcasts),
                     ).forEach { (label, route, icon) ->
-                        androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { libraryMenu = false; nav.go(route) }, leadingIcon = { Icon(icon, null) })
+                        com.prism.music.ui.components.PrismDropdownMenuItem(text = { Text(label) }, onClick = { libraryMenu = false; nav.go(route) }, leadingIcon = { Icon(icon, null) })
                     }
                 }
             }
@@ -1337,7 +1337,7 @@ private fun OpenPlaylistLinkDialog(onDismiss: () -> Unit, onOpen: (String) -> Un
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var text by remember { mutableStateOf(clipboard.getText()?.text?.takeIf { playlistIdIn(it) != null } ?: "") }
     val id = playlistIdIn(text)
-    androidx.compose.material3.AlertDialog(
+    com.prism.music.ui.components.PrismAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr(R.string.open_a_playlist_link)) },
         text = {

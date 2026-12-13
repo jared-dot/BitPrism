@@ -77,6 +77,7 @@ fun CanvasPlayer(
     val c = LocalContainer.current
     // #384 (1.8.3): one state for every clip this player shows. It was remembered per canvas, but the player's and the
     // video view's listeners are set up once and kept writing the first song's, so the next song's clip never showed.
+    val frameAvailable by rememberUpdatedState(onFrameAvailable)
     val clip = remember { ClipState(canvas) }
     LaunchedEffect(canvas) { clip.show(canvas) }
     val url = clip.url
@@ -121,7 +122,7 @@ fun CanvasPlayer(
 
             override fun onPlayerError(error: PlaybackException) {
                 CanvasStats.errors++; CanvasStats.lastError = error.errorCodeName
-                if (exclusivePresentation) clip.rendered = false
+                if (exclusivePresentation) { clip.rendered = false; frameAvailable(false) }
                 clip.failed()
             }
 
@@ -222,7 +223,6 @@ fun CanvasPlayer(
     val animatedAlpha by animateFloatAsState(if (clip.rendered) 1f else 0f, tween(if (clip.rendered) 500 else 320), label = "canvasAlpha")
     val ready = clip.rendered && !hold
     val alpha = if (exclusivePresentation) (if (ready) 1f else 0f) else animatedAlpha
-    val frameAvailable by rememberUpdatedState(onFrameAvailable)
     // Report the same readiness that drives the TextureView alpha. A failed or replaced
     // clip restores the static layer; other Canvas call sites retain their existing fade.
     LaunchedEffect(ready) { frameAvailable(ready) }
@@ -255,17 +255,21 @@ fun CanvasPlayer(
                     }
                     override fun onSurfaceTextureDestroyed(s: SurfaceTexture): Boolean {
                         clip.rendered = false
+                        if (exclusivePresentation) frameAvailable(false)
                         return delegate?.onSurfaceTextureDestroyed(s) ?: true
                     }
                     override fun onSurfaceTextureUpdated(s: SurfaceTexture) {
                         delegate?.onSurfaceTextureUpdated(s)
-                        if ((!exclusivePresentation || CanvasPlayers.playing(player, clip.url)) && clip.frame()) { place(this@apply); c.canvasClips.times.shown(clip.url); CanvasStats.showing = clip.url }
+                        if ((!exclusivePresentation || CanvasPlayers.playing(player, clip.url)) && clip.frame()) {
+                            place(this@apply); c.canvasClips.times.shown(clip.url); CanvasStats.showing = clip.url
+                            if (exclusivePresentation) frameAvailable(true)
+                        }
                         // A loop of several scenes: each has its own crop, changed on the cut.
                         else if (clip.canvas.clip?.crops?.isNotEmpty() == true) place(this@apply)
                         CanvasStats.frames++
                         if (CanvasFrames.on) CanvasFrames.frame(System.nanoTime())
                         // The loop's first frame is on screen: keep it as a picture, once, for the restarts to come.
-                        if (restart.frameDrawn() && still == null) still = firstFrameOf(this@apply, clip.aspect)
+                        if (restart.frameDrawn() && still == null && !exclusivePresentation && restartNeedsCover(clip.canvas.clip)) still = firstFrameOf(this@apply, clip.aspect)
                     }
                 }
                 addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->

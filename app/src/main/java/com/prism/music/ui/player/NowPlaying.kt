@@ -60,7 +60,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenuItem
+import com.prism.music.ui.components.PrismDropdownMenuItem as DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -720,7 +720,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
     )
     // Canvas was on before 1.8.6 and music videos were never decided: asked once, here (either answer is kept).
     if (canvasAsksOnce(settings.behavior.canvas.enabled, remember(settings) { c.settings.canvasVideosAnswered }, playerOpen = !lyricsOpen && !queueOpen && !statsOpen)) {
-        androidx.compose.material3.AlertDialog(
+        com.prism.music.ui.components.PrismAlertDialog(
             onDismissRequest = { c.settings.setCanvasUseVideos(false) },
             title = { Text(tr(R.string.canvas_ask_title)) },
             text = { Text(tr(R.string.canvas_ask_text)) },
@@ -1509,7 +1509,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                                 )
                                 com.prism.music.ui.components.PrismDropdownMenu(pickArtist, { pickArtist = false }) {
                                     linked.forEach { a ->
-                                        androidx.compose.material3.DropdownMenuItem(
+                                        com.prism.music.ui.components.PrismDropdownMenuItem(
                                             { Text(a.name) }, { pickArtist = false; onCollapse(); nav.openArtist(a) },
                                             leadingIcon = { androidx.compose.material3.Icon(PrismIcons.Person, null) },
                                         )

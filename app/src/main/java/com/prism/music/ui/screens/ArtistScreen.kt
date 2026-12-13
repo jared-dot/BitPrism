@@ -216,7 +216,7 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
     val hiddenByPlayer = com.prism.music.ui.components.LocalHiddenByPlayer.current
     val activePage = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && !hiddenByPlayer()
     val apple by androidx.compose.runtime.key(page.id, customArtwork, dataAllowed) {
-        produceState<com.prism.music.data.canvas.ArtistArtwork?>(null, page.id, activePage, dataAllowed, uploads) {
+        produceState<com.prism.music.data.canvas.ArtistArtwork?>(null, page.id, activePage, dataAllowed, uploads, opened.fromPhone) {
             if (activePage && dataAllowed && !uploads && !opened.fromPhone && customArtwork == null)
                 value = c.canvas.artistArtwork.find(fromYouTube)
         }

@@ -29,7 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.AlertDialog
+import com.prism.music.ui.components.PrismAlertDialog as AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -321,7 +321,7 @@ fun PrismAccountScreen(onboarding: Boolean, bottomPadding: Dp, onDone: () -> Uni
                                 Text(tr(R.string.clear_kept_copies), color = MaterialTheme.colorScheme.error)
                             }
                         }
-                        if (clearingCopies) androidx.compose.material3.AlertDialog(
+                        if (clearingCopies) com.prism.music.ui.components.PrismAlertDialog(
                             onDismissRequest = { clearingCopies = false },
                             title = { Text(tr(R.string.clear_kept_copies_title)) },
                             text = { Text(tr(R.string.clear_kept_copies_body, trp(R.plurals.n_playlists, keptCopiesCount))) },

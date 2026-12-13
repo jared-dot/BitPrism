@@ -288,7 +288,7 @@ internal fun AccountCard() {
         CookieManager.getInstance().removeAllCookies(null)
     }
     // With a Prism Account, signing out can keep the YouTube Music library in Prism first.
-    if (confirmSignOut) androidx.compose.material3.AlertDialog(
+    if (confirmSignOut) com.prism.music.ui.components.PrismAlertDialog(
         onDismissRequest = { confirmSignOut = false },
         title = { Text(tr(R.string.sign_out_of_youtube_music)) },
         text = { Text(tr(R.string.keep_a_copy_of_its_playlists)) },
@@ -471,7 +471,7 @@ internal fun ResetPage(title: String, lookKeys: List<String>, also: () -> Unit =
     PrismTextButton(onClick = { ask = true }, Modifier.fillMaxWidth()) {
         Icon(PrismIcons.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(tr(R.string.reset_this_page))
     }
-    if (ask) androidx.compose.material3.AlertDialog(
+    if (ask) com.prism.music.ui.components.PrismAlertDialog(
         onDismissRequest = { ask = false },
         title = { Text(tr(R.string.reset_2, title)) },
         text = { Text(tr(R.string.this_page_s_look_goes_back)) },

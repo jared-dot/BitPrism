@@ -24,6 +24,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.MenuItemColors
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -57,7 +62,7 @@ internal fun PrismDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit,
             }
         }
     }
-    val maxHeight = (LocalConfiguration.current.screenHeightDp.dp - 64.dp).coerceAtLeast(48.dp)
+    val maxHeight = (LocalConfiguration.current.screenHeightDp.dp - 64.dp - shadowPadding * 2).coerceAtLeast(48.dp)
     if (state.currentState || state.targetState) {
         Popup(popupPositionProvider = position, onDismissRequest = onDismissRequest,
             properties = PopupProperties(focusable = true)) {
@@ -74,4 +79,22 @@ internal fun PrismDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit,
             }
         }
     }
+}
+
+/** Keep Material semantics, keyboard and accessibility behavior, but clip each ripple to the shared row shape. */
+@Composable
+internal fun PrismDropdownMenuItem(
+    text: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    colors: MenuItemColors = MenuDefaults.itemColors(),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp),
+    interactionSource: MutableInteractionSource? = null,
+) {
+    androidx.compose.material3.DropdownMenuItem(text, onClick,
+        modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(14.dp)),
+        leadingIcon, trailingIcon, enabled, colors, contentPadding, interactionSource)
 }

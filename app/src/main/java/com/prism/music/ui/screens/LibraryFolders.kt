@@ -136,7 +136,7 @@ private fun FolderRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
 @Composable
 internal fun FolderNameDialog(title: String, current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(current) }
-    androidx.compose.material3.AlertDialog(
+    com.prism.music.ui.components.PrismAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

@@ -29,6 +29,16 @@ internal object GlassMaterialPolicy {
         if (!blurDp.isFinite()) return .5f
         return .5f * (1f - ((blurDp - 2f) / 10f).coerceIn(0f, 1f))
     }
+    /** Haze 2.2 maps q to sqrt(.25 + .75*q), not a literal input scale.
+     * Its circular-corner approximation starts below q=.5; keep clear and travelling lenses above that floor. */
+    fun opticalQuality(blurDp: Float, edgeDetail: Boolean): Float {
+        if (!blurDp.isFinite()) return .5f
+        if (!edgeDetail) return samplingQuality(blurDp)
+        return (.5f + .5f * (1f - (blurDp / 8f).coerceIn(0f, 1f)))
+    }
+    /** Subtle lift from actual sampled pixels (whitePoint in Haze's optical shader), not an opaque white plate. */
+    fun luminanceLift(base: Float, darkTone: Float, frost: Float): Float =
+        (base * unit(frost, 1f) + .18f * unit(darkTone, 0f)).coerceIn(-.95f, .95f)
     fun remaining(start: Float, fraction: Float): Float = start * (1f - if (fraction.isFinite()) fraction.coerceIn(0f, 1f) else 0f)
     fun dark(luminance: Float, previous: Boolean?): Boolean = when (previous) {
         true -> luminance < .42f

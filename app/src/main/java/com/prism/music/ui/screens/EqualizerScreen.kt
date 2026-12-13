@@ -144,12 +144,12 @@ private fun YourEqPresets(eq: EqSettings, onApply: (EqSettings) -> Unit) {
                         onLongClick = { menuFor = p },
                     )
                     com.prism.music.ui.components.PrismDropdownMenu(menuFor == p, { menuFor = null }) {
-                        androidx.compose.material3.DropdownMenuItem({ Text(tr(R.string.share_as_a_code)) }, {
+                        com.prism.music.ui.components.PrismDropdownMenuItem({ Text(tr(R.string.share_as_a_code)) }, {
                             menuFor = null
                             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${p.name}: an equalizer preset for Prism\n${EqPresetStore.code(p)}"), null))
                         })
-                        androidx.compose.material3.DropdownMenuItem({ Text(tr(R.string.save_the_equalizer_as_it_is_2)) }, { menuFor = null; c.eqPresets.save(p.name, eq) })
-                        androidx.compose.material3.DropdownMenuItem({ Text(tr(R.string.delete)) }, { menuFor = null; c.eqPresets.delete(p.name) })
+                        com.prism.music.ui.components.PrismDropdownMenuItem({ Text(tr(R.string.save_the_equalizer_as_it_is_2)) }, { menuFor = null; c.eqPresets.save(p.name, eq) })
+                        com.prism.music.ui.components.PrismDropdownMenuItem({ Text(tr(R.string.delete)) }, { menuFor = null; c.eqPresets.delete(p.name) })
                     }
                 }
             }
@@ -178,7 +178,7 @@ private fun YourEqPresets(eq: EqSettings, onApply: (EqSettings) -> Unit) {
     }
     if (naming) {
         var name by remember { mutableStateOf(if (eq.preset == "Custom" || eq.preset in EqPresets.presets) "" else eq.preset) }
-        androidx.compose.material3.AlertDialog(
+        com.prism.music.ui.components.PrismAlertDialog(
             onDismissRequest = { naming = false },
             title = { Text(tr(R.string.save_as_a_preset)) },
             text = {

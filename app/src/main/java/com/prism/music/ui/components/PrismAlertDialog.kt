@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,6 +33,7 @@ internal fun PrismAlertDialog(
     text: (@Composable () -> Unit)? = null,
 ) {
     val settings = LocalAppSettings.current
+    val maxHeight = (LocalConfiguration.current.screenHeightDp.dp - 80.dp).coerceAtLeast(120.dp)
     val scope = rememberCoroutineScope()
     val dismiss by rememberUpdatedState(onDismissRequest)
     val progress = remember { Animatable(if (settings.reduceMotion) 1f else 0f) }
@@ -49,9 +52,9 @@ internal fun PrismAlertDialog(
     }) {
         PrismMenuSurface(RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainerLow,
             Modifier.graphicsLayer { alpha = progress.value; scaleX = .96f + .04f * progress.value; scaleY = scaleX }) {
-            Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 title?.let { ProvideTextStyle(MaterialTheme.typography.headlineSmall) { it() } }
-                text?.let { ProvideTextStyle(MaterialTheme.typography.bodyMedium) { it() } }
+                text?.let { body -> androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false)) { ProvideTextStyle(MaterialTheme.typography.bodyMedium) { body() } } }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                     dismissButton?.invoke()
                     confirmButton()

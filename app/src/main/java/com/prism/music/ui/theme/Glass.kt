@@ -118,8 +118,8 @@ internal fun frostedInput(thin: Boolean): dev.chrisbanes.haze.HazePerformanceMod
     if (thin) dev.chrisbanes.haze.HazePerformanceMode.Default else dev.chrisbanes.haze.HazePerformanceMode.Performance
 
 /** Blur hides source detail, so reduce fidelity as blur grows, not on a clear edge lens. */
-internal fun glassFidelity(blurDp: Float): dev.chrisbanes.haze.HazePerformanceMode =
-    dev.chrisbanes.haze.HazePerformanceMode.Fixed(GlassMaterialPolicy.samplingQuality(blurDp))
+internal fun glassFidelity(blurDp: Float, edgeDetail: Boolean = false): dev.chrisbanes.haze.HazePerformanceMode =
+    dev.chrisbanes.haze.HazePerformanceMode.Fixed(GlassMaterialPolicy.opticalQuality(blurDp, edgeDetail))
 
 /** Frosted Glass's own veil at the Frost slider's [frost] (1 = 0.55 dark, 0.62 light, as it has always been). */
 internal fun frostedWash(dark: Boolean, frost: Float, thin: Boolean): Float =
@@ -170,6 +170,7 @@ fun GlassSurface(
     navigationLens: Boolean = false,
     adaptive: Boolean = false,
     lensVisibility: Float = 1f,
+    lensActivity: Float = 0f,
     menuSurface: Boolean = false,
     menuBlurDp: Float = 15f,
     content: @Composable BoxScope.() -> Unit,
@@ -222,12 +223,13 @@ fun GlassSurface(
         val toneState = if (adaptive) rootTone ?: localTone else localTone
         val lookState = androidx.compose.runtime.rememberUpdatedState(look)
         val lensState = androidx.compose.runtime.rememberUpdatedState(lensVisibility)
+        val activityState = androidx.compose.runtime.rememberUpdatedState(lensActivity)
         val tintState = androidx.compose.runtime.rememberUpdatedState(tint)
         val menuBlurState = androidx.compose.runtime.rememberUpdatedState(menuBlurDp)
         // Haze 2.2 exposes fidelity profiles, not Haze 1.x's literal inputScale.
         // Retain more definition for almost-clear lenses; lower fidelity for blurred material.
         val opticalBlur = if (menuSurface) menuBlurDp else GlassMaterialPolicy.blurRadius(if (clear) 8f else 24f, look.blur)
-        val quality = glassFidelity(opticalBlur)
+        val quality = glassFidelity(opticalBlur, edgeDetail = clear || navigationLens)
         val style = remember(shape, clear, onMedia, navigationLens, adaptive, menuSurface, toneState) {
             val baseStyle = if (clear) GlassStyle.clear else GlassStyle.regular
             baseStyle.then {
@@ -241,6 +243,7 @@ fun GlassSurface(
                 val darkEdge = GlassMaterialPolicy.edges(true, clear)
                 fun blend(a: Float, b: Float) = a + (b - a) * tone
                 val lens = if (navigationLens) GlassMaterialPolicy.unit(lensState.value, 1f) else 0f
+                val activity = if (navigationLens) GlassMaterialPolicy.unit(activityState.value, 0f) else 0f
                 // One native rim and one directional outline. No extra border around the refractive layer.
                 edgeSoftness(1.2.dp)
                 lightPosition(androidx.compose.ui.BiasAlignment(-.25f, -.65f))
@@ -261,7 +264,7 @@ fun GlassSurface(
                     // The optical source, masks and live refraction stay identical to Build 4.
                     val wash = GlassMaterialPolicy.unit(look.wash, com.prism.music.data.prefs.PrismGlassDefaults.WASH)
                     val white = blend(light.whitePoint, night.whitePoint) * look.frost
-                    whitePoint((white * (1f - wash * .45f) + .16f * tone).coerceIn(-.95f, .95f))
+                    whitePoint(GlassMaterialPolicy.luminanceLift(white * (1f - wash * .45f), tone, 1f))
                     val baseVeil = androidx.compose.ui.graphics.lerp(Color(0xFFF2F2F7), Color(0xFF525254), tone)
                     val selectedVeil = androidx.compose.ui.graphics.lerp(Color(0xFFC6C6CA), Color(0xFF101012), tone)
                     val veil = androidx.compose.ui.graphics.lerp(baseVeil, selectedVeil, lens)
@@ -272,7 +275,7 @@ fun GlassSurface(
                 }
                 else if (tintState.value.isSpecified) {
                     tint(tintState.value)
-                    if (menuSurface) whitePoint((blend(light.whitePoint, night.whitePoint) + .16f * tone).coerceIn(-.95f, .95f))
+                    if (menuSurface) whitePoint(GlassMaterialPolicy.luminanceLift(blend(light.whitePoint, night.whitePoint), tone, look.frost))
                 }
                 else if (onMedia) tint(Color.Black.copy(alpha = .12f))
                 else {
@@ -287,10 +290,12 @@ fun GlassSurface(
                         else -> it
                     }
                 }
+                // Auris increases the optical lens as the selection lifts. Keep Prism's resting optics,
+                // then strengthen the actual Haze refraction rather than overlaying a bright plate.
                 optics(if (navigationLens) baseOptics.copy(
-                    refractionStrength = baseOptics.refractionStrength + (.38f - baseOptics.refractionStrength) * lens,
-                    refractionDisplacement = baseOptics.refractionDisplacement + (18.dp - baseOptics.refractionDisplacement) * lens,
-                    refractionDetailIntensity = baseOptics.refractionDetailIntensity + (.38f - baseOptics.refractionDetailIntensity) * lens,
+                    refractionStrength = baseOptics.refractionStrength + ((.38f + .34f * activity) - baseOptics.refractionStrength) * lens,
+                    refractionDisplacement = baseOptics.refractionDisplacement + ((18f + 15f * activity).dp - baseOptics.refractionDisplacement) * lens,
+                    refractionDetailIntensity = baseOptics.refractionDetailIntensity + ((.38f + .18f * activity) - baseOptics.refractionDetailIntensity) * lens,
                 ) else baseOptics)
             }
         }

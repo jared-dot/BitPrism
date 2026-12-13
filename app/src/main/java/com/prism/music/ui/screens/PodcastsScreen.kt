@@ -439,7 +439,7 @@ private fun AddRssShowDialog(onDismiss: () -> Unit, onAdded: (com.prism.music.da
             }
         }
     }
-    androidx.compose.material3.AlertDialog(
+    com.prism.music.ui.components.PrismAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -576,7 +576,7 @@ private fun RssShowScreen(id: String, bottomPadding: Dp) {
             ) { playEpisode(c, e.song, show.title) }
         }
     }
-    if (removing && show != null) androidx.compose.material3.AlertDialog(
+    if (removing && show != null) com.prism.music.ui.components.PrismAlertDialog(
         onDismissRequest = { removing = false },
         title = { Text(tr(R.string.rss_remove_show_title, show.title)) },
         text = { Text(tr(R.string.rss_remove_show_detail)) },

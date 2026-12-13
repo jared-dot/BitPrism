@@ -788,9 +788,9 @@ private fun HomeHeaderActions() {
         // Podcasts live a tap away from Home (as on Spotify's), in the same quiet round button as Customize.
         // With the top Customize button off, Podcasts moves over into its place, beside the account.
         // Settings → Home screen → "Podcasts button" off (#28): Podcasts opens from Library instead.
-        if (settings.home.podcastsButton) com.prism.music.ui.components.RoundAction(PrismIcons.Podcasts, tr(R.string.podcasts)) { nav.go(Routes.PODCASTS) }
+        if (settings.home.podcastsButton) com.prism.music.ui.components.RoundAction(PrismIcons.Podcasts, tr(R.string.podcasts), glass = true) { nav.go(Routes.PODCASTS) }
         if (settings.home.customizeTopButton) {
-            com.prism.music.ui.components.RoundAction(PrismIcons.Customize, tr(R.string.customize_home_2)) { nav.go(Routes.CATALOGUE) }
+            com.prism.music.ui.components.RoundAction(PrismIcons.Customize, tr(R.string.customize_home_2), glass = true) { nav.go(Routes.CATALOGUE) }
         }
         // 1.8.8: with no Settings tab in the bar, this is where the coach's "Everything can look your way" points.
         val settingsMark = if (com.prism.music.data.prefs.NavTab.SETTINGS in settings.navTabs) null else com.prism.music.ui.tour.TourAnchor.SETTINGS_TAB

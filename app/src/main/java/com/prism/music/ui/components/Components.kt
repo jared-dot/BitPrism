@@ -1248,7 +1248,7 @@ fun <T> SortButton(options: List<T>, selected: T, label: (T) -> String, modifier
         }
         com.prism.music.ui.components.PrismDropdownMenu(open, { open = false }) {
             options.forEach { o ->
-                androidx.compose.material3.DropdownMenuItem(
+                com.prism.music.ui.components.PrismDropdownMenuItem(
                     text = { Text(label(o), fontWeight = if (o == selected) FontWeight.Medium else FontWeight.Normal) },
                     onClick = { onSelect(o); open = false },
                     trailingIcon = if (o == selected) ({ Icon(PrismIcons.Check, null, tint = MaterialTheme.colorScheme.primary) }) else null,

@@ -1,6 +1,8 @@
 name: Build Prism Glass APK
 
 on:
+  push:
+    branches: [mobile-visual-refinement]
   workflow_dispatch:
     inputs:
       signing:
@@ -15,13 +17,23 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: prism-android-${{ github.ref }}-${{ github.event_name }}-${{ inputs.signing || 'release' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+env:
+  SIGNING_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.signing || 'release' }}
+
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Verify repository source
         shell: bash
@@ -83,8 +95,44 @@ jobs:
                   raise SystemExit(f'Unexpected compileSdk configuration in {filename}; refusing to change it')
           PYSDK
 
+      - name: Verify exact checkout and discover Gradle tasks
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          case "$SIGNING_MODE" in release|test) ;; *) exit 1 ;; esac
+          mkdir -p "$RUNNER_TEMP/prism-regression"
+          chmod +x gradlew
+          ./gradlew :app:tasks --all --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/prism-regression/tasks.log"
+          for task in testDebugUnitTest lintDebug assembleRelease; do
+            grep -Eq "^${task}([[:space:]]|$)" "$RUNNER_TEMP/prism-regression/tasks.log" || { echo "::error::Missing required task: $task"; exit 1; }
+          done
+
+      - name: Mandatory Android regression and lint gate
+        shell: bash
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+        run: |
+          set -euo pipefail
+          # Same debug host-test suite as local Gradle, including Robolectric and Phase 2/3 tests.
+          # --continue collects both lint and test failures; Gradle still returns failure.
+          ./gradlew :app:testDebugUnitTest :app:lintDebug --continue --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/prism-regression/validation.log"
+
+      - name: Upload regression diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Prism-Glass-regression-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/prism-regression/
+            app/build/test-results/
+            app/build/reports/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Configure persistent signing
-        if: inputs.signing == 'release'
+        if: env.SIGNING_MODE == 'release'
         working-directory: ${{ env.SOURCE_DIR }}
         shell: bash
         env:
@@ -136,7 +184,6 @@ jobs:
         working-directory: ${{ env.SOURCE_DIR }}
         shell: bash
         env:
-          SIGNING_MODE: ${{ inputs.signing }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
         run: |
@@ -154,13 +201,14 @@ jobs:
           if [[ "$SIGNING_MODE" == test ]]; then
             args+=(-PdebugSign)
           fi
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace "${args[@]}"
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/prism-regression/assemble.log"
 
       - name: Verify and stage APK
         working-directory: ${{ env.SOURCE_DIR }}
         shell: bash
         env:
-          SIGNING_MODE: ${{ inputs.signing }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/prism-glass-apk"
@@ -169,7 +217,13 @@ jobs:
             echo '::error::Expected one release APK.'
             exit 1
           fi
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "${apks[0]}"
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$signer" verify --verbose --print-certs "${apks[0]}" | tee "$RUNNER_TEMP/prism-regression/apk-signing.log"
+          if [[ "$SIGNING_MODE" == release ]]; then
+            expected=$(keytool -exportcert -keystore prism-glass.jks -alias "$KEY_ALIAS" -storepass:env KEYSTORE_PASSWORD | sha256sum | cut -d' ' -f1)
+            actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/prism-regression/apk-signing.log" | tr '[:upper:]' '[:lower:]')
+            [[ "$actual" == "$expected" ]] || { echo '::error::APK signer does not match persistent key'; exit 1; }
+          fi
           if [[ "$SIGNING_MODE" == test ]]; then
             filename=Prism-Glass-test.apk
           else
@@ -178,14 +232,25 @@ jobs:
           cp "${apks[0]}" "$RUNNER_TEMP/prism-glass-apk/$filename"
 
       - name: Clean signing files
-        if: always() && inputs.signing == 'release' && env.SOURCE_DIR != ''
+        if: always() && env.SIGNING_MODE == 'release' && env.SOURCE_DIR != ''
         shell: bash
         run: rm -f "$SOURCE_DIR/prism-glass.jks" "$SOURCE_DIR/keystore.properties"
+
+      - name: Upload assembly diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Prism-Glass-assembly-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/prism-regression/assemble.log
+            ${{ runner.temp }}/prism-regression/apk-signing.log
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Prism-Glass-${{ inputs.signing }}-APK
+          name: Prism-Glass-${{ env.SIGNING_MODE }}-APK-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/prism-glass-apk/*.apk
           if-no-files-found: error
           retention-days: 30

@@ -322,7 +322,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
             Box {
                 com.prism.music.ui.components.RoundAction(PrismIcons.More, tr(R.string.more), glass = true) { tools = true }
                 com.prism.music.ui.components.PrismDropdownMenu(expanded = tools, onDismissRequest = { tools = false }) {
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(tr(R.string.widget_recognize_empty)) }, onClick = { tools = false; nav.go(com.prism.music.ui.Routes.RECOGNIZE) })
+                    com.prism.music.ui.components.PrismDropdownMenuItem(text = { Text(tr(R.string.widget_recognize_empty)) }, onClick = { tools = false; nav.go(com.prism.music.ui.Routes.RECOGNIZE) })
                 }
             }
         }

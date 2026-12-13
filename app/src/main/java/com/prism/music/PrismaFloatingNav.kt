@@ -42,8 +42,8 @@ import kotlin.math.roundToInt
 internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, compact: Float, settings: AppSettings,
                                tint: Color, onSelect: (String) -> Unit, onExpand: (() -> Unit)? = null,
                                compactTarget: Boolean = false, searchMorph: Float = 0f, searchInteractionBlocked: Boolean = false) {
-    val search = tabs.firstOrNull { it.route == Routes.SEARCH }
-    val main = tabs.filterNot { it.route == Routes.SEARCH }
+    val search = remember(tabs) { tabs.firstOrNull { it.route == Routes.SEARCH } }
+    val main = remember(tabs) { tabs.filterNot { it.route == Routes.SEARCH } }
     val searching = search != null && route?.substringBefore('?') == Routes.SEARCH
     var previous by remember { mutableStateOf(main.firstOrNull()?.route) }
     LaunchedEffect(route, main) { main.firstOrNull { isSelected(it, route) }?.let { previous = it.route } }
@@ -61,9 +61,10 @@ internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, com
             val lensEnabled = morph < .01f && !compactTarget && !searchInteractionBlocked && searchMorph < .01f
             val canDrag by rememberUpdatedState(lensEnabled)
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            val motion = if (settings.reduceMotion) snap<Float>() else spring<Float>(dampingRatio = .80f, stiffness = Spring.StiffnessMedium)
-            val expansion by animateFloatAsState(if (pressed && lensEnabled && !settings.reduceMotion) 1f else 0f, motion, label = "prismaLensExpansion")
-            val center by animateFloatAsState(if (pressed) point else actualTarget.toFloat(), if (dragging) snap() else motion, label = "prismaLensCenter")
+            val motion = remember(settings.reduceMotion) { if (settings.reduceMotion) snap<Float>() else spring<Float>(dampingRatio = .80f, stiffness = Spring.StiffnessMedium) }
+            val immediate = remember { snap<Float>() }
+            val center by animateFloatAsState(if (pressed) point else actualTarget.toFloat(), if (dragging) immediate else motion, label = "prismaLensCenter")
+            val expansion by animateFloatAsState(if (PrismaLens.shouldLift(lensEnabled, settings.reduceMotion, pressed, center, actualTarget)) 1f else 0f, motion, label = "prismaLensExpansion")
             BoxWithConstraints(Modifier.weight(1f).height(height)) {
                 CompositionLocalProvider(com.prism.music.ui.theme.LocalAdaptiveGlassDark provides com.prism.music.ui.theme.LocalAdaptiveGlassDark.current) {
                 com.prism.music.ui.theme.AdaptiveGlassContent {
@@ -82,10 +83,11 @@ internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, com
                     val h = PrismaLens.expandedHeight(lensCell.value, height.value, expansion).dp
                     Box(Modifier.align(Alignment.CenterStart).offset(x = (lensCenter - w / 2).coerceIn(0.dp, (maxWidth - w).coerceAtLeast(0.dp)))
                         .wrapContentSize(Alignment.CenterStart, unbounded = true).size(w, h)) {
-                        if (settings.liquidGlass && android.os.Build.VERSION.SDK_INT >= 31) {
+                        val canSample = LocalHazeState.current != null && !settings.performancePauses(com.prism.music.data.prefs.PerformancePart.GLASS)
+                        if (com.prism.music.ui.theme.glassPath(android.os.Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass, canSample) == com.prism.music.ui.theme.GlassPath.LIQUID) {
                             GlassSurface(Modifier.matchParentSize(), shape = RoundedCornerShape(50),
                                 tint = Color.Transparent, elevation = 0.dp, navigationLens = true, adaptive = true,
-                                lensVisibility = lensVisibility) {}
+                                lensVisibility = lensVisibility, lensActivity = expansion.coerceIn(0f, 1f)) {}
                         } else Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.onSurface.copy(alpha = .16f * lensVisibility), RoundedCornerShape(50)))
                     }
                 }
