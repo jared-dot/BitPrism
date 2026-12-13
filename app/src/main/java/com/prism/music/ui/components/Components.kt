@@ -723,26 +723,15 @@ fun PrismSheet(
             }
         }
     }
-    val menuSettings = com.prism.music.ui.theme.LocalAppSettings.current
     val menuColor = if (containerColor == Color.Unspecified || containerColor == Color.Transparent) MaterialTheme.colorScheme.surfaceContainerLow else containerColor
-    ModalBottomSheet(onDismissRequest = finish, sheetState = state, containerColor = Color.Transparent, contentColor = contentColor, scrimColor = Color.Transparent, dragHandle = null) {
-        val view = androidx.compose.ui.platform.LocalView.current
-        var sheetHeight by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-        val exposure by remember(state, view) { androidx.compose.runtime.derivedStateOf {
-            val top = runCatching { state.requireOffset() }.getOrNull()
-            if (top == null) 0f else com.prism.music.ui.theme.GlassMaterialPolicy.sheetExposure(view.rootView.height.toFloat(), top, sheetHeight.toFloat())
-        } }
-        MenuWindowBlur(menuSettings.menuBlur * exposure, !menuSettings.performancePauses(com.prism.music.data.prefs.PerformancePart.GLASS), scrim = .16f * exposure)
-        // Keep the sheet legible while it travels; only the final part softens along with the underlay.
-        val opacity = menuSettings.menuTint.coerceIn(0f, 1f) * (.85f + .15f * exposure)
-        val menuShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+    val menuShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+    ModalBottomSheet(onDismissRequest = finish, sheetState = state, shape = menuShape,
+        containerColor = Color.Transparent, contentColor = contentColor, scrimColor = Color.Black.copy(alpha = .16f), dragHandle = null) {
         val keep = remember { KeepFlingsOffSheet() }
-        androidx.compose.runtime.CompositionLocalProvider(LocalMenuMaterial provides true) {
-            Column(Modifier.fillMaxWidth().onSizeChanged { sheetHeight = it.height }.clip(menuShape).background(menuColor.copy(alpha = opacity)).border(.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .10f), menuShape).nestedScroll(keep)) {
-                MenuAppearance(menuColor, menuSettings.menuTint) {
-                    dragHandle?.invoke()
-                    content(close)
-                }
+        PrismMenuSurface(menuShape, menuColor, Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().nestedScroll(keep)) {
+                dragHandle?.invoke()
+                content(close)
             }
         }
     }

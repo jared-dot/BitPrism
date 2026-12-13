@@ -221,8 +221,9 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
                 value = c.canvas.artistArtwork.find(fromYouTube)
         }
     }
-    var failedHero by remember(apple?.hero) { mutableStateOf(false) }
-    val heroUrl = apple?.hero?.takeUnless { failedHero } ?: page.thumbnail
+    // Keep Prism's original (including user-selected) photo and palette as the static
+    // fallback. Apple supplies motion/wordmark only; it does not replace Prism's colors.
+    val heroUrl = page.thumbnail
     val palette = androidx.compose.runtime.key(page.id, heroUrl) { rememberArtPalette(heroUrl) }
     val viewport = com.prism.music.ui.theme.LocalCollectionViewport.current
     val actualWindow = com.prism.music.ui.theme.LocalWindowLayout.current
@@ -368,11 +369,8 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
     val motionAllowed = activePage && dataAllowed && motionPrefs.enabled && motionPrefs.covers && !artistSettings.reduceMotion &&
         !artistSettings.performancePauses(com.prism.music.data.prefs.PerformancePart.CANVAS)
     val heroVisible by remember(list, heroPx) { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < heroPx * .88f } }
-    val artistMotion = apple?.video?.takeIf { motionAllowed && heroVisible && !failedHero }
-    val artworkPalette = if (motionAllowed && apple?.video != null && apple?.background != null && !failedHero) {
-        val background = requireNotNull(apple?.background)
-        com.prism.music.ui.components.ArtPalette(Color(apple?.accent ?: background), Color(background))
-    } else palette
+    val artistMotion = apple?.video?.takeIf { motionAllowed && heroVisible }
+    val artworkPalette = palette
     val pageBackground = com.prism.music.ui.components.rememberCollectionBackground(artworkPalette, dark)
     val topDark = transition?.darkTop ?: (artworkPalette?.dominant?.let { com.prism.music.ui.components.collectionInk(it) == Color.White } ?: dark)
     val headerHaze = dev.chrisbanes.haze.rememberHazeState()
@@ -388,8 +386,7 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
                     Hero(
                         page, type, typeReady, heroHeight, transition, pageBackground, minTitleTop = statusTop + 68.dp, cinematic = cinematic,
                         scrollProgress = scrollProgress, artworkUrl = heroUrl, motionUrl = artistMotion,
-                        logo = apple?.logo?.takeIf { signatures[page.id] == null && !failedHero }, logoAspect = apple?.logoAspect ?: 1f,
-                        onArtworkError = { if (heroUrl == apple?.hero) failedHero = true },
+                        logo = apple?.logo?.takeIf { signatures[page.id] == null }, logoAspect = apple?.logoAspect ?: 1f,
                         favorite = favorite,
                         onInfo = { showInfo = true },
                         onPlay = playTop,

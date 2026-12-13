@@ -1748,7 +1748,7 @@ private fun CoverSheet(key: String, title: String, songs: List<Song>, onDismiss:
         }
     }
     val covers = remember(songs) { songs.mapNotNull { it.thumbnail }.distinctBy { hiRes(it, 120) }.take(30) }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.prism.music.ui.components.PrismSheet(onDismiss = onDismiss) { _ ->
         Column(Modifier.padding(bottom = 28.dp)) {
             Text(tr(R.string.playlist_picture), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
             Spacer(Modifier.height(8.dp))

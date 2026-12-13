@@ -167,16 +167,19 @@ internal fun CollectionArtwork(art: PrismaArtistArt?, url: String?, heroHeight: 
     val useDynamicBlur = android.os.Build.VERSION.SDK_INT >= 31 && !com.prism.music.ui.theme.LocalAppSettings.current.performanceMode
 
     var headerPx by remember { mutableIntStateOf(0) }
+    // Key readiness by the exact URL, so a stale player can never hide a new artist's still.
+    val readyState = remember(motionUrl) { mutableStateOf(false) }
+    val motionReady = ArtistHeroPresentation.usesMotion(motionUrl, readyState.value)
     Box(modifier.clipToBounds().background(background).onSizeChanged { headerPx = it.height }) {
         // The mirror remains decorative; only the physical hero participates in the shared transition.
-        if (art != null) ComposeCanvas(Modifier.matchParentSize()) {
+        if (!motionReady && art != null) ComposeCanvas(Modifier.matchParentSize()) {
             val hero = heroHeight.toPx().coerceAtLeast(1f)
             val imageHeight = (art.bitmap.height.toFloat() / art.originalHeight * hero).roundToInt().coerceAtLeast(1)
             if (size.width > 0f && size.height > hero) clipRect(top = hero) {
                 drawImage(art.bitmap, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.roundToInt().coerceAtLeast(1), imageHeight))
             }
         }
-        if (art == null && url != null) {
+        if (!motionReady && art == null && url != null) {
             // Only the clipped top of this flipped thumbnail is visible below the hero.
             // It shares the same URL/cache and disappears as soon as the processed mirror is available.
             AsyncImage(url, null, contentScale = ContentScale.Crop,
@@ -184,7 +187,7 @@ internal fun CollectionArtwork(art: PrismaArtistArt?, url: String?, heroHeight: 
                     .graphicsLayer { scaleY = -1f }.blur(24.dp))
         }
         Box(Modifier.fillMaxWidth().height(heroHeight).collectionArtworkMotion(destination = true).clipToBounds()) {
-        Box(Modifier.matchParentSize().then(if (useDynamicBlur && blurEnabled && (art != null || url != null))
+        if (!motionReady) Box(Modifier.matchParentSize().then(if (useDynamicBlur && blurEnabled && (art != null || url != null))
             Modifier.hazeBlur(input = dev.chrisbanes.haze.HazeInput.Content, style = dynamicBlur,
                 performanceMode = dev.chrisbanes.haze.HazePerformanceMode.Default) else Modifier)) {
         if (art == null && url == null) Box(Modifier.matchParentSize().background(
@@ -203,13 +206,21 @@ internal fun CollectionArtwork(art: PrismaArtistArt?, url: String?, heroHeight: 
         // Borrow the existing silent, looping Canvas player only while the artist hero is visible.
         if (motionUrl != null) key(motionUrl) {
             com.prism.music.ui.player.CanvasPlayer(com.prism.music.data.canvas.CanvasArtwork(motionUrl),
-                saved = false, isPlaying = true, modifier = Modifier.matchParentSize(), bottomFade = .35f)
+                saved = false, isPlaying = true, modifier = Modifier.matchParentSize(), bottomFade = 0f,
+                exclusivePresentation = true, onFrameAvailable = { readyState.value = it },
+                presentationBlurDp = { if (useDynamicBlur && blurEnabled) com.prism.music.ui.theme.ScrollOpticsPolicy.heroBlur(scroll.value()) else 0f })
         }
         // The upper gradient is part of the actual shared artwork. When Navigation Compose
         // lifts it to its shared overlay, the gradient no longer stays behind the raw image.
         ComposeCanvas(Modifier.matchParentSize()) {
             val hero = heroHeight.toPx().coerceAtLeast(1f)
             drawCollectionFade(hero, if (headerPx > 0) headerPx.toFloat() else hero * 1.30f, background, 10.dp.toPx())
+            // The still hero uses a mirrored photo extension. Motion has no second photo:
+            // complete the existing fade at the seam, without moving the title or hero.
+            if (motionReady) drawRect(Brush.verticalGradient(
+                0f to Color.Transparent, ArtistHeroPresentation.SEAM_FADE_START to Color.Transparent, 1f to background,
+                endY = hero,
+            ))
         }
         }
         // The decorative extension stays in the page, with a matching continuation of the

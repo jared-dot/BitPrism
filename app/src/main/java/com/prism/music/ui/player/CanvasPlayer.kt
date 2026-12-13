@@ -45,6 +45,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.prism.music.data.canvas.CanvasArtwork
 import com.prism.music.ui.theme.LocalContainer
+import kotlin.math.roundToInt
 
 /**
  * Plays a canvas clip — silent, looping, following the transport — on a
@@ -67,6 +68,10 @@ fun CanvasPlayer(
     onCoverChanged: (Float) -> Unit = {},
     /** Something covers the player (a sheet): the clip holds its frame meanwhile. */
     hold: Boolean = false,
+    /** Artist heroes replace, rather than dissolve over, their static artwork. */
+    exclusivePresentation: Boolean = false,
+    onFrameAvailable: (Boolean) -> Unit = {},
+    presentationBlurDp: () -> Float = { 0f },
 ) {
     val context = LocalContext.current
     val c = LocalContainer.current
@@ -116,6 +121,7 @@ fun CanvasPlayer(
 
             override fun onPlayerError(error: PlaybackException) {
                 CanvasStats.errors++; CanvasStats.lastError = error.errorCodeName
+                if (exclusivePresentation) clip.rendered = false
                 clip.failed()
             }
 
@@ -213,7 +219,14 @@ fun CanvasPlayer(
     }
 
     // 1.8.6 (R2): it comes in from the cover over half a second, never pops.
-    val alpha by animateFloatAsState(if (clip.rendered) 1f else 0f, tween(if (clip.rendered) 500 else 320), label = "canvasAlpha")
+    val animatedAlpha by animateFloatAsState(if (clip.rendered) 1f else 0f, tween(if (clip.rendered) 500 else 320), label = "canvasAlpha")
+    val ready = clip.rendered && !hold
+    val alpha = if (exclusivePresentation) (if (ready) 1f else 0f) else animatedAlpha
+    val frameAvailable by rememberUpdatedState(onFrameAvailable)
+    // Report the same readiness that drives the TextureView alpha. A failed or replaced
+    // clip restores the static layer; other Canvas call sites retain their existing fade.
+    LaunchedEffect(ready) { frameAvailable(ready) }
+    DisposableEffect(Unit) { onDispose { frameAvailable(false) } }
     // In over the loop's last moments; gone at once when the real first frame is under it.
     val stillAlpha by animateFloatAsState(
         if (restart.shown && still != null) 1f else 0f, androidx.compose.animation.core.snap(), label = "canvasRestart",
@@ -246,7 +259,7 @@ fun CanvasPlayer(
                     }
                     override fun onSurfaceTextureUpdated(s: SurfaceTexture) {
                         delegate?.onSurfaceTextureUpdated(s)
-                        if (clip.frame()) { place(this@apply); c.canvasClips.times.shown(clip.url); CanvasStats.showing = clip.url }
+                        if ((!exclusivePresentation || CanvasPlayers.playing(player, clip.url)) && clip.frame()) { place(this@apply); c.canvasClips.times.shown(clip.url); CanvasStats.showing = clip.url }
                         // A loop of several scenes: each has its own crop, changed on the cut.
                         else if (clip.canvas.clip?.crops?.isNotEmpty() == true) place(this@apply)
                         CanvasStats.frames++
@@ -279,9 +292,17 @@ fun CanvasPlayer(
             frame.visibility = if (hold) android.view.View.INVISIBLE else android.view.View.VISIBLE
             tv.alpha = alpha * presentationAlpha()
             place(tv)
-            if (Build.VERSION.SDK_INT >= 31) tv.bottomFade(bottomFade) else frame.fade = bottomFade
+            if (Build.VERSION.SDK_INT >= 31) {
+                if (exclusivePresentation) {
+                    val radius = (presentationBlurDp().coerceIn(0f, 28f) * tv.resources.displayMetrics.density).roundToInt()
+                    if (frame.artistBlurPx != radius) {
+                        frame.artistBlurPx = radius
+                        tv.setRenderEffect(if (radius > 0) RenderEffect.createBlurEffect(radius.toFloat(), radius.toFloat(), Shader.TileMode.CLAMP) else null)
+                    }
+                } else tv.bottomFade(bottomFade)
+            } else frame.fade = bottomFade
             // The kept first frame, placed exactly where the video draws it.
-            val picture = still
+            val picture = if (exclusivePresentation) null else still
             if (firstFrame.drawable == null || (firstFrame.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap !== picture) firstFrame.setImageBitmap(picture)
             firstFrame.alpha = if (picture == null) 0f else stillAlpha * alpha * presentationAlpha()
             val coverVisible = if (picture == null || stillAlpha <= 0f) android.view.View.GONE else android.view.View.VISIBLE
@@ -610,6 +631,7 @@ internal fun android.view.View.bottomFade(fraction: Float) {
 /** Pre-API-31 bottom fade: draw the child into a layer and mask it. */
 internal class FadingFrame(context: Context) : FrameLayout(context) {
     /** The fade asked for (Android 12+ draws it as a render effect instead of [fade]). */
+    var artistBlurPx = -1
     var wanted = 0f
     var fade = 0f
         set(v) { if (v != field) { field = v; invalidate() } }

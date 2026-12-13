@@ -1477,7 +1477,16 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                                     }
                                 }
                             }
-                        } else NowPlayingScreen { playerOpen = false }
+                        } else {
+                            val playerHaze = rememberHazeState()
+                            val playerSamples = com.prism.music.ui.theme.glassSamplesThePage(Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass) &&
+                                !settings.performancePauses(com.prism.music.data.prefs.PerformancePart.GLASS)
+                            CompositionLocalProvider(LocalHazeState provides playerHaze.takeIf { playerSamples }) {
+                                Box(Modifier.fillMaxSize().glassSource(playerHaze, playerSamples, MaterialTheme.colorScheme.background)) {
+                                    NowPlayingScreen { playerOpen = false }
+                                }
+                            }
+                        }
                     }
                 }
                 com.prism.music.ui.player.CoverFlightLayer(song?.let { com.prism.music.data.PlaylistCovers.artOf(it) })

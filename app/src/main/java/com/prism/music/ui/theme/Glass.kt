@@ -66,8 +66,11 @@ internal fun glassSamplesThePage(sdk: Int, liquid: Boolean, frosted: Boolean): B
  * at all, only the glass's veil over it (1.8.7, the Minimal Look on a Galaxy A16). The screen has the same color behind
  * the page, so the page itself looks as before; only the glass's copy changes.
  */
+@OptIn(dev.chrisbanes.haze.ExperimentalHazeApi::class)
 internal fun Modifier.glassSource(haze: HazeState, on: Boolean, background: Color): Modifier =
-    if (on) hazeSource(haze).background(background) else this
+    // One root source; Haze shares its rendered input when at least two consumers need it.
+    // Unlike a per-popup window blur this does not record a separate full page for each menu.
+    if (on) hazeSource(haze, inputSharing = dev.chrisbanes.haze.HazeInputSharing.Auto).background(background) else this
 
 /**
  * Whether the tab bar and mini player sit wholly behind the keyboard, so nobody can see them. Their glass cost a Galaxy
@@ -113,6 +116,10 @@ internal fun frostedBlurDp(blur: Float, thin: Boolean): Float = GlassMaterialPol
  */
 internal fun frostedInput(thin: Boolean): dev.chrisbanes.haze.HazePerformanceMode =
     if (thin) dev.chrisbanes.haze.HazePerformanceMode.Default else dev.chrisbanes.haze.HazePerformanceMode.Performance
+
+/** Blur hides source detail, so reduce fidelity as blur grows, not on a clear edge lens. */
+internal fun glassFidelity(blurDp: Float): dev.chrisbanes.haze.HazePerformanceMode =
+    dev.chrisbanes.haze.HazePerformanceMode.Fixed(GlassMaterialPolicy.samplingQuality(blurDp))
 
 /** Frosted Glass's own veil at the Frost slider's [frost] (1 = 0.55 dark, 0.62 light, as it has always been). */
 internal fun frostedWash(dark: Boolean, frost: Float, thin: Boolean): Float =
@@ -163,6 +170,8 @@ fun GlassSurface(
     navigationLens: Boolean = false,
     adaptive: Boolean = false,
     lensVisibility: Float = 1f,
+    menuSurface: Boolean = false,
+    menuBlurDp: Float = 15f,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val settings = LocalAppSettings.current
@@ -182,10 +191,14 @@ fun GlassSurface(
         shape, Shadow(radius = GlassMaterialPolicy.SHADOW_RADIUS_DP.dp, color = Color.Black.copy(alpha = externalAlpha),
             offset = DpOffset(0.dp, GlassMaterialPolicy.SHADOW_OFFSET_DP.dp), spread = 0.dp),
     )
-    val input = remember(haze, adaptive) {
-        if (adaptive && haze != null) HazeInput.Sources(state = haze, retention = HazeSourceRetention.ClearWhenUnavailable)
+    val input = remember(haze) {
+        // Sources explicitly sample the associated app layer even across a popup/dialog window.
+        // Backdrop's native path only sees pixels from its own window.
+        if (haze != null) HazeInput.Sources(state = haze, retention = HazeSourceRetention.ClearWhenUnavailable)
         else HazeInput.Backdrop(haze)
     }
+    val paused = settings.performancePauses(com.prism.music.data.prefs.PerformancePart.GLASS)
+    val path = glassPath(android.os.Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass, haze != null && !paused, refract)
     val contentWithInk: @Composable BoxScope.() -> Unit = {
         val boxScope = this
         if (adaptive) androidx.compose.runtime.CompositionLocalProvider(LocalAdaptiveGlassDark provides dark) {
@@ -200,7 +213,7 @@ fun GlassSurface(
                 .rim(Color.White.copy(alpha = if (dark || onMedia) 0.18f else 0.6f), Color.White.copy(alpha = 0.03f), shape, all = refract),
             content = contentWithInk,
         )
-    } else if (glassPath(android.os.Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass, haze != null, refract) == GlassPath.LIQUID) {
+    } else if (path == GlassPath.LIQUID) {
         val clear = onMedia || settings.glassKind == GlassKind.CLEAR
         val look = settings.view.glass
         // Haze 2.2 observes State reads in remembered style programs. Animated tone is root-owned,
@@ -210,10 +223,16 @@ fun GlassSurface(
         val lookState = androidx.compose.runtime.rememberUpdatedState(look)
         val lensState = androidx.compose.runtime.rememberUpdatedState(lensVisibility)
         val tintState = androidx.compose.runtime.rememberUpdatedState(tint)
-        val style = remember(shape, clear, onMedia, navigationLens, adaptive, toneState) {
+        val menuBlurState = androidx.compose.runtime.rememberUpdatedState(menuBlurDp)
+        // Haze 2.2 exposes fidelity profiles, not Haze 1.x's literal inputScale.
+        // Retain more definition for almost-clear lenses; lower fidelity for blurred material.
+        val opticalBlur = if (menuSurface) menuBlurDp else GlassMaterialPolicy.blurRadius(if (clear) 8f else 24f, look.blur)
+        val quality = glassFidelity(opticalBlur)
+        val style = remember(shape, clear, onMedia, navigationLens, adaptive, menuSurface, toneState) {
             val baseStyle = if (clear) GlassStyle.clear else GlassStyle.regular
             baseStyle.then {
                 shape(shape)
+                if (menuSurface && tintState.value.isSpecified) fallbackColor(tintState.value.copy(alpha = 1f))
                 val look = lookState.value
                 val tone = toneState.value.coerceIn(0f, 1f)
                 val light = glassValues(false, clear)
@@ -231,7 +250,9 @@ fun GlassSurface(
                     1.dp, blend(lightEdge.sides, darkEdge.sides))
                 specularIntensity(GlassMaterialPolicy.calibratedHighlight(blend(lightEdge.specular, darkEdge.specular) * (if (navigationLens) .52f else 1f), look.highlights))
                 edgeShadow(Color.Black.copy(alpha = blend(lightEdge.shadow, darkEdge.shadow) * (if (navigationLens) .40f else 1f)))
-                ambientResponse(blend(lightEdge.ambient, darkEdge.ambient))
+                // Auris keeps a bright rim and a visible tonal lift over dark backgrounds.
+                // Adapt its shared config principle to Prism's existing Haze style program.
+                ambientResponse((blend(lightEdge.ambient, darkEdge.ambient) + .10f).coerceAtMost(1f))
                 contrast(blend(light.contrast, night.contrast))
                 whitePoint(blend(light.whitePoint, night.whitePoint))
                 chromaMultiplier(if (adaptive) 1f else blend(light.chroma, night.chroma))
@@ -240,7 +261,7 @@ fun GlassSurface(
                     // The optical source, masks and live refraction stay identical to Build 4.
                     val wash = GlassMaterialPolicy.unit(look.wash, com.prism.music.data.prefs.PrismGlassDefaults.WASH)
                     val white = blend(light.whitePoint, night.whitePoint) * look.frost
-                    whitePoint((white * (1f - wash * .45f)).coerceIn(-.95f, .95f))
+                    whitePoint((white * (1f - wash * .45f) + .16f * tone).coerceIn(-.95f, .95f))
                     val baseVeil = androidx.compose.ui.graphics.lerp(Color(0xFFF2F2F7), Color(0xFF525254), tone)
                     val selectedVeil = androidx.compose.ui.graphics.lerp(Color(0xFFC6C6CA), Color(0xFF101012), tone)
                     val veil = androidx.compose.ui.graphics.lerp(baseVeil, selectedVeil, lens)
@@ -249,7 +270,10 @@ fun GlassSurface(
                     tint(veil.copy(alpha = baseAlpha + (selectedAlpha - baseAlpha) * lens))
                     chromaMultiplier(1f - .18f * wash)
                 }
-                else if (tintState.value.isSpecified) tint(tintState.value)
+                else if (tintState.value.isSpecified) {
+                    tint(tintState.value)
+                    if (menuSurface) whitePoint((blend(light.whitePoint, night.whitePoint) + .16f * tone).coerceIn(-.95f, .95f))
+                }
                 else if (onMedia) tint(Color.Black.copy(alpha = .12f))
                 else {
                     if (clear) clearTint(tone >= .5f, look.frost).let { if (it.alpha > 0f) tint(it) }
@@ -257,7 +281,11 @@ fun GlassSurface(
                 }
                 // Floating chrome never switches diffusion preset as its bounds morph.
                 val baseOptics = liquidOptics(clear, look.blur).let {
-                    if (adaptive && !clear) it.copy(blurRadius = OpticalSizeValue.Fixed(GlassMaterialPolicy.blurRadius(24f, look.blur).dp)) else it
+                    when {
+                        menuSurface -> it.copy(blurRadius = OpticalSizeValue.Fixed(menuBlurState.value.coerceIn(0f, 30f).dp))
+                        adaptive && !clear -> it.copy(blurRadius = OpticalSizeValue.Fixed(GlassMaterialPolicy.blurRadius(24f, look.blur).dp))
+                        else -> it
+                    }
                 }
                 optics(if (navigationLens) baseOptics.copy(
                     refractionStrength = baseOptics.refractionStrength + (.38f - baseOptics.refractionStrength) * lens,
@@ -268,15 +296,15 @@ fun GlassSurface(
         }
         val surfaceModifier = surfaceBounds
 
-        if (adaptive) Box(surfaceModifier, propagateMinConstraints = true) {
+        if (adaptive || menuSurface) Box(surfaceModifier, propagateMinConstraints = true) {
             // Optical layer has no interactive descendants. Ripple redraws don't invalidate its content.
             Box(Modifier.matchParentSize()
                 // Mask only shader output, not the external shadow or the parent lens overshoot.
-                .then(if (tabletOpticalMask) Modifier.clip(shape) else Modifier)
-                .hazeGlass(input = input, style = style))
+                .then(if (tabletOpticalMask || menuSurface) Modifier.clip(shape) else Modifier)
+                .hazeGlass(input = input, style = style, performanceMode = quality, expandLayerBounds = !menuSurface))
             Box(Modifier.clip(shape), propagateMinConstraints = true, content = contentWithInk)
-        } else Box(surfaceModifier.hazeGlass(input = input, style = style).clip(shape), content = contentWithInk)
-    } else if (glassPath(android.os.Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass, haze != null, refract) == GlassPath.FROSTED) {
+        } else Box(surfaceModifier.hazeGlass(input = input, style = style, performanceMode = quality, expandLayerBounds = !menuSurface).clip(shape), content = contentWithInk)
+    } else if (path == GlassPath.FROSTED) {
         val scheme = MaterialTheme.colorScheme
         val look = settings.view.glass
         // Liquid Glass reaches this path only on a flat bar (the docked tab bar). Regular and Clear drew exactly the same
@@ -288,18 +316,19 @@ fun GlassSurface(
             onMedia -> Color.Black.copy(alpha = 0.28f)
             else -> scheme.surfaceContainerHigh.copy(alpha = frostedWash(dark, look.frost, thin))
         }
-        val blurDp = frostedBlurDp(look.blur, thin)
-        val style = remember(wash, blurDp) {
+        val blurDp = if (menuSurface) menuBlurDp.coerceIn(0f, 30f) else frostedBlurDp(look.blur, thin)
+        val style = remember(wash, blurDp, menuSurface) {
             HazeBlurStyle {
                 blurRadius(blurDp.dp)
                 noiseFactor(0f)
                 colorEffects(listOf(HazeColorEffect.tint(wash)))
+                if (menuSurface) fallbackColorEffect(HazeColorEffect.tint(wash.copy(alpha = 1f)))
             }
         }
         Box(
             surfaceBounds
                 .clip(shape)
-                .hazeBlur(input = input, style = style, performanceMode = frostedInput(thin))
+                .hazeBlur(input = input, style = style, performanceMode = if (menuSurface) glassFidelity(blurDp) else frostedInput(thin))
                 .rim(Color.White.copy(alpha = if (dark || onMedia) 0.18f else 0.55f), Color.White.copy(alpha = 0.03f), shape, all = refract),
             content = contentWithInk,
         )
@@ -308,11 +337,11 @@ fun GlassSurface(
         // Opaque: with no glass, rows scrolling under the mini player read through even a 3% see-through fill.
         // Glass asked for where there's no blur (Android 11 or older): a see-through tint thick enough to read over.
         val noBlur = android.os.Build.VERSION.SDK_INT < BLUR_SDK && (settings.liquidGlass || settings.frostedGlass)
-        val fill = if (adaptive) (if (dark) Color(0xFF292929) else Color(0xFFF1F1F1)) else if (onMedia) Color.Black.copy(alpha = if (noBlur) 0.55f else 0.35f) else scheme.surfaceContainerHigh
+        val fill = if (menuSurface) (if (tint.isSpecified) tint.copy(alpha = 1f) else scheme.surfaceContainerHigh) else if (adaptive) (if (dark) Color(0xFF292929) else Color(0xFFF1F1F1)) else if (onMedia) Color.Black.copy(alpha = if (noBlur) 0.55f else 0.35f) else scheme.surfaceContainerHigh
         Box(
             surfaceBounds
                 .clip(shape)
-                .background(if (!adaptive && tint.isSpecified) (if (noBlur) tint.copy(alpha = tint.alpha.coerceAtLeast(0.88f)) else tint) else fill)
+                .background(if (!adaptive && !menuSurface && tint.isSpecified) (if (noBlur) tint.copy(alpha = tint.alpha.coerceAtLeast(0.88f)) else tint) else fill)
                 .rim(Color.White.copy(alpha = if (dark || onMedia) 0.16f else 0.6f), Color.White.copy(alpha = 0.02f), shape, all = refract),
             content = contentWithInk,
         )

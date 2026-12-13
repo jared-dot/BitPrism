@@ -24,6 +24,11 @@ internal object GlassMaterialPolicy {
     }
     fun calibratedHighlight(seed: Float, slider: Float): Float = (seed * unit(slider, PrismGlassDefaults.HIGHLIGHTS) / .65f).coerceIn(0f, 1f)
     fun blurRadius(maxDp: Float, scale: Float): Float = maxDp.coerceAtLeast(0f) * (if (scale.isFinite()) scale.coerceIn(0f, 1f) else PrismGlassDefaults.BLUR)
+    /** Haze 2.x quality fraction, not a literal input-pixel scale. */
+    fun samplingQuality(blurDp: Float): Float {
+        if (!blurDp.isFinite()) return .5f
+        return .5f * (1f - ((blurDp - 2f) / 10f).coerceIn(0f, 1f))
+    }
     fun remaining(start: Float, fraction: Float): Float = start * (1f - if (fraction.isFinite()) fraction.coerceIn(0f, 1f) else 0f)
     fun dark(luminance: Float, previous: Boolean?): Boolean = when (previous) {
         true -> luminance < .42f

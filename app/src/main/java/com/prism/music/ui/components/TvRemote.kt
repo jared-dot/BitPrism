@@ -86,7 +86,7 @@ fun TvRemoteSheet(tv: PrismDevice, onDismiss: () -> Unit) {
     val press: (RemoteKey) -> Unit = { key ->
         scope.launch { (handoff.ask(tv, HandoffRequest.Remote(key)) as? HandoffResult.Failed)?.let { say(it.reason) } }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.prism.music.ui.components.PrismSheet(onDismiss = onDismiss) { _ ->
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding().testTag("tvRemote"), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(PrismIcons.Tv, null, Modifier.size(22.dp))
