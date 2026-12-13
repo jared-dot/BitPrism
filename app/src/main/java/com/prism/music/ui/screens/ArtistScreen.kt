@@ -375,7 +375,7 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
     val topDark = transition?.darkTop ?: (artworkPalette?.dominant?.let { com.prism.music.ui.components.collectionInk(it) == Color.White } ?: dark)
     val headerHaze = dev.chrisbanes.haze.rememberHazeState()
     val appearance = com.prism.music.ui.theme.LocalAppSettings.current
-    val sampleHeader = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, appearance.liquidGlass, appearance.frostedGlass)
+    val sampleHeader = com.prism.music.ui.theme.glassSamplesThePage(appearance, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
     val featured = latestRelease(sections)?.takeIf { !offline || it.id in reachable }
     val splitFeatured = viewport?.large == true && pageWidth >= (if (cinematic) 700.dp else 720.dp) && featured != null && sections.topSongs != null
     com.prism.music.ui.components.CollectionColors(artworkPalette, pageBackground, override = ownColor) {
@@ -525,7 +525,7 @@ private fun Hero(
     val dark = LocalIsDark.current
     val controlHaze = dev.chrisbanes.haze.rememberHazeState()
     val appearance = com.prism.music.ui.theme.LocalAppSettings.current
-    val sampleControls = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, appearance.liquidGlass, appearance.frostedGlass)
+    val sampleControls = com.prism.music.ui.theme.glassSamplesThePage(appearance, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
     Box(Modifier.fillMaxWidth()) {
         CollectionArtwork(transition, artworkUrl, height, pageBackground, Modifier.matchParentSize().then(if (sampleControls) Modifier.hazeSource(controlHaze).background(pageBackground) else Modifier), scrollProgress = scrollProgress,
             motionUrl = motionUrl, onArtworkError = onArtworkError)

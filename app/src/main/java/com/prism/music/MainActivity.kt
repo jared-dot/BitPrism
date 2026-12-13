@@ -926,7 +926,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                             }
                         }
                         // The page is copied only when glass will sample it (#343), on the background behind it (1.8.7).
-                        .glassSource(haze, com.prism.music.ui.theme.glassSamplesThePage(Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass), if (tabletLayout) workspaceGround else rootAppearance.background.value)
+                        .glassSource(haze, com.prism.music.ui.theme.glassSamplesThePage(settings, hidden = !tabletLayout && playerCover.hides), if (tabletLayout) workspaceGround else rootAppearance.background.value)
                         .then(if (settings.swipeTabs && !useRail && !searchChrome) swipeBetweenTabs(tabs, route, selectTab) else Modifier),
                 ) {
                   CompositionLocalProvider(com.prism.music.ui.components.LocalHiddenByPlayer provides hiddenByPlayer) {
@@ -1186,7 +1186,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         com.prism.music.ui.theme.ChromeEdgeTint(rootAppearance.background, edgeHeight, Modifier.align(Alignment.BottomCenter).then(edgeModifier).then(edgeBounds))
                     }
                 }
-                if (edgeEnabled && !playerCover.hides && !settings.performanceMode && com.prism.music.ui.theme.glassSamplesThePage(Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass)) {
+                if (edgeEnabled && !playerCover.hides && !settings.performanceMode && com.prism.music.ui.theme.glassSamplesThePage(settings)) {
                     val edgeHeight = if (useRail) tabletEdgeHeight else com.prism.music.ui.theme.ChromeEdgeHeight(compactProgress, searchProgress, miniProgress, edgeInset, inSession && route != Routes.TOGETHER)
                     com.prism.music.ui.theme.ChromeEdgeBlur(haze, edgeHeight, Modifier.align(Alignment.BottomCenter).then(edgeModifier).then(edgeBounds))
                 }
@@ -1479,7 +1479,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                             }
                         } else {
                             val playerHaze = rememberHazeState()
-                            val playerSamples = com.prism.music.ui.theme.glassSamplesThePage(Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass) &&
+                            val playerSamples = com.prism.music.ui.theme.glassSamplesThePage(settings) &&
                                 !settings.performancePauses(com.prism.music.data.prefs.PerformancePart.GLASS)
                             CompositionLocalProvider(LocalHazeState provides playerHaze.takeIf { playerSamples }) {
                                 Box(Modifier.fillMaxSize().glassSource(playerHaze, playerSamples, MaterialTheme.colorScheme.background)) {

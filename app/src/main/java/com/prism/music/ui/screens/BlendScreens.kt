@@ -406,7 +406,7 @@ fun BlendScreen(who: String, bottomPadding: Dp) {
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val haze = dev.chrisbanes.haze.rememberHazeState()
     val appearance = com.prism.music.ui.theme.LocalAppSettings.current
-    val sample = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, appearance.liquidGlass, appearance.frostedGlass)
+    val sample = com.prism.music.ui.theme.glassSamplesThePage(appearance, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
     val scrolled by remember(list) { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 90 } }
     val status = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Box(Modifier.fillMaxSize().background(bg)) {

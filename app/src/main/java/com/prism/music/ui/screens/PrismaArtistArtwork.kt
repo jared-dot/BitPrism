@@ -98,55 +98,66 @@ private fun mix(a: Int, b: Int, f: Float): Int {
 }
 
 private fun buildArtistTransition(decoded: Bitmap, ratio: Float, checkpoint: () -> Unit): PrismaArtistArt {
-    val scale = minOf(1f, 960f / decoded.width, 1800f / decoded.height)
-    val input = if (scale < 1f) Bitmap.createScaledBitmap(decoded, (decoded.width * scale).roundToInt().coerceAtLeast(1), (decoded.height * scale).roundToInt().coerceAtLeast(1), true) else decoded
-    var luma = 0.0
-    for (y in 0..3) for (x in 0..7) {
-        val c = input.getPixel((x * (input.width - 1) / 7), (y * (input.height - 1) / 20))
-        luma += ((c ushr 16 and 255) * .2126 + (c ushr 8 and 255) * .7152 + (c and 255) * .0722) / 255.0
+    val temporaries = mutableListOf<Bitmap>()
+    fun own(bitmap: Bitmap): Bitmap {
+        if (bitmap !== decoded && temporaries.none { it === bitmap }) temporaries += bitmap
+        return bitmap
     }
-    val darkTop = luma / 32.0 < .53
-    val width = input.width.coerceAtLeast(1)
-    val height = (width * ratio).roundToInt().coerceAtLeast(1)
-    val extension = (width * 1.1f).roundToInt().coerceAtLeast(1)
-    val total = height + extension
-    val combined = Bitmap.createBitmap(width, total, Bitmap.Config.ARGB_8888)
-    // The shader mirrors the source at its true lower edge, without scaling or a second crop.
-    val canvas = Canvas(combined)
-    // Identical center-crop geometry to the immediate thumbnail; square covers remain complete.
-    val original = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val zoom = maxOf(width.toFloat() / input.width, height.toFloat() / input.height)
-    val left = (width - input.width * zoom) / 2f
-    val top = (height - input.height * zoom) / 2f
-    Canvas(original).drawBitmap(input, null, RectF(left, top, left + input.width * zoom, top + input.height * zoom), Paint(Paint.FILTER_BITMAP_FLAG))
-    canvas.drawRect(0f, 0f, width.toFloat(), total.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG).apply {
-        shader = BitmapShader(original, Shader.TileMode.CLAMP, Shader.TileMode.MIRROR)
-    })
-    original.recycle()
-    checkpoint()
-    val sw = minOf(width, 256)
-    val sh = (total.toFloat() * sw / width).roundToInt().coerceAtLeast(2)
-    val small = Bitmap.createScaledBitmap(combined, sw, sh, true)
-    val mid = boxBlur(small, 3, (sw / 32).coerceAtLeast(2))
-    val far = boxBlur(small, 3, (sw / 7).coerceAtLeast(3))
-    val midFull = Bitmap.createScaledBitmap(mid, width, total, true)
-    val farFull = Bitmap.createScaledBitmap(far, width, total, true)
-    val sharp = IntArray(width); val m = IntArray(width); val f = IntArray(width)
-    for (y in 0 until total) {
-        if (y % 32 == 0) checkpoint()
-        val t = y.toFloat() / height
-        val a = ArtistTransitionGeometry.moderate(t)
-        val b = ArtistTransitionGeometry.strong(t)
-        if (a == 0f && b == 0f) continue
-        combined.getPixels(sharp, 0, width, 0, y, width, 1)
-        midFull.getPixels(m, 0, width, 0, y, width, 1)
-        farFull.getPixels(f, 0, width, 0, y, width, 1)
-        for (x in sharp.indices) sharp[x] = mix(mix(sharp[x], m[x], a), f[x], b)
-        combined.setPixels(sharp, 0, width, 0, y, width, 1)
+    var result: Bitmap? = null
+    try {
+        val scale = minOf(1f, 960f / decoded.width, 1800f / decoded.height)
+        val input = own(if (scale < 1f) Bitmap.createScaledBitmap(decoded, (decoded.width * scale).roundToInt().coerceAtLeast(1), (decoded.height * scale).roundToInt().coerceAtLeast(1), true) else decoded)
+        var luma = 0.0
+        for (y in 0..3) for (x in 0..7) {
+            val c = input.getPixel((x * (input.width - 1) / 7), (y * (input.height - 1) / 20))
+            luma += ((c ushr 16 and 255) * .2126 + (c ushr 8 and 255) * .7152 + (c and 255) * .0722) / 255.0
+        }
+        val darkTop = luma / 32.0 < .53
+        val width = input.width.coerceAtLeast(1)
+        val height = (width * ratio).roundToInt().coerceAtLeast(1)
+        val extension = (width * 1.1f).roundToInt().coerceAtLeast(1)
+        val total = height + extension
+        val combined = own(Bitmap.createBitmap(width, total, Bitmap.Config.ARGB_8888))
+        // The shader mirrors the source at its true lower edge, without scaling or a second crop.
+        val canvas = Canvas(combined)
+        // Identical center-crop geometry to the immediate thumbnail; square covers remain complete.
+        val original = own(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888))
+        val zoom = maxOf(width.toFloat() / input.width, height.toFloat() / input.height)
+        val left = (width - input.width * zoom) / 2f
+        val top = (height - input.height * zoom) / 2f
+        Canvas(original).drawBitmap(input, null, RectF(left, top, left + input.width * zoom, top + input.height * zoom), Paint(Paint.FILTER_BITMAP_FLAG))
+        canvas.drawRect(0f, 0f, width.toFloat(), total.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG).apply {
+            shader = BitmapShader(original, Shader.TileMode.CLAMP, Shader.TileMode.MIRROR)
+        })
+        original.recycle()
+        checkpoint()
+        val sw = minOf(width, 256)
+        val sh = (total.toFloat() * sw / width).roundToInt().coerceAtLeast(2)
+        val small = own(Bitmap.createScaledBitmap(combined, sw, sh, true))
+        val mid = own(boxBlur(small, 3, (sw / 32).coerceAtLeast(2)))
+        val far = own(boxBlur(small, 3, (sw / 7).coerceAtLeast(3)))
+        val midFull = own(Bitmap.createScaledBitmap(mid, width, total, true))
+        val farFull = own(Bitmap.createScaledBitmap(far, width, total, true))
+        val sharp = IntArray(width); val m = IntArray(width); val f = IntArray(width)
+        for (y in 0 until total) {
+            if (y % 32 == 0) checkpoint()
+            val t = y.toFloat() / height
+            val a = ArtistTransitionGeometry.moderate(t)
+            val b = ArtistTransitionGeometry.strong(t)
+            if (a == 0f && b == 0f) continue
+            combined.getPixels(sharp, 0, width, 0, y, width, 1)
+            midFull.getPixels(m, 0, width, 0, y, width, 1)
+            farFull.getPixels(f, 0, width, 0, y, width, 1)
+            for (x in sharp.indices) sharp[x] = mix(mix(sharp[x], m[x], a), f[x], b)
+            combined.setPixels(sharp, 0, width, 0, y, width, 1)
+        }
+        val art = PrismaArtistArt(combined.asImageBitmap(), height, width, combined.allocationByteCount, darkTop)
+        result = combined
+        return art
+    } finally {
+        // Coil owns decoded; the returned bitmap belongs to the bounded hero cache.
+        temporaries.forEach { if (it !== result && !it.isRecycled) it.recycle() }
     }
-    listOf(midFull, farFull, mid, far, small).distinct().filter { it !== combined }.forEach { it.recycle() }
-    if (input !== decoded) input.recycle()
-    return PrismaArtistArt(combined.asImageBitmap(), height, width, combined.allocationByteCount, darkTop)
 }
 
 /** Same edge-to-edge bounds for immediate thumbnail and processed hero; extension never affects measurement. */

@@ -4,6 +4,9 @@ import com.prism.music.data.ArtistBioCheck
 import com.prism.music.data.model.ArtistPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
@@ -43,6 +46,9 @@ internal class ArtistArtworkSource(http: OkHttpClient, private val metadataFile:
     private val client = http.newBuilder().callTimeout(7, TimeUnit.SECONDS).build()
     private data class Entry(val value: ArtistArtwork?, val expires: Long)
     private val lock = Mutex()
+    private class LookupGuard(val mutex: Mutex = Mutex(), var users: Int = 0)
+    private val guards = mutableMapOf<String, LookupGuard>()
+    private val requests = Semaphore(2)
     private val cache = object : LinkedHashMap<String, Entry>(64, .75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>) = size > 64
     }
@@ -92,24 +98,38 @@ internal class ArtistArtworkSource(http: OkHttpClient, private val metadataFile:
             catch (e: Exception) { atomic.failWrite(stream); throw e }
         }
     }
-    suspend fun find(page: ArtistPage): ArtistArtwork? = lock.withLock {
+    suspend fun find(page: ArtistPage): ArtistArtwork? {
         val expected = ArtistArtworkIdentity.titles(ArtistBioCheck.titlesOf(page))
-        if (page.id.isBlank() || page.name.isBlank() || expected.size < 2) return@withLock null
+        if (page.id.isBlank() || page.name.isBlank() || expected.size < 2) return null
         val key = page.id + "|" + page.name.normalizeForMatch() + "|" + expected.sorted().joinToString("|")
-        val now = System.currentTimeMillis()
-        withContext(Dispatchers.IO) { load(now) }
-        cache[key]?.takeIf { now < it.expires }?.let { return@withLock it.value }
-        // Requests are serialized so simultaneous visits to one artist cannot start duplicate work.
-        val found = try {
-            // A timeout is not a catalogue miss, so do not persist it.
-            withTimeoutOrNull(24_000L) { withContext(Dispatchers.IO) { Entry(lookup(page.name, expected), 0L) } }
-                ?: return@withLock null
+        val guard = lock.withLock { guards.getOrPut(key) { LookupGuard() }.also { it.users++ } }
+        try {
+            return guard.mutex.withLock {
+                val cached = lock.withLock {
+                    val now = System.currentTimeMillis()
+                    withContext(Dispatchers.IO) { load(now) }
+                    cache[key]?.takeIf { now < it.expires }
+                }
+                if (cached != null) return@withLock cached.value
+                // Deduplicate the same artist, without blocking an unrelated page behind its network requests.
+                val found = try {
+                    withTimeoutOrNull(24_000L) {
+                        requests.withPermit { withContext(Dispatchers.IO) { Entry(lookup(page.name, expected), 0L) } }
+                    } ?: return@withLock null
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { return@withLock null }
+                lock.withLock {
+                    val now = System.currentTimeMillis()
+                    cache[key] = Entry(found.value, now + if (found.value != null) 24 * 60 * 60_000L else 15 * 60_000L)
+                    withContext(Dispatchers.IO) { persist(now) }
+                }
+                found.value
+            }
+        } finally {
+            withContext(NonCancellable) {
+                lock.withLock { if (--guard.users == 0) guards.remove(key) }
+            }
         }
-        catch (e: CancellationException) { throw e }
-        catch (_: Exception) { return@withLock null }
-        cache[key] = Entry(found.value, now + if (found.value != null) 24 * 60 * 60_000L else 15 * 60_000L)
-        withContext(Dispatchers.IO) { persist(now) }
-        found.value
     }
     private suspend fun request(url: String): String = suspendCancellableCoroutine { continuation ->
         val request = Request.Builder().url(url).header("User-Agent", "Mozilla/5.0 AppleWebKit/537.36 Chrome/124.0 Safari/537.36").build()

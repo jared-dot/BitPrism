@@ -434,6 +434,7 @@ internal fun ReplayStoryDialog(story: ReplayStory, onDismiss: () -> Unit) {
 @Composable
 internal fun StoryDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        com.prism.music.ui.components.CountsAsOpenWindow()
         // The dialog's own view: its window is the one on top while the story plays.
         val view = androidx.compose.ui.platform.LocalView.current
         DisposableEffect(view) {

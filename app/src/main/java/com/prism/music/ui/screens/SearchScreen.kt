@@ -425,7 +425,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
         }
         if (external == null) {
         val footerHaze = dev.chrisbanes.haze.rememberHazeState()
-        val sampleFooter = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass)
+        val sampleFooter = com.prism.music.ui.theme.glassSamplesThePage(settings, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
         val footerBackground = MaterialTheme.colorScheme.background
         Box(Modifier.fillMaxWidth()) {
         if (sampleFooter) Box(Modifier.matchParentSize().hazeSource(footerHaze).background(footerBackground))

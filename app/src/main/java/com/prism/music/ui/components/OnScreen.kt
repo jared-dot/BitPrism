@@ -73,7 +73,7 @@ class PlayerCover {
     var pulled by mutableStateOf(false)
     /** The player is on its way out (MainActivity); false again, before it has gone, when it's opened again. */
     var leaving by mutableStateOf(false)
-    val hides: Boolean get() = settled && !pulled
+    val hides: Boolean get() = settled && !pulled && !leaving
 }
 
 /** The one [PlayerCover] (provided over the whole app, so the player can say it's being pulled). */

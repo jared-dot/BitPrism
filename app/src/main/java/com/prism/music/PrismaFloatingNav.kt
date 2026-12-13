@@ -63,8 +63,29 @@ internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, com
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             val motion = remember(settings.reduceMotion) { if (settings.reduceMotion) snap<Float>() else spring<Float>(dampingRatio = .80f, stiffness = Spring.StiffnessMedium) }
             val immediate = remember { snap<Float>() }
-            val center by animateFloatAsState(if (pressed) point else actualTarget.toFloat(), if (dragging) immediate else motion, label = "prismaLensCenter")
-            val expansion by animateFloatAsState(if (PrismaLens.shouldLift(lensEnabled, settings.reduceMotion, pressed, center, actualTarget)) 1f else 0f, motion, label = "prismaLensExpansion")
+            val center = animateFloatAsState(if (pressed) point else actualTarget.toFloat(), if (dragging) immediate else motion, label = "prismaLensCenter")
+            val lift by remember(center, lensEnabled, settings.reduceMotion, pressed, actualTarget) {
+                derivedStateOf { PrismaLens.shouldLift(lensEnabled, settings.reduceMotion, pressed, center.value, actualTarget) }
+            }
+            val expansion = animateFloatAsState(if (lift) 1f else 0f, motion, label = "prismaLensExpansion")
+            val lensBackdrop = rememberHazeState()
+            val localLensVisible by remember(expansion, lift) { derivedStateOf { lift || expansion.value > .015f } }
+            val opticalLens = LocalHazeState.current != null && settings.liquidGlass &&
+                com.prism.music.ui.theme.glassSamplesThePage(settings, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
+            val movingGlass = opticalLens && localLensVisible && lensEnabled && !searching
+            val lensPosition = remember(center) { derivedStateOf { if (dragging) point else center.value } }
+            val deformation = remember { mutableFloatStateOf(0f) }
+            // Sample motion only while a visible moving lens consumes it; no idle frame callbacks.
+            LaunchedEffect(movingGlass, settings.reduceMotion) {
+                if (movingGlass && !settings.reduceMotion) {
+                    val model = PrismaLensDeformation()
+                    try {
+                        while (true) withFrameNanos { now ->
+                            deformation.floatValue = model.update(lensPosition.value, now)
+                        }
+                    } finally { deformation.floatValue = 0f }
+                } else deformation.floatValue = 0f
+            }
             BoxWithConstraints(Modifier.weight(1f).height(height)) {
                 CompositionLocalProvider(com.prism.music.ui.theme.LocalAdaptiveGlassDark provides com.prism.music.ui.theme.LocalAdaptiveGlassDark.current) {
                 com.prism.music.ui.theme.AdaptiveGlassContent {
@@ -74,23 +95,14 @@ internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, com
                 val normalCell = maxWidth * (otherWeight / (selectedWeight + (main.size - 1) * otherWeight))
                 val selectedCell = maxWidth - normalCell * (main.size - 1)
                 val lensCell = if (morph > 0f) selectedCell else cell
-                val lensCenter = if (morph > 0f) normalCell * actualTarget + selectedCell / 2 else cell * ((if (dragging) point else center) + .5f)
-                // Keep all chrome optics on the stable page source, not a second capture of another glass effect.
-                GlassSurface(Modifier.matchParentSize(), shape = RoundedCornerShape(50), tint = tint, adaptive = true) {}
                 val lensVisibility = ((1f - morph) * (1f - searchMorph)).coerceIn(0f, 1f)
-                if (lensVisibility > .001f && !searching) {
-                    val w = PrismaLens.expandedWidth(lensCell.value, height.value, expansion).dp.coerceAtMost(maxWidth)
-                    val h = PrismaLens.expandedHeight(lensCell.value, height.value, expansion).dp
-                    Box(Modifier.align(Alignment.CenterStart).offset(x = (lensCenter - w / 2).coerceIn(0.dp, (maxWidth - w).coerceAtLeast(0.dp)))
-                        .wrapContentSize(Alignment.CenterStart, unbounded = true).size(w, h)) {
-                        val canSample = LocalHazeState.current != null && !settings.performancePauses(com.prism.music.data.prefs.PerformancePart.GLASS)
-                        if (com.prism.music.ui.theme.glassPath(android.os.Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass, canSample) == com.prism.music.ui.theme.GlassPath.LIQUID) {
-                            GlassSurface(Modifier.matchParentSize(), shape = RoundedCornerShape(50),
-                                tint = Color.Transparent, elevation = 0.dp, navigationLens = true, adaptive = true,
-                                lensVisibility = lensVisibility, lensActivity = expansion.coerceIn(0f, 1f)) {}
-                        } else Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.onSurface.copy(alpha = .16f * lensVisibility), RoundedCornerShape(50)))
-                    }
-                }
+                // Local capture only exists while a moving lens consumes it. It contains the
+                // rendered base bar AND tab glyphs, never the lens itself (no feedback loop).
+                Box(Modifier.matchParentSize().then(if (movingGlass) Modifier.hazeSource(lensBackdrop) else Modifier)) {
+                GlassSurface(Modifier.matchParentSize(), shape = RoundedCornerShape(50), tint = tint, adaptive = true) {}
+                if (lensVisibility > .001f && !searching) PrismaSelectionLens(
+                    maxWidth, lensCell, height, normalCell, selectedCell, actualTarget, morph,
+                    lensPosition, expansion, deformation, lensVisibility, false, movingGlass)
                 Row(Modifier.matchParentSize().pointerInput(main, rtl) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -140,6 +152,11 @@ internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, com
                     }
                 }
                 }
+                if (movingGlass && lensVisibility > .001f) CompositionLocalProvider(LocalHazeState provides lensBackdrop) {
+                    PrismaSelectionLens(maxWidth, lensCell, height, normalCell, selectedCell, actualTarget, morph,
+                        lensPosition, expansion, deformation, lensVisibility, true, true)
+                }
+                }
                 }
             }
         }
@@ -156,6 +173,34 @@ internal fun PrismaFloatingTabs(tabs: List<Tab>, route: String?, height: Dp, com
                         Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurface)
                 }
             }
+        }
+    }
+}
+
+/** Resting indicator is inexpensive; active glass reads the actual exported tab row. */
+@Composable
+private fun BoxScope.PrismaSelectionLens(maxWidth: Dp, cell: Dp, height: Dp, normalCell: Dp,
+    selectedCell: Dp, target: Int, morph: Float, center: State<Float>, expansion: State<Float>,
+    deformation: State<Float>, visibility: Float, optical: Boolean, moving: Boolean) {
+    val lift = expansion.value.coerceIn(0f, 1f)
+    val presence = com.prism.music.ui.theme.GlassMaterialPolicy.lensMaterial(lift)
+    val position = if (morph > 0f) normalCell * target + selectedCell / 2 else cell * (center.value + .5f)
+    val squash = deformation.value * lift
+    val w = (PrismaLens.expandedWidth(cell.value, height.value, lift) * (1f + squash)).dp.coerceAtMost(maxWidth)
+    val h = (PrismaLens.expandedHeight(cell.value, height.value, lift) * (1f - squash)).dp
+    val shape = remember { RoundedCornerShape(50) }
+    val x = (position - w / 2).coerceIn(0.dp, (maxWidth - w).coerceAtLeast(0.dp))
+    Box(Modifier.align(Alignment.CenterStart).offset(x = x)
+        .wrapContentSize(Alignment.CenterStart, unbounded = true).size(w, h)) {
+        if (optical) {
+            // Optical layer draws on top of the exported row, with no input handlers.
+            GlassSurface(Modifier.matchParentSize().graphicsLayer { alpha = presence }, shape = shape,
+                tint = Color.Transparent, elevation = 0.dp, navigationLens = true, adaptive = true,
+                lensVisibility = visibility, lensActivity = lift) {}
+        } else {
+            // Cross-fade the plate as the optical lens lifts/settles. No second refractive pass at rest.
+            val alpha = .16f * visibility * if (moving) (1f - presence) else 1f
+            Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.onSurface.copy(alpha = alpha), shape))
         }
     }
 }

@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import com.prism.music.ui.tour.TourAnchor
@@ -129,9 +130,11 @@ fun MiniPlayer(
         }
     }
 
+    val latestGesture by androidx.compose.runtime.rememberUpdatedState<(PlayerGesture) -> Unit>(::runMiniGesture)
     // Card: the full-width piece of glass over the tab bar, its progress line along the bottom.
     val bar = style == MiniPlayerStyle.CARD
     val height = chromeHeight ?: if (compactNavigation) 64.dp else when (style) { MiniPlayerStyle.CARD -> 64.dp; MiniPlayerStyle.SLIM -> 54.dp; MiniPlayerStyle.PILL -> 56.dp }
+    val currentHeight by androidx.compose.runtime.rememberUpdatedState(height)
     val shape = if (tabletDock) RoundedCornerShape(50) else when (style) {
         MiniPlayerStyle.CARD -> ui.card
         MiniPlayerStyle.SLIM -> ui.shape(16.dp)
@@ -161,21 +164,25 @@ fun MiniPlayer(
             .tourAnchor(TourAnchor.MINI_PLAYER)
             .offset { IntOffset(drag.value.roundToInt(), pull.value.roundToInt()) }
             .then(if (tabletDock) Modifier else Modifier.pointerInput(Unit) {
-                val stopAt = height.toPx() * 0.9f
+                var stopAt = currentHeight.toPx() * 0.9f
                 // Up (#149, 1.7.7): the card lifts a little against the finger (a third of the drag, at most a third of its
                 // height) and opens the player, or does what's set, once lifted past [upAt].
-                val upAt = -height.toPx() * 0.22f
-                val upMost = -height.toPx() * 0.34f
+                var upAt = -currentHeight.toPx() * 0.22f
+                var upMost = -currentHeight.toPx() * 0.34f
                 var raw = 0f
                 detectVerticalDragGestures(
-                    onDragStart = { raw = pull.value },
+                    onDragStart = {
+                        val h = currentHeight.toPx()
+                        stopAt = h * .9f; upAt = -h * .22f; upMost = -h * .34f
+                        raw = pull.value
+                    },
                     onDragEnd = {
                         scope.launch {
                             val up = container.settings.current.gestures.miniSwipeUp
                             if (pull.value <= upAt && up != PlayerGesture.NONE) {
                                 haptics.gestureEnd()
-                                runMiniGesture(up)
-                                pull.animateTo(0f)
+                                latestGesture(up)
+                                pull.animateTo(0f, if (container.settings.current.reduceMotion) snap() else spring())
                                 return@launch
                             }
                             // Pulled down: stop (#59) or whatever's set in Settings → Player → Gestures (1.7.4).
@@ -183,17 +190,17 @@ fun MiniPlayer(
                             if (pull.value > stopAt && down != PlayerGesture.NONE) {
                                 haptics.gestureEnd()
                                 if (down == PlayerGesture.STOP) {
-                                    pull.animateTo(height.toPx() * 1.6f)
+                                    pull.animateTo(stopAt / .9f * 1.6f, if (container.settings.current.reduceMotion) snap() else spring())
                                     pc.stop()
                                     pull.snapTo(0f)
                                 } else {
-                                    runMiniGesture(down)
-                                    pull.animateTo(0f)
+                                    latestGesture(down)
+                                    pull.animateTo(0f, if (container.settings.current.reduceMotion) snap() else spring())
                                 }
-                            } else pull.animateTo(0f)
+                            } else pull.animateTo(0f, if (container.settings.current.reduceMotion) snap() else spring())
                         }
                     },
-                    onDragCancel = { scope.launch { pull.animateTo(0f) } },
+                    onDragCancel = { scope.launch { pull.animateTo(0f, if (container.settings.current.reduceMotion) snap() else spring()) } },
                 ) { change, d ->
                     change.consume()
                     raw += d
@@ -220,8 +227,8 @@ fun MiniPlayer(
                                 drag.value > 140 -> now.gestures.miniSwipeRight
                                 else -> PlayerGesture.NONE
                             }
-                            if (g != PlayerGesture.NONE) { haptics.gestureEnd(); runMiniGesture(g) }
-                            drag.animateTo(0f)
+                            if (g != PlayerGesture.NONE) { haptics.gestureEnd(); latestGesture(g) }
+                            drag.animateTo(0f, if (container.settings.current.reduceMotion) snap() else spring())
                         }
                     },
                 ) { _, d ->

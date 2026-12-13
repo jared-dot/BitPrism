@@ -19,7 +19,7 @@ internal fun PrismMenuSurface(shape: RoundedCornerShape, surface: Color,
     val settings = LocalAppSettings.current
     val opacity = settings.menuTint.coerceIn(.1f, 1f)
     val hasSource = com.prism.music.ui.theme.LocalHazeState.current != null &&
-        !settings.performancePauses(com.prism.music.data.prefs.PerformancePart.GLASS)
+        com.prism.music.ui.theme.glassSamplesThePage(settings, LocalHiddenByPlayer.current.invoke())
     val material = com.prism.music.ui.theme.glassPath(android.os.Build.VERSION.SDK_INT,
         settings.liquidGlass, settings.frostedGlass, hasSource)
     val effectiveOpacity = if (material != com.prism.music.ui.theme.GlassPath.SOLID) opacity else 1f

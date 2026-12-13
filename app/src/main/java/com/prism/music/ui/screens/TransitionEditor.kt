@@ -157,6 +157,7 @@ data class TransitionSide(val song: Song, val durationMs: Long, val tempo: Tempo
 @Composable
 fun TransitionEditor(pair: TransitionPair, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        com.prism.music.ui.components.CountsAsOpenWindow()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { TransitionEditorScreen(pair, onClose) }
     }
 }

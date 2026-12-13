@@ -126,7 +126,7 @@ fun FloatingDisc(modifier: Modifier = Modifier, content: @Composable androidx.co
     val appearance = com.prism.music.ui.theme.LocalAppSettings.current
     if (headerHaze != null && (appearance.liquidGlass || appearance.frostedGlass) && android.os.Build.VERSION.SDK_INT >= 31) {
         val backdrop = if (headerInk == Color.White) Color(0xFF202020) else Color(0xFFF0F0F0)
-        androidx.compose.runtime.CompositionLocalProvider(com.prism.music.ui.theme.LocalHazeState provides headerHaze, com.prism.music.ui.theme.LocalGlassBackdrop provides backdrop) {
+        androidx.compose.runtime.CompositionLocalProvider(com.prism.music.ui.theme.LocalHazeState provides headerHaze, com.prism.music.ui.theme.LocalGlassBackdrop provides backdrop, com.prism.music.ui.theme.LocalRootAppearance provides null) {
             com.prism.music.ui.theme.GlassSurface(modifier.size(42.dp), shape = CircleShape, elevation = 1.dp, adaptive = true) {
                 content(MaterialTheme.colorScheme.onSurface)
             }
@@ -137,7 +137,7 @@ fun FloatingDisc(modifier: Modifier = Modifier, content: @Composable androidx.co
     // For a flat page, a small independent source keeps the optical material/sliders consistent.
     val background = MaterialTheme.colorScheme.background
     val fallback = dev.chrisbanes.haze.rememberHazeState()
-    val sample = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, appearance.liquidGlass, appearance.frostedGlass)
+    val sample = com.prism.music.ui.theme.glassSamplesThePage(appearance, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
     Box(modifier.size(42.dp)) {
         if (sample) Box(Modifier.matchParentSize().clip(CircleShape).hazeSource(fallback).background(background))
         androidx.compose.runtime.CompositionLocalProvider(com.prism.music.ui.theme.LocalHazeState provides fallback.takeIf { sample }, com.prism.music.ui.theme.LocalGlassBackdrop provides background) {
@@ -150,7 +150,8 @@ fun FloatingDisc(modifier: Modifier = Modifier, content: @Composable androidx.co
 @Composable
 fun RoundAction(icon: ImageVector, description: String, modifier: Modifier = Modifier, glass: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     val tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f)
-    if (glass) {
+    val appearance = com.prism.music.ui.theme.LocalAppSettings.current
+    if (glass || appearance.liquidGlass || appearance.frostedGlass) {
         FloatingDisc(modifier) { ink ->
             Box(Modifier.fillMaxSize().clickable(enabled = enabled, onClickLabel = description, onClick = onClick), contentAlignment = Alignment.Center) {
                 Icon(icon, description, Modifier.size(22.dp), tint = ink.copy(alpha = if (enabled) 1f else 0.38f))
@@ -205,7 +206,8 @@ fun SubPage(
         }
     }
     val scrolled by remember(state) { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 60 } }
-    val bar by animateFloatAsState(if (scrolled) 1f else 0f, tween(220), label = "bar")
+    val reduced = com.prism.music.ui.theme.LocalUi.current.reduceMotion
+    val bar = animateFloatAsState(if (scrolled) 1f else 0f, if (reduced) androidx.compose.animation.core.snap() else tween(220), label = "bar")
     // On a frosted page the content melts away under the bar into the page's own backdrop, as
     // on the artist and album pages; elsewhere the bar turns solid.
     val melts = LocalFrosted.current && LocalPageBackdrop.current != null
@@ -226,14 +228,14 @@ fun SubPage(
             }
             content()
         }
-        if (melts) TopScrollEdge({ bar }, 60.dp)
+        if (melts) TopScrollEdge({ bar.value }, 60.dp)
         // Pinned, the preview sits on the page's own color edge to edge, so the rows scrolling up don't show beside or
         // behind it (they did, through the title, on the owner's phone).
         if (pinned != null) androidx.compose.animation.AnimatedVisibility(
             showPinned,
             Modifier.padding(top = statusTop + 60.dp).fillMaxWidth(),
-            enter = androidx.compose.animation.fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(tween(200)) { -it / 3 },
-            exit = androidx.compose.animation.fadeOut(tween(140)),
+            enter = if (reduced) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(tween(160)) + androidx.compose.animation.slideInVertically(tween(200)) { -it / 3 },
+            exit = if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(tween(140)),
         ) {
             Box(Modifier.fillMaxWidth().background(scheme.surface).padding(start = horizontalPadding + gutter, end = horizontalPadding + gutter, bottom = 6.dp)) { pinned() }
         }
@@ -241,13 +243,13 @@ fun SubPage(
         // (fully, while a preview is pinned under it).
         Box(
             Modifier.fillMaxWidth()
-                .background(if (showPinned) scheme.surface else if (melts) Color.Transparent else scheme.surface.copy(alpha = 0.92f * bar))
+                .then(Modifier.drawBehind { if (showPinned) drawRect(scheme.surface) else if (!melts) drawRect(scheme.surface.copy(alpha = .92f * bar.value)) })
                 .statusBarsPadding()
                 .height(60.dp),
         ) {
             if (showBack) RoundAction(PrismIcons.ArrowBack, tr(R.string.back), Modifier.align(Alignment.CenterStart).padding(start = 12.dp), glass = true) { nav.back() }
             Text(
-                title, Modifier.align(Alignment.Center).padding(horizontal = 72.dp).graphicsLayer { alpha = bar },
+                title, Modifier.align(Alignment.Center).padding(horizontal = 72.dp).graphicsLayer { alpha = bar.value },
                 style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Row(
@@ -265,10 +267,11 @@ fun PrismChip(
     idle: Color = Color.Unspecified, onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val reduced = com.prism.music.ui.theme.LocalUi.current.reduceMotion
     val quiet = glassFill(1.2f)
     val lifted = glassFill(2.6f)
-    val bg by animateColorAsState(if (selected) lifted else if (idle != Color.Unspecified) idle else quiet, tween(180), label = "chipBg")
-    val fg by animateColorAsState(if (selected) scheme.onSurface else scheme.onSurfaceVariant, tween(180), label = "chipFg")
+    val bg by animateColorAsState(if (selected) lifted else if (idle != Color.Unspecified) idle else quiet, if (reduced) androidx.compose.animation.core.snap() else tween(180), label = "chipBg")
+    val fg by animateColorAsState(if (selected) scheme.onSurface else scheme.onSurfaceVariant, if (reduced) androidx.compose.animation.core.snap() else tween(180), label = "chipFg")
     Row(
         modifier.height(36.dp).clip(CircleShape).background(bg)
             .then(if (selected) Modifier.spectrumRing(CircleShape) else Modifier.border(1.dp, glassEdge(), CircleShape))
@@ -303,6 +306,7 @@ fun <T> ChipRow(
 @Composable
 fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val reduced = com.prism.music.ui.theme.LocalUi.current.reduceMotion
     val lifted = glassFill(3f)
     Row(
         modifier.fillMaxWidth().height(48.dp).clip(CircleShape).background(glassFill(1.2f)).border(1.dp, glassEdge(), CircleShape).padding(3.dp),
@@ -310,8 +314,8 @@ fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, modifier:
     ) {
         options.forEach { o ->
             val on = o == selected
-            val bg by animateColorAsState(if (on) lifted else Color.Transparent, tween(180), label = "seg")
-            val fg by animateColorAsState(if (on) scheme.onSurface else scheme.onSurfaceVariant, tween(180), label = "segInk")
+            val bg by animateColorAsState(if (on) lifted else Color.Transparent, if (reduced) androidx.compose.animation.core.snap() else tween(180), label = "seg")
+            val fg by animateColorAsState(if (on) scheme.onSurface else scheme.onSurfaceVariant, if (reduced) androidx.compose.animation.core.snap() else tween(180), label = "segInk")
             Box(
                 Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(bg)
                     .then(if (on) Modifier.spectrumRing(CircleShape, 1.2.dp) else Modifier)

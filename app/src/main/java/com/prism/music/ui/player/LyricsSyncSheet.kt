@@ -182,6 +182,7 @@ fun LyricsSyncDialog(
         onDismissRequest = ::requestClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        com.prism.music.ui.components.CountsAsOpenWindow()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val payloadToShare = savedPayload
             if (payloadToShare != null) {
@@ -856,6 +857,7 @@ fun ShareToLrclibDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        com.prism.music.ui.components.CountsAsOpenWindow()
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             ShareToLrclibContent(
                 payload = payload,

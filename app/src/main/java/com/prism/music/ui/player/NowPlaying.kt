@@ -37,6 +37,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import com.prism.music.ui.theme.glassSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -594,14 +595,14 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
     }
 
     // ---------------------------------------------------------------- Motion
-    val collapse = animateFloatAsState(if (lyricsOpen || queueOpen || statsOpen) 1f else 0f, tween(420, easing = FastOutSlowInEasing), label = "collapse")
+    val collapse = animateFloatAsState(if (lyricsOpen || queueOpen || statsOpen) 1f else 0f, if (settings.reduceMotion) androidx.compose.animation.core.snap() else tween(420, easing = FastOutSlowInEasing), label = "collapse")
     val p: () -> Float = { collapse.value }
-    val collapsePastHalf = collapse.value >= 0.5f
+    val collapsePastHalf by remember(collapse) { derivedStateOf { collapse.value >= 0.5f } }
     // Settings → Player → What's on the player (1.8.0): a hidden part leaves the player; the cover, title and buttons come
     // back in the header over the lyrics and the queue, where they say which song it is.
     val inHeader = { part: PlayerPart -> settings.shows(part) || collapsePastHalf }
-    val panelsSettled = collapse.value >= 1f
-    val panelFade by animateFloatAsState(if (panelsSettled) 1f else 0f, tween(200, easing = FastOutSlowInEasing), label = "panelFade")
+    val panelsSettled by remember(collapse) { derivedStateOf { collapse.value >= 1f } }
+    val panelFade by animateFloatAsState(if (panelsSettled) 1f else 0f, if (settings.reduceMotion) androidx.compose.animation.core.snap() else tween(200, easing = FastOutSlowInEasing), label = "panelFade")
     // The listener's own Reduce motion, not Performance mode's (Reddit, 1.7.9.3: Performance mode turns Reduce motion on,
     // which took the shrink away too; it's one scale of one layer, nothing to save).
     val ownReduceMotion = c.settings.stored.collectAsState().value.reduceMotion
@@ -741,7 +742,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
         canvasQuiet = false
         if (canvasFades) canvasTouches.collectLatest { canvasQuiet = !canvasQuiet }
     }
-    val canvasCtlT = animateFloatAsState(if (canvasQuiet) 0f else 1f, tween(if (canvasQuiet) 700 else 200), label = "canvasControls")
+    val canvasCtlT = animateFloatAsState(if (canvasQuiet) 0f else 1f, if (settings.reduceMotion) androidx.compose.animation.core.snap() else tween(if (canvasQuiet) 700 else 200), label = "canvasControls")
     // How much of the controls shows (read where it's drawn, so the fade recomposes nothing).
     val ctl: () -> Float = { canvasCtlT.value }
     // Whether any of the controls shows (what's drawn only under them, or only without them, follows it).
@@ -763,14 +764,14 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
     // one (it used to drop to the square cover for every new song, then grow back, a jump on each skip).
     var heroPicture by remember { mutableStateOf<coil3.request.ImageRequest?>(null) }
     LaunchedEffect(heroMode) { if (!heroMode) heroPicture = null }
-    val heroT = animateFloatAsState(if (heroTarget(heroMode, artLoaded || heroPicture != null, canvasCover > 0f)) 1f else 0f, tween(420, easing = FastOutSlowInEasing), label = "hero")
+    val heroT = animateFloatAsState(if (heroTarget(heroMode, artLoaded || heroPicture != null, canvasCover > 0f)) 1f else 0f, if (settings.reduceMotion) androidx.compose.animation.core.snap() else tween(420, easing = FastOutSlowInEasing), label = "hero")
     val heroVisible: () -> Float = { heroT.value * (1f - p()) }
     // #232, #338: only one of the two is worked out, for the background that's up.
     val onGradient = settings.player.background == com.prism.music.data.prefs.PlayerBackground.GRADIENT
     val mesh = rememberArtworkMesh(songArt.takeUnless { onGradient })
     val coverGradient = rememberCoverGradient(songArt.takeIf { onGradient })
     val blurImage = rememberFullArtworkBlur(songArt, settings.player.blur)
-    val fullBlur by animateFloatAsState(if (lyricsOpen || queueOpen || statsOpen) 1f else 0f, tween(360, easing = FastOutSlowInEasing), label = "fullBlur")
+    val fullBlur by animateFloatAsState(if (lyricsOpen || queueOpen || statsOpen) 1f else 0f, if (settings.reduceMotion) androidx.compose.animation.core.snap() else tween(360, easing = FastOutSlowInEasing), label = "fullBlur")
     // #320: over the White background the type and controls are dark ([PlayerInk]); over the lyrics and the queue (their
     // dark blurred cover), a canvas or a video behind, a wide player or immersive mode they're white as ever.
     val inkLight = settings.player.background == com.prism.music.data.prefs.PlayerBackground.WHITE && !wide && !canvasBehind && !videoBehind &&
@@ -954,7 +955,11 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
         return
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalVisualizer provides viz) {
+    // The player menu source includes controls; these controls must sample only the background sibling.
+    val controlBackdrop = dev.chrisbanes.haze.rememberHazeState()
+    val controlSamples = !adaptivePane && !docked && com.prism.music.ui.theme.glassSamplesThePage(settings)
+    androidx.compose.runtime.CompositionLocalProvider(LocalVisualizer provides viz,
+        LocalPlayerControlBackdrop provides controlBackdrop.takeIf { controlSamples }) {
     Box(
         Modifier
             .fillMaxSize()
@@ -982,6 +987,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
             },
     ) {
         // ------------------------------------------------ Backdrop
+        Box(Modifier.matchParentSize().glassSource(controlBackdrop, controlSamples, PlayerFallbackBackdrop)) {
         when (settings.player.background) {
             com.prism.music.data.prefs.PlayerBackground.MESH -> {
                 if (fullBlur < 1f) ArtworkMeshBackdrop(
@@ -1019,7 +1025,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
         // Settings → Lyrics → Background (1.7.5): while the lyrics are open, their own background over the player's.
         val lyricsGround = settings.lyricsPageBackground()
         val lyricsGroundT by animateFloatAsState(
-            if (lyricsOpen && lyricsGround != com.prism.music.data.prefs.LyricsBackground.PLAYER) 1f else 0f, tween(420, easing = FastOutSlowInEasing), label = "lyricsGround",
+            if (lyricsOpen && lyricsGround != com.prism.music.data.prefs.LyricsBackground.PLAYER) 1f else 0f, if (settings.reduceMotion) androidx.compose.animation.core.snap() else tween(420, easing = FastOutSlowInEasing), label = "lyricsGround",
         )
         if (lyricsGroundT > 0f) LyricsBackdrop(
             lyricsGround, settings, songArt, blurImage, canvas, canvasSaved, isPlaying,
@@ -1106,6 +1112,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                 )
             }
         }
+        } // background-only capture, never includes the floating player controls
         // Status-bar scrim (none on the White background, whose status bar has dark icons)
         if (!inkLight && !adaptivePane) Box(Modifier.fillMaxWidth().height(statusTop + dismissStrip).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.32f), Color.Transparent))))
 
@@ -1316,7 +1323,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                             // One video view at a time: full-bleed, it's drawn behind the player (see videoBehind).
                             if (!videoBehind) MusicVideoSurface(Modifier.fillMaxSize(), fill = videoFill)
                             val chipsShown = !settings.view.videoButtonsHide || (if (videoHidesDeck) coverDeck else videoChips)
-                            val chipsAlpha by animateFloatAsState(if (chipsShown) 1f else 0f, tween(180), label = "videoChips")
+                            val chipsAlpha by animateFloatAsState(if (chipsShown) 1f else 0f, if (settings.reduceMotion) androidx.compose.animation.core.snap() else tween(180), label = "videoChips")
                             if (chipsShown || chipsAlpha > 0f) Row(Modifier.align(Alignment.BottomEnd).graphicsLayer { alpha = chipsAlpha }.padding(10.dp).testTag("videoChips"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (!videoBehind) VideoChip(PrismIcons.AspectRatio, if (videoFill) tr(R.string.fit_video) else tr(R.string.fill)) { videoFill = !videoFill }
                                 if (!wide) VideoChip(PrismIcons.FillIn, if (videoBehind) tr(R.string.video_in_a_box) else tr(R.string.full_bleed_video)) {

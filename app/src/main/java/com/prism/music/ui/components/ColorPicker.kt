@@ -448,6 +448,7 @@ private fun PhotoDropper(bitmap: Bitmap, onDismiss: () -> Unit, onPick: (Int) ->
     }
     val under = at?.let(::sample)
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
+        com.prism.music.ui.components.CountsAsOpenWindow()
         Column(Modifier.fillMaxSize().background(Color.Black).navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundAction(PrismIcons.Close, tr(R.string.close), glass = true, onClick = onDismiss)

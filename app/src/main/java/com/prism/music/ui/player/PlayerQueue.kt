@@ -678,7 +678,7 @@ internal fun QueueRow(
             Icon(PrismIcons.DragHandle, tr(R.string.drag_to_reorder), tint = Color.White.copy(alpha = 0.4f), modifier = Modifier.size(20.dp).offset(x = (-4).dp).then(dragHandle))
             Spacer(Modifier.width(4.dp))
         }
-        AsyncImage(hiRes(com.prism.music.data.PlaylistCovers.artOf(song), 226), null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.08f)))
+        com.prism.music.ui.components.Artwork(com.prism.music.data.PlaylistCovers.artOf(song), modifier = Modifier.size(44.dp), shape = com.prism.music.ui.theme.LocalUi.current.smallArt, size = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             // #328: as the version picked to play in its place, if any.

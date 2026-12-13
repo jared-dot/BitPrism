@@ -96,6 +96,9 @@ fun CanvasPlayer(
     // and checked every rendition against the phone's decoders again, many times a minute while it was opened and
     // closed).
     val held = remember { CanvasPlayers.take(context, c, url) }
+    val exclusive by rememberUpdatedState(exclusivePresentation)
+    val heldBack by rememberUpdatedState(hold)
+    val currentPresentationAlpha by rememberUpdatedState(presentationAlpha)
     val player = held.player
     // Where the picture sits in the view now: for a loop from a music video, by the scene playing (each has its own crop).
     val placed = remember { floatArrayOf(Float.NaN, 0f, 0f, 0f) }
@@ -112,7 +115,7 @@ fun CanvasPlayer(
     }
     // 1.8.7.6: Spotify's canvas plays from the recent cache only, never written to the saved store (plan D5).
     androidx.compose.runtime.SideEffect { held.source.clip = url; held.source.keep = saved && !canvas.spotify }
-    DisposableEffect(held) { onDispose { CanvasPlayers.give(held) } }
+    DisposableEffect(held) { onDispose { CanvasPlayers.give(held, retain = !exclusive) } }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -122,7 +125,7 @@ fun CanvasPlayer(
 
             override fun onPlayerError(error: PlaybackException) {
                 CanvasStats.errors++; CanvasStats.lastError = error.errorCodeName
-                if (exclusivePresentation) { clip.rendered = false; frameAvailable(false) }
+                if (exclusive) { texture?.alpha = 0f; clip.rendered = false; frameAvailable(false) }
                 clip.failed()
             }
 
@@ -255,14 +258,17 @@ fun CanvasPlayer(
                     }
                     override fun onSurfaceTextureDestroyed(s: SurfaceTexture): Boolean {
                         clip.rendered = false
-                        if (exclusivePresentation) frameAvailable(false)
+                        if (exclusive) frameAvailable(false)
                         return delegate?.onSurfaceTextureDestroyed(s) ?: true
                     }
                     override fun onSurfaceTextureUpdated(s: SurfaceTexture) {
                         delegate?.onSurfaceTextureUpdated(s)
-                        if ((!exclusivePresentation || CanvasPlayers.playing(player, clip.url)) && clip.frame()) {
+                        if ((!exclusive || CanvasPlayers.playing(player, clip.url)) && clip.frame()) {
                             place(this@apply); c.canvasClips.times.shown(clip.url); CanvasStats.showing = clip.url
-                            if (exclusivePresentation) frameAvailable(true)
+                            if (exclusive && !heldBack) {
+                                this@apply.alpha = currentPresentationAlpha()
+                                frameAvailable(true)
+                            }
                         }
                         // A loop of several scenes: each has its own crop, changed on the cut.
                         else if (clip.canvas.clip?.crops?.isNotEmpty() == true) place(this@apply)
@@ -303,11 +309,11 @@ fun CanvasPlayer(
                         frame.artistBlurPx = radius
                         tv.setRenderEffect(if (radius > 0) RenderEffect.createBlurEffect(radius.toFloat(), radius.toFloat(), Shader.TileMode.CLAMP) else null)
                     }
-                } else tv.bottomFade(bottomFade)
+                } else frame.applyVideoFade(tv, bottomFade)
             } else frame.fade = bottomFade
             // The kept first frame, placed exactly where the video draws it.
             val picture = if (exclusivePresentation) null else still
-            if (firstFrame.drawable == null || (firstFrame.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap !== picture) firstFrame.setImageBitmap(picture)
+            if ((firstFrame.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap !== picture || (picture == null && firstFrame.drawable != null)) firstFrame.setImageBitmap(picture)
             firstFrame.alpha = if (picture == null) 0f else stillAlpha * alpha * presentationAlpha()
             val coverVisible = if (picture == null || stillAlpha <= 0f) android.view.View.GONE else android.view.View.VISIBLE
             if (CanvasFrames.on && coverVisible != firstFrame.visibility) CanvasFrames.cover(coverVisible == android.view.View.VISIBLE, System.nanoTime())
@@ -318,7 +324,7 @@ fun CanvasPlayer(
                     setScale(tv.width.toFloat() / picture.width * t[0], tv.height.toFloat() / picture.height * t[1])
                     postTranslate(t[2], t[3])
                 }
-                if (Build.VERSION.SDK_INT >= 31) firstFrame.bottomFade(bottomFade)
+                if (Build.VERSION.SDK_INT >= 31) frame.applyCoverFade(firstFrame, bottomFade)
             }
         },
         modifier = modifier,
@@ -573,9 +579,12 @@ internal object CanvasPlayers {
         return Held(player, source)
     }
 
-    fun give(held: Held) {
+    fun give(held: Held, retain: Boolean = true) {
         held.player.playWhenReady = false
         held.player.clearVideoSurface()
+        // Artist videos are page-scoped and can be large HLS clips. Do not leave their decoder
+        // parked for 30s on every artist-page visit; song Canvas retains its existing cache.
+        if (!retain) { held.player.release(); return }
         if (parked.size >= KEPT) { held.player.release(); return }
         parked += held
         // Let go once nothing has taken them back for a while (each hand-back starts the wait again).
@@ -636,6 +645,26 @@ internal fun android.view.View.bottomFade(fraction: Float) {
 internal class FadingFrame(context: Context) : FrameLayout(context) {
     /** The fade asked for (Android 12+ draws it as a render effect instead of [fade]). */
     var artistBlurPx = -1
+    private var videoFadeHeight = -1
+    private var videoFadeFraction = Float.NaN
+    private var coverFadeHeight = -1
+    private var coverFadeFraction = Float.NaN
+    @RequiresApi(31)
+    fun applyVideoFade(view: android.view.View, fraction: Float) {
+        if (videoFadeHeight == view.height && videoFadeFraction == fraction) return
+        videoFadeHeight = view.height
+        videoFadeFraction = fraction
+        view.bottomFade(fraction)
+    }
+    @RequiresApi(31)
+    fun applyCoverFade(view: android.view.View, fraction: Float) {
+        if (coverFadeHeight == view.height && coverFadeFraction == fraction) return
+        coverFadeHeight = view.height
+        coverFadeFraction = fraction
+        view.bottomFade(fraction)
+    }
+    private var maskHeight = -1
+    private var maskFraction = Float.NaN
     var wanted = 0f
     var fade = 0f
         set(v) { if (v != field) { field = v; invalidate() } }
@@ -644,7 +673,11 @@ internal class FadingFrame(context: Context) : FrameLayout(context) {
     override fun dispatchDraw(canvas: Canvas) {
         if (fade <= 0.001f) { super.dispatchDraw(canvas); return }
         val h = height.toFloat()
-        paint.shader = LinearGradient(0f, h * (1f - fade), 0f, h, android.graphics.Color.BLACK, android.graphics.Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        if (maskHeight != height || maskFraction != fade) {
+            maskHeight = height
+            maskFraction = fade
+            paint.shader = LinearGradient(0f, h * (1f - fade), 0f, h, android.graphics.Color.BLACK, android.graphics.Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        }
         val layer = canvas.saveLayer(0f, 0f, width.toFloat(), h, null)
         super.dispatchDraw(canvas)
         canvas.drawRect(0f, 0f, width.toFloat(), h, paint)

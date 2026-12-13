@@ -32,6 +32,7 @@ internal fun PrismAlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
 ) {
+    CountsAsOpenWindow()
     val settings = LocalAppSettings.current
     val maxHeight = (LocalConfiguration.current.screenHeightDp.dp - 80.dp).coerceAtLeast(120.dp)
     val scope = rememberCoroutineScope()

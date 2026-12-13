@@ -23,6 +23,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.PaddingValues
@@ -51,6 +53,7 @@ internal fun PrismDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit,
     val density = LocalDensity.current
     val shadowPadding = 12.dp
     val inset = with(density) { shadowPadding.roundToPx() }
+    val origin = remember { mutableStateOf(TransformOrigin.Center) }
     val position = remember(inset) {
         object : PopupPositionProvider {
             override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize,
@@ -58,17 +61,22 @@ internal fun PrismDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit,
                 val (x, y) = MenuPlacement.position(anchorBounds.left, anchorBounds.top,
                     anchorBounds.right, anchorBounds.bottom, windowSize.width, windowSize.height,
                     popupContentSize.width, popupContentSize.height, inset, layoutDirection == LayoutDirection.Rtl)
+                val (px, py) = MenuPlacement.pivot(anchorBounds.left, anchorBounds.top, anchorBounds.right,
+                    anchorBounds.bottom, x, y, popupContentSize.width, popupContentSize.height, inset)
+                val pivot = TransformOrigin(px, py)
+                if (origin.value != pivot) origin.value = pivot
                 return IntOffset(x, y)
             }
         }
     }
     val maxHeight = (LocalConfiguration.current.screenHeightDp.dp - 64.dp - shadowPadding * 2).coerceAtLeast(48.dp)
     if (state.currentState || state.targetState) {
+        CountsAsOpenWindow()
         Popup(popupPositionProvider = position, onDismissRequest = onDismissRequest,
             properties = PopupProperties(focusable = true)) {
             AnimatedVisibility(visibleState = state,
-                enter = if (reduceMotion) EnterTransition.None else fadeIn(tween(140)) + scaleIn(tween(180), initialScale = .94f),
-                exit = if (reduceMotion) ExitTransition.None else fadeOut(tween(120)) + scaleOut(tween(120), targetScale = .94f)) {
+                enter = if (reduceMotion) EnterTransition.None else fadeIn(tween(140)) + scaleIn(tween(180), initialScale = .94f, transformOrigin = origin.value),
+                exit = if (reduceMotion) ExitTransition.None else fadeOut(tween(120)) + scaleOut(tween(120), targetScale = .94f, transformOrigin = origin.value)) {
                 Box(Modifier.padding(shadowPadding)) {
                     PrismMenuSurface(RoundedCornerShape(30.dp), MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = modifier.widthIn(min = 112.dp, max = 280.dp).width(IntrinsicSize.Max), elevation = 12.dp) {

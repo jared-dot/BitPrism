@@ -112,8 +112,9 @@ fun Artwork(
     placeholderIcon: ImageVector = PrismIcons.Song,
     contentScale: ContentScale = ContentScale.Crop,
 ) {
-    val scheme = MaterialTheme.colorScheme
     val placeholderAccent = com.prism.music.ui.theme.LocalUserAccent.current
+    val model = remember(url, size) { url?.let { hiRes(it, size) } }
+    var imageReady by remember(model) { mutableStateOf(false) }
     Box(
         modifier
             .clip(shape)
@@ -121,9 +122,10 @@ fun Artwork(
             .background(placeholderAccent.copy(alpha = .12f)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(placeholderIcon, null, tint = placeholderAccent.copy(alpha = .65f), modifier = Modifier.fillMaxSize(0.36f))
-        if (url != null) AsyncImage(
-            model = hiRes(url, size),
+        if (!imageReady) Icon(placeholderIcon, null, tint = placeholderAccent.copy(alpha = .65f), modifier = Modifier.fillMaxSize(0.36f))
+        if (model != null) AsyncImage(
+            model = model,
+            onLoading = { imageReady = false }, onSuccess = { imageReady = true }, onError = { imageReady = false },
             contentDescription = null,
             contentScale = contentScale,
             modifier = Modifier.fillMaxSize(),

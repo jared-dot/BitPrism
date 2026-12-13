@@ -67,7 +67,7 @@ internal fun CollectionGlassAction(icon: ImageVector, label: String, size: andro
     val heroHaze = LocalCollectionControlHaze.current
     val settings = com.prism.music.ui.theme.LocalAppSettings.current
     val backdrop = com.prism.music.ui.theme.LocalGlassBackdrop.current ?: MaterialTheme.colorScheme.background
-    val sample = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass)
+    val sample = com.prism.music.ui.theme.glassSamplesThePage(settings, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
     val flatHaze = dev.chrisbanes.haze.rememberHazeState()
     val largerTouch = touchSize > size
     Box(Modifier.size(touchSize).then(if (largerTouch) Modifier.clickable(enabled = enabled, onClickLabel = label, onClick = onClick) else Modifier), contentAlignment = Alignment.Center) {

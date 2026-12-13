@@ -909,7 +909,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     val likesSyncing = c.library.syncState.collectAsState().value == com.prism.music.data.SyncState.SYNCING
     val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
     val headerHaze = dev.chrisbanes.haze.rememberHazeState()
-    val sampleHeader = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass)
+    val sampleHeader = com.prism.music.ui.theme.glassSamplesThePage(settings, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
 
     val topDark = if (hero) albumTransition?.darkTop ?: (palette?.dominant?.let { com.prism.music.ui.components.collectionInk(it) == Color.White } ?: dark)
         else com.prism.music.ui.components.collectionInk(collectionBackground) == Color.White

@@ -1006,15 +1006,16 @@ fun PlayerActionRow(
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val gap = if (pill) 4.dp * (count - 1).coerceAtLeast(0) + 10.dp else 0.dp
         val glyph = minOf(preferredGlyph, ((maxWidth - gap) / count.coerceAtLeast(1)).coerceAtLeast(36.dp))
+        val row: @Composable () -> Unit = {
         Row(
-            if (pill) Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape).padding(5.dp)
-            else Modifier.fillMaxWidth(),
+            if (pill) Modifier.padding(5.dp) else Modifier.fillMaxWidth(),
             horizontalArrangement = if (pill) Arrangement.spacedBy(4.dp) else Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
             AnimatedContent(
                 queueOpen,
                 transitionSpec = {
-                    (fadeIn(tween(180, delayMillis = 140)) togetherWith fadeOut(tween(140))).using(SizeTransform(clip = false) { _, _ -> tween(220) })
+                    if (settings.reduceMotion) (androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None).using(SizeTransform(clip = true) { _, _ -> androidx.compose.animation.core.snap() })
+                    else (fadeIn(tween(180, delayMillis = 140)) togetherWith fadeOut(tween(140))).using(SizeTransform(clip = false) { _, _ -> tween(220) })
                 },
                 label = "pill",
             ) { modes ->
@@ -1043,6 +1044,27 @@ fun PlayerActionRow(
                     for (b in chosen) PlayerButtonGlyph(b, glyph, lyricsOpen, videoMode, videoAvailable, videoLoading, onToggleLyrics, onToggleQueue, onVideoMode, onButton)
                     if (onWorkspaceToggle != null) WorkspacePlayerToggle(workspaceImmersive, onWorkspaceToggle, glyph)
                 }
+            }
+        }
+        }
+        if (pill) PlayerControlSurface { row() } else row()
+    }
+}
+
+/** One background-only source for mobile player capsules; never sample the enclosing player/menu source. */
+internal val LocalPlayerControlBackdrop = androidx.compose.runtime.compositionLocalOf<dev.chrisbanes.haze.HazeState?> { null }
+
+@Composable
+private fun PlayerControlSurface(modifier: Modifier = Modifier, active: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+    val backdrop = LocalPlayerControlBackdrop.current
+    if (backdrop == null) {
+        Box(modifier.clip(CircleShape).background(Color.White.copy(alpha = if (active) .22f else .10f))
+            .border(1.dp, Color.White.copy(alpha = .16f), CircleShape), contentAlignment = Alignment.Center, content = content)
+    } else {
+        androidx.compose.runtime.CompositionLocalProvider(com.prism.music.ui.theme.LocalHazeState provides backdrop) {
+            com.prism.music.ui.theme.GlassSurface(modifier, shape = CircleShape, elevation = 0.dp,
+                tint = Color.Black.copy(alpha = if (active) .22f else .12f), onMedia = true) {
+                Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center, content = content)
             }
         }
     }
@@ -1149,8 +1171,9 @@ private fun EpisodeActionRow(queueOpen: Boolean, onToggleQueue: () -> Unit, onWo
     val speed by pc.episodeSpeed.collectAsState()
     val haptics = rememberHaptics()
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        PlayerControlSurface {
         Row(
-            Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape).padding(5.dp),
+            Modifier.padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             val label = "${speed.toString().removeSuffix(".0")}×"
@@ -1168,6 +1191,7 @@ private fun EpisodeActionRow(queueOpen: Boolean, onToggleQueue: () -> Unit, onWo
             }
             BottomGlyph(PrismIcons.Queue, tr(R.string.up_next), queueOpen, onToggleQueue)
             if (onWorkspaceToggle != null) WorkspacePlayerToggle(workspaceImmersive, onWorkspaceToggle)
+        }
         }
     }
 }
@@ -1255,12 +1279,9 @@ private fun BottomGlyph(icon: ImageVector, description: String, highlighted: Boo
 fun CircleGlyph(icon: ImageVector, description: String, active: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink by animateFloatAsState(if (active) 1f else 0.8f, label = "glyphInk")
     val haptics = rememberHaptics()
-    Box(
-        modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = if (active) 0.22f else 0.13f)).border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = description) { haptics.click(); onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Crossfade(icon, animationSpec = tween(180), label = "glyph") { Icon(it, description, tint = Color.White.copy(alpha = ink), modifier = Modifier.size(20.dp)) }
+    PlayerControlSurface(modifier.size(40.dp).clip(CircleShape)
+        .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = description) { haptics.click(); onClick() }, active = active) {
+        Crossfade(icon, animationSpec = if (com.prism.music.ui.theme.LocalAppSettings.current.reduceMotion) androidx.compose.animation.core.snap() else tween(180), label = "glyph") { Icon(it, description, tint = Color.White.copy(alpha = ink), modifier = Modifier.size(20.dp)) }
     }
 }
 

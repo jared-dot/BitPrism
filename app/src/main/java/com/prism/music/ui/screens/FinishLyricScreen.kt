@@ -122,6 +122,7 @@ fun FinishLyricCard(modifier: Modifier = Modifier, from: Long = 0L, to: Long = -
     val p = pool
     if (open && p != null && on) {
         Dialog(onDismissRequest = { open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        com.prism.music.ui.components.CountsAsOpenWindow()
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 FinishLyricGame(
                     p.lyrics,

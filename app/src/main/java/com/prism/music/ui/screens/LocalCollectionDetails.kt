@@ -48,7 +48,7 @@ internal fun LocalCollectionDetails(
     val transition = if (wideAlbum) null else rememberPrismaArtistArt(art, ratio)
     val list = rememberLazyListState()
     val haze = dev.chrisbanes.haze.rememberHazeState()
-    val sample = glassSamplesThePage(android.os.Build.VERSION.SDK_INT, appearance.liquidGlass, appearance.frostedGlass)
+    val sample = glassSamplesThePage(appearance, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
     val density = LocalDensity.current
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val queue = QueueSource(QueueKind.LIBRARY, title)
