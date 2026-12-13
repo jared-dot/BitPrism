@@ -254,7 +254,8 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
     SettingsPageScaffold(
         page.title, bottomPadding, showBack = showBack, onSearch = onSearch, find = find,
         reset = PageReset(listOf("Restore appearance colors and glass defaults")) {
-            prefs.setThemeMode(d.themeMode); prefs.setPureBlack(false)
+            prefs.setThemeMode(d.themeMode); prefs.setPureBlack(d.pureBlack)
+            com.prism.music.ui.screens.LookChoices.setGlass(prefs, com.prism.music.ui.screens.LookChoices.glass(d))
             prefs.setAccentPreset(d.accent, d.accentLight); prefs.setAccentExact(d.accentExact)
             prefs.setGlassFrost(d.view.glass.frost); prefs.setGlassBlur(d.view.glass.blur)
             prefs.setGlassWash(d.view.glass.wash); prefs.setGlassHighlights(d.view.glass.highlights); prefs.setGlassShadow(d.view.glass.shadow)
@@ -361,6 +362,10 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
             SliderRow("Menu blur", s.menuBlur, 0f..30f, { "${it.toInt()} dp" }) { prefs.setMenuBlur(it) }
         }
         group(tr(R.string.glass)) {
+            ChoiceRow(tr(R.string.glass), GlassChoice.entries, com.prism.music.ui.screens.LookChoices.glass(s), { it.label },
+                changed = com.prism.music.ui.screens.LookChoices.glass(s) != com.prism.music.ui.screens.LookChoices.glass(d)) {
+                com.prism.music.ui.screens.LookChoices.setGlass(prefs, it)
+            }
             SliderRow("Glass tint", s.view.glass.frost, GlassLook.FROST_RANGE, ::glassSliderText,
                 defaultValue = GlassDefaults.TINT,
                 info = "Relative strength of the native glass tint.") { prefs.setGlassFrost(glassSnap(it)) }

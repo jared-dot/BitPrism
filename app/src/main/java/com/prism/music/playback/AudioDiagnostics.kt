@@ -70,7 +70,8 @@ object AudioDiagnostics {
         if (!enabled) return
         // The release check's night hunt reads these from logcat (a release build's files can't be read over adb):
         // only when it sets `adb shell setprop log.tag.PrismDiag DEBUG`, never otherwise.
-        if (android.util.Log.isLoggable("PrismDiag", android.util.Log.DEBUG)) android.util.Log.d("PrismDiag", "[$kind] $message")
+        val tag = "PrismDiag"
+        if (android.util.Log.isLoggable(tag, android.util.Log.DEBUG)) android.util.Log.d(tag, "[$kind] $message")
         val line = "${synchronized(stamp) { stamp.format(Date()) }} [$kind] $message\n"
         writer.execute { append(line) }
     }

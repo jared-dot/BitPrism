@@ -6004,4 +6004,10 @@
     <string name="larger_cover_info">کاور آلبوم در پخش‌کننده کوچک با سبک «کارت» کمی بزرگ‌تر نشان داده می‌شود.</string>
     <string name="larger_cover_keywords">پخش‌کننده کوچک مینی پلیر بزرگ‌تر بزرگ کاور جلد تصویر آلبوم کارت mini player cover</string>
     <string name="larger_cover_needs">سبک «کارت»</string>
+    <string name="playback_this_tablet">این تبلت</string>
+    <string name="playback_named_tablet">تبلت %1$s</string>
+    <string name="playback_this_tablet_group">این تبلت</string>
+    <string name="playback_tablet_speaker">بلندگوی تبلت</string>
+    <string name="playback_tv_returns_to_tablet">موسیقی به این تبلت برمی‌گردد</string>
+    <string name="playback_pick_this_tablet">موسیقی متوقف می‌شود؛ برای ادامه در اینجا، این تبلت را انتخاب کنید</string>
 </resources>

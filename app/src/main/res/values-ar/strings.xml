@@ -6364,4 +6364,10 @@
     <string name="larger_cover_info">غلاف ألبوم أكبر قليلًا في المشغّل المصغّر بنمط «بطاقة».</string>
     <string name="larger_cover_keywords">المشغّل المصغّر أكبر تكبير الغلاف الصورة الفنية غلاف الألبوم بطاقة mini player cover</string>
     <string name="larger_cover_needs">نمط «بطاقة»</string>
+    <string name="playback_this_tablet">هذا الجهاز اللوحي</string>
+    <string name="playback_named_tablet">جهاز %1$s اللوحي</string>
+    <string name="playback_this_tablet_group">هذا الجهاز اللوحي</string>
+    <string name="playback_tablet_speaker">مكبر صوت الجهاز اللوحي</string>
+    <string name="playback_tv_returns_to_tablet">تعود الموسيقى إلى هذا الجهاز اللوحي</string>
+    <string name="playback_pick_this_tablet">تتوقف الموسيقى مؤقتًا؛ اختر هذا الجهاز اللوحي للمتابعة هنا</string>
 </resources>

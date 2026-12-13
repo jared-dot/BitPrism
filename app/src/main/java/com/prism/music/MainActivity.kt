@@ -678,9 +678,12 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         val railInset = if (tabletLayout) cutoutStart + (if (tabletPortrait) 0.dp else sliding.leading.dp) else if (useRail) cutoutStart + pinnedWidth else 0.dp
         // Room the pages leave at the bottom for the bar, the mini player and the system's own bar.
         val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val activePrimary = navController.currentBackStack.value.mapNotNull { entry ->
-            tabs.firstOrNull { it.route != Routes.SEARCH && isSelected(it, entry.destination.route) }
-        }.lastOrNull() ?: tabs.first()
+        // Retain the last visible primary destination on nested pages and Search.
+        // Use the public observable back-stack entry instead of Navigation's internal stack.
+        val visiblePrimary = tabs.firstOrNull { it.route != Routes.SEARCH && isSelected(it, route) }
+        var retainedPrimaryRoute by rememberSaveable { mutableStateOf(visiblePrimary?.route ?: tabs.first().route) }
+        LaunchedEffect(visiblePrimary?.route) { visiblePrimary?.let { retainedPrimaryRoute = it.route } }
+        val activePrimary = visiblePrimary ?: tabs.firstOrNull { it.route == retainedPrimaryRoute } ?: tabs.first()
         // A presentation choice, not a property of any destination. Search/player only mask it.
         var barCompact by rememberSaveable { mutableStateOf(false) }
         val playerCover = remember { com.prism.music.ui.components.PlayerCover() }

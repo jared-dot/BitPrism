@@ -107,7 +107,7 @@ fun MiniPlayer(
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
     val haptics = com.prism.music.ui.theme.rememberHaptics()
-    val style = MiniPlayerStyle.PILL
+    val style = if (foldingChrome || tabletDock) MiniPlayerStyle.PILL else settings.miniPlayerStyle
     var menu by remember { mutableStateOf(false) }
     if (menu) com.prism.music.ui.components.SongActionsSheet(s) { menu = false }
     val container = LocalContainer.current

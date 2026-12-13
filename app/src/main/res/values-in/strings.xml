@@ -5914,4 +5914,10 @@
     <string name="larger_cover_info">Sampul album sedikit lebih besar di pemutar mini bergaya Kartu.</string>
     <string name="larger_cover_keywords">pemutar mini mini player lebih besar perbesar sampul cover artwork gambar album kartu</string>
     <string name="larger_cover_needs">Gaya Kartu</string>
+    <string name="playback_this_tablet">Tablet ini</string>
+    <string name="playback_named_tablet">Tablet %1$s</string>
+    <string name="playback_this_tablet_group">Tablet ini</string>
+    <string name="playback_tablet_speaker">Speaker tablet</string>
+    <string name="playback_tv_returns_to_tablet">Musik kembali ke tablet ini</string>
+    <string name="playback_pick_this_tablet">Musik dijeda; pilih tablet ini untuk melanjutkan di sini</string>
 </resources>

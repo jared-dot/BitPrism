@@ -155,7 +155,7 @@ class SupportAsksTest {
         // Restored on a phone that never asked: the backup's marks are put in place.
         file.writeText("""<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map />""")
         File(app.filesDir, "restore_pending/shared_prefs").mkdirs()
-        File(app.filesDir, "restore_pending/prism-backup.json").writeText("""{"format":2,"app":"${app.packageName}","parts":["SETTINGS"]}""")
+        File(app.filesDir, "restore_pending/prism-backup.json").writeText("""{"format":2,"app":"com.jared.prismglass","versionCode":7,"appearanceSchema":1,"parts":["SETTINGS"]}""")
         File(app.filesDir, "restore_pending/shared_prefs/${SupportMarks.PREFS}.xml").writeText(saved)
         Backup.applyPending(app)
         val back = file.readText()
@@ -169,7 +169,7 @@ class SupportAsksTest {
             val values = settings.forBackup(settings = true, accounts = false)
             assertEquals("b:true", values["supported"])
             settings.editNow { it.clear() }
-            settings.fromBackup(values, settings = true, accounts = false)
+            settings.fromBackup(values, settings = true, accounts = false, native = true)
             val until = System.currentTimeMillis() + 5_000
             while (!settings.stored.value.behavior.supported && System.currentTimeMillis() < until) Thread.sleep(10)
             assertTrue(settings.stored.value.behavior.supported)

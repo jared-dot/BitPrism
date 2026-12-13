@@ -6094,4 +6094,10 @@
     <string name="larger_cover_info">O copertă de album puțin mai mare în mini playerul cu stilul Card.</string>
     <string name="larger_cover_keywords">mini player mai mare mărire copertă imagine album card cover</string>
     <string name="larger_cover_needs">Stilul Card</string>
+    <string name="playback_this_tablet">Această tabletă</string>
+    <string name="playback_named_tablet">Tableta lui %1$s</string>
+    <string name="playback_this_tablet_group">Această tabletă</string>
+    <string name="playback_tablet_speaker">Difuzorul tabletei</string>
+    <string name="playback_tv_returns_to_tablet">Muzica revine pe această tabletă</string>
+    <string name="playback_pick_this_tablet">Muzica este pusă pe pauză; alege această tabletă pentru a continua aici</string>
 </resources>

@@ -46,7 +46,8 @@ class CanvasPrefsTest {
     @Test fun allOffAsPrismComes() {
         // Animated covers play as they always did (owner, 2026-11-13: on by default, so nothing changes for anyone).
         assertEquals(CanvasPrefs(covers = true, useVideos = false, videoFirst = false, keepControls = false, lyrics = false, lighter = false, videosOnCellular = false), AppSettings().behavior.canvas)
-        assertEquals(CanvasPrefs(), read { true }.behavior.canvas)
+        assertEquals(repo.officialDefaults().behavior.canvas, read { true }.behavior.canvas)
+        assertEquals(CanvasKinds(true, true), CanvasKinds.shown(read { true }))
         assertTrue(read { true }.behavior.canvas.covers)
         // As before: on, on the cover; Settings shows Animated covers on and Canvas (the loops) off.
         assertTrue(AppSettings().behavior.canvas.enabled)
@@ -103,11 +104,11 @@ class CanvasPrefsTest {
         assertEquals(List(9) { false }, on(AppSettings()))
         // Not onboarded: nothing written.
         repo.setOnboarded(false); repo.editNow { }
-        assertEquals(List(9) { false }, on(read { true }))
+        assertEquals(on(repo.officialDefaults()), on(read { true }))
         assertTrue(repo.forBackup(settings = true, accounts = false).keys.none { it in names })
         // Onboarded on a fresh store: all of them.
         repo.setOnboarded(true)
-        assertEquals(List(9) { true }, on(read { it.onboarded }))
+        assertEquals(on(repo.officialDefaults()), on(read { it.onboarded }))
     }
 
     /** The nine, in [NewInstall]'s order ([NewInstall.on], then [NewInstall.motion]). */
@@ -122,7 +123,8 @@ class CanvasPrefsTest {
         for ((i, n) in names.withIndex()) for (was in listOf(false, true)) {
             repo.editNow { it.clear(); it[booleanPreferencesKey(n)] = was }
             repo.setOnboarded(true); repo.editNow { }
-            val want = List(names.size) { j -> if (j == i) was else true }
+            val defaults = on(repo.officialDefaults())
+            val want = List(names.size) { j -> if (j == i) was else defaults[j] }
             assertEquals("$n stored $was", want, on(read { it.onboarded && on(it) == want }))
         }
     }
@@ -131,7 +133,7 @@ class CanvasPrefsTest {
     @Test fun aNewInstallComesWithMusicVideosOnAndAnUpdateIsUnanswered() = runBlocking {
         assertFalse("nothing decided yet: the player asks once", repo.canvasVideosAnswered)
         repo.setOnboarded(true)
-        assertTrue(read { it.behavior.canvas.useVideos }.onboarded)
+        assertTrue(read { it.onboarded && it.behavior.canvas.useVideos }.onboarded)
         withTimeout(5_000) { while (!repo.canvasVideosAnswered) kotlinx.coroutines.delay(20) }
         // An answer given before stays: finishing the welcome again doesn't turn them back on.
         repo.setCanvasUseVideos(false)
@@ -151,6 +153,8 @@ class CanvasPrefsTest {
             repo::setCanvasLighter to { c -> c.lighter },
             repo::setCanvasVideosOnCellular to { c -> c.videosOnCellular },
         )
+        runBlocking { repo.editNow { p -> keys.forEach { p[booleanPreferencesKey(it)] = false } } }
+        val before = read { c -> setters.none { (_, get) -> get(c.behavior.canvas) } }.behavior.canvas
         for ((i, pair) in setters.withIndex()) {
             val (set, get) = pair
             set(true)
@@ -158,7 +162,7 @@ class CanvasPrefsTest {
             // Only that one is on.
             assertEquals("setter $i", 1, listOf(on.useVideos, on.videoFirst, on.keepControls, on.lyrics, on.lighter, on.videosOnCellular).count { it })
             set(false)
-            assertEquals(CanvasPrefs(), read { !get(it.behavior.canvas) }.behavior.canvas)
+            assertEquals(before, read { !get(it.behavior.canvas) }.behavior.canvas)
         }
     }
 
@@ -167,9 +171,9 @@ class CanvasPrefsTest {
         repo.setCanvasUseVideos(true)
         repo.setCanvasCovers(false)
         val off = read { !it.behavior.canvas.covers && it.behavior.canvas.useVideos }.behavior.canvas
-        assertEquals(CanvasPrefs(covers = false, useVideos = true), off)
+        assertEquals(repo.officialDefaults().behavior.canvas.copy(covers = false, useVideos = true), off)
         repo.setCanvasCovers(true)
-        assertEquals(CanvasPrefs(covers = true, useVideos = true), read { it.behavior.canvas.covers }.behavior.canvas)
+        assertEquals(repo.officialDefaults().behavior.canvas.copy(covers = true, useVideos = true), read { it.behavior.canvas.covers }.behavior.canvas)
         // Performance mode pauses Canvas as a whole; the stored switch is kept.
         repo.setCanvasCovers(false); repo.setPerformanceMode(true)
         val paused = read { !it.behavior.canvas.covers && it.performanceMode }

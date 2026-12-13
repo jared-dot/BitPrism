@@ -61,7 +61,7 @@ class TourTest {
         // The bar (plan §6.7): someone updating from 1.8.0 (build 54) sees at most 4 pages.
         assertTrue(whatsNewPlan(54, returning = true)!!.pages <= 4)
         // At this version, nothing is pending.
-        assertNull(whatsNewPlan(BuildConfig.VERSION_CODE, returning = true))
+        assertNull(whatsNewPlan(BuildConfig.UPSTREAM_FEATURE_VERSION, returning = true))
     }
 
     /** Someone from before tours ("Welcome to the new Prism") gets the newest release's cards and the Guide line, not every page. */
@@ -135,7 +135,7 @@ class TourTest {
         val cards = Tour.allSteps.filter { it.since == Tour.V1_8_8 }
         assertEquals(listOf(tr(R.string.tour_188_mix_title), tr(R.string.also_new)), cards.map { it.title })
         assertTrue(cards.all { it.points.size in 1..4 && it.points.all { p -> p.isNotBlank() } && "%" !in (it.points + it.body).joinToString() })
-        if (BuildConfig.VERSION_CODE < Tour.V1_8_8) assertTrue("not shown before the build is 1.8.8", Tour.steps.none { it.since == Tour.V1_8_8 })
+        if (BuildConfig.UPSTREAM_FEATURE_VERSION < Tour.V1_8_8) assertTrue("not shown before the build is 1.8.8", Tour.steps.none { it.since == Tour.V1_8_8 })
         val head = cards.first()
         assertEquals(com.prism.music.ui.tour.TourAnchor.CROSSFADE, head.coach!!.anchor)
         val (key, find) = parse(head.showMe!!)
@@ -154,7 +154,7 @@ class TourTest {
     fun theMixHeadlineIsFilledBefore188Ships() {
         assertFalse(
             "1.8.8's Mix card is still the placeholder (TourSteps.kt, MIX_HEADLINE_PLACEHOLDER)",
-            Tour.MIX_HEADLINE_PLACEHOLDER && BuildConfig.VERSION_CODE >= Tour.V1_8_8,
+            Tour.MIX_HEADLINE_PLACEHOLDER && BuildConfig.UPSTREAM_FEATURE_VERSION >= Tour.V1_8_8,
         )
     }
 
@@ -162,7 +162,7 @@ class TourTest {
     @Test
     fun everyReleaseHasItsName() {
         for (v in Tour.allSteps.map { it.since }.toSet()) assertNotNull("$v", Tour.versionNames[v])
-        assertTrue("written at most one release ahead", Tour.allSteps.all { it.since <= BuildConfig.VERSION_CODE + 1 })
+        assertTrue("written at most one release ahead", Tour.allSteps.all { it.since <= BuildConfig.UPSTREAM_FEATURE_VERSION + 1 })
     }
 
     private val context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
@@ -209,7 +209,7 @@ class TourTest {
 
     @Test
     fun aTourSeenAtThisVersionShowsNothingMore() {
-        assertTrue(Tour.stepsAfter(BuildConfig.VERSION_CODE).isEmpty())
+        assertTrue(Tour.stepsAfter(BuildConfig.UPSTREAM_FEATURE_VERSION).isEmpty())
     }
 
     @Test
@@ -241,7 +241,7 @@ class TourTest {
 
     @Test
     fun stepsAreDatedNoLaterThanThisBuild() {
-        assertTrue(Tour.steps.all { it.since in 1..BuildConfig.VERSION_CODE })
+        assertTrue(Tour.steps.all { it.since in 1..BuildConfig.UPSTREAM_FEATURE_VERSION })
         assertTrue("every step says something", Tour.steps.all { it.title.isNotBlank() && it.body.isNotBlank() })
     }
 

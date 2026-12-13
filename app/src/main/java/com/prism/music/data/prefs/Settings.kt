@@ -714,19 +714,13 @@ object NewInstall {
     val motion: List<String> = listOf("cover_flight", "cover_flight_back", "backdrop_fade")
 
     /** How Prism comes on a phone without [BehaviorPrefs.newInstallLook]: the data classes' defaults. */
-    internal val comes: AppSettings by lazy { AppSettings() }
+    internal val comes: AppSettings by lazy { SettingsRepository.defaultModel() }
 
     /**
      * How Prism comes on a phone whose first run wrote these (1.8.7.6): the five that are in a Look on (`NewInstallLookTest`
      * checks this against what the store reads as with only the marker).
      */
-    internal val lookComes: AppSettings by lazy {
-        val d = AppSettings()
-        d.copy(
-            view = d.view.copy(coverFlight = true, coverFlightBack = true, backdropFade = true, albumHeroCover = true),
-            behavior = d.behavior.copy(canvas = d.behavior.canvas.copy(fillsBackground = true), newInstallLook = true),
-        )
-    }
+    internal val lookComes: AppSettings by lazy { SettingsRepository.defaultModel(newInstall = true) }
 }
 
 /**
@@ -2801,15 +2795,13 @@ class SettingsRepository(
                 "canvas_immersive_source",
                 // 1.8.8.5 (#422): whether a sideways video fills the screen by itself is how the player behaves, not a look.
                 "sideways_video_full",
+                "show_mixing", "pg_library_category_order", "pg_library_hidden_categories", "pg2_glass_migration",
             )
         }
     }
 
     /** Every setting's stored name (for `LookTest`: each is either in a Look or listed as not). */
-    val allKeyNames: Set<String> by lazy {
-        K::class.java.declaredFields.filter { Preferences.Key::class.java.isAssignableFrom(it.type) }
-            .mapNotNull { f -> f.isAccessible = true; (f.get(K) as? Preferences.Key<*>)?.name }.toSet()
-    }
+    val allKeyNames: Set<String> get() = modelKeyNames
 
     /** Settings listed as not part of a Look ([K.notLook]). */
     val notLookNames: Set<String> get() = K.notLook
@@ -2825,13 +2817,9 @@ class SettingsRepository(
     /** The look settings that are set in [p], as tagged text ("b:1", "f:0.35", "s:SHARP"…); missing ones are at their defaults. */
     // Read raw keys before applying virtual appearance defaults; an earlier Build 2 stored toggle
     // is honoured when the original scroll preference has never been explicitly saved.
-    private fun compactOnScroll(p: Preferences): Boolean =
-        com.prism.music.compactOnScrollPreference(p[K.navHideOnScroll], p[K.adaptiveCompactNavigation])
 
     private fun lookOf(p: Preferences): Map<String, String> =
-        PrismGlassAppearance.values.filterKeys { it in lookKinds }.mapValues { (_, value) ->
-            when (value) { "b:true" -> "b:1"; "b:false" -> "b:0"; else -> value }
-        } + K.lookSpec.mapNotNull { (k, _) -> p[k]?.let { v -> LookValue.tag(v)?.let { k.name to it } } }.toMap() +
+        defaultLookValues() + K.lookSpec.mapNotNull { (k, _) -> p[k]?.let { v -> LookValue.tag(v)?.let { k.name to it } } }.toMap() +
             (K.navHideOnScroll.name to if (compactOnScroll(p)) "b:1" else "b:0")
 
     /** A new install's own defaults that are in a Look (1.8.7.6: Canvas full screen, the cover's flight both ways, the background's fade, the album pages' picture). */
@@ -2861,12 +2849,6 @@ class SettingsRepository(
         }
     }
 
-    private inline fun <reified E : Enum<E>> Preferences.enum(key: Preferences.Key<String>, def: E): E =
-        this[key]?.let { v -> enumValues<E>().firstOrNull { it.name == v } } ?: def
-
-    /** A comma-separated list of enum names (unknown ones skipped); [def] when unset or nothing in it is known. */
-    private inline fun <reified E : Enum<E>> Preferences.enumList(key: Preferences.Key<String>, def: List<E>): List<E> =
-        this[key]?.split(',')?.mapNotNull { n -> enumValues<E>().firstOrNull { it.name == n } }?.distinct()?.ifEmpty { null } ?: def
 
     fun officialDefaults(): AppSettings = read(androidx.datastore.preferences.core.emptyPreferences())
 
@@ -2882,496 +2864,7 @@ class SettingsRepository(
     }
     fun resetHomeLayout() = edit { it.remove(K.homeLayout) }
 
-    private fun read(stored: Preferences): AppSettings {
-        val p = stored.toMutablePreferences().also { defaults ->
-            val present = stored.asMap().keys.mapTo(HashSet()) { it.name }
-            PrismGlassAppearance.values.forEach { (name, tagged) ->
-                if (name !in allKeyNames || name in present) return@forEach
-                BackupValue.put(defaults, name, tagged)
-            }
-        }
-        val d = AppSettings()
-        return AppSettings(
-            onboarded = p[K.onboarded] ?: d.onboarded,
-            cookie = p[K.cookie] ?: "",
-            visitorData = p[K.visitorData] ?: "",
-            dataSyncId = p[K.dataSyncId] ?: "",
-            authUser = p[K.authUser] ?: 0,
-            discordPresence = p[K.discordPresence] ?: d.discordPresence,
-            accountName = p[K.accountName] ?: "",
-            accountEmail = p[K.accountEmail] ?: "",
-            accountAvatar = p[K.accountAvatar] ?: "",
-            themeMode = p.enum(K.themeMode, d.themeMode),
-            pureBlack = false,
-            colorSource = p.enum(K.colorSource, d.colorSource),
-            accent = p[K.accent] ?: d.accent,
-            liquidGlass = true,
-            glassKind = GlassKind.CLEAR,
-            lightStyle = p.enum(K.lightStyle, d.lightStyle),
-            accentExact = p[K.accentExact] ?: d.accentExact,
-            accentLight = p[K.accentLight] ?: d.accentLight,
-            spectrumPreset = p[K.spectrumPreset] ?: d.spectrumPreset,
-            spectrumStops = p[K.spectrumStops]?.split(',')?.mapNotNull { it.trim().toLongOrNull(16)?.toInt() } ?: d.spectrumStops,
-            spectrumBands = p[K.spectrumBands] ?: d.spectrumBands,
-            surfaceTint = p.enum(K.surfaceTint, d.surfaceTint),
-            surfaceTintStrength = p[K.surfaceTintStrength] ?: d.surfaceTintStrength,
-            surfaceColor = p[K.surfaceColor] ?: d.surfaceColor,
-            contrast = p.enum(K.contrast, d.contrast),
-            artworkSwatch = p.enum(K.artworkSwatch, d.artworkSwatch),
-            artworkVivid = p[K.artworkVivid] ?: d.artworkVivid,
-            artworkChange = p.enum(K.artworkChange, d.artworkChange),
-            pageColors = p[K.pageColors] ?: d.pageColors,
-            frostedGlass = false,
-            haptics = p[K.haptics] ?: d.haptics,
-            // Two switches again (1.8.1, owner): 1.8.0 made the cover and the video one, so the video's own button turned
-            // the cover's edge-to-edge look on and off too. Each key is its own setting, as before 1.8.0.
-            fullBleedArtwork = p[K.fullBleedArtwork] ?: d.fullBleedArtwork,
-            videoFullBleed = p[K.videoFullBleed] ?: d.videoFullBleed,
-            immersivePlayer = p[K.immersivePlayer] ?: d.immersivePlayer,
-            immersiveArt = p.enum(K.immersiveArt, d.immersiveArt),
-            immersiveLyrics = p.enum(K.immersiveLyrics, d.immersiveLyrics),
-            immersiveControls = p[K.immersiveControls] ?: d.immersiveControls,
-            preload = p.enum(K.preload, d.preload),
-            preloadCellular = p[K.preloadCellular] ?: d.preloadCellular,
-            hideVolumeBar = p[K.hideVolumeBar] ?: d.hideVolumeBar,
-            showPlayingFrom = p[K.showPlayingFrom] ?: d.showPlayingFrom,
-            spatial = p[K.spatial] ?: d.spatial,
-            spatialAmount = p[K.spatialAmount] ?: d.spatialAmount,
-            backdrops = (p[K.backdrops]?.let { runCatching { json.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: d.backdrops).filterKeys { it == "PLAYER" },
-            backdropDim = p[K.backdropDim] ?: d.backdropDim,
-            backdropMotion = p[K.backdropMotion] ?: d.backdropMotion,
-            preferSynced = p[K.preferSynced] ?: d.preferSynced,
-            skipCensored = p[K.skipCensored] ?: d.skipCensored,
-            romanize = p.enum(K.romanize, d.romanize),
-            romanizeAll = p[K.romanizeAll] ?: d.romanizeAll,
-            singOnCellular = p[K.singOnCellular] ?: d.singOnCellular,
-            singAlwaysReady = p[K.singAlwaysReady] ?: d.singAlwaysReady,
-            singCacheMb = p[K.singCacheMb] ?: d.singCacheMb,
-            djFlow = p.enum(K.djFlow, d.djFlow),
-            releaseNotifications = p[K.releaseNotifications] ?: d.releaseNotifications,
-            rewindNotification = p[K.rewindNotification] ?: d.rewindNotification,
-            webRemote = p[K.webRemote] ?: d.webRemote,
-            handoffAvailable = p[K.handoffAvailable] ?: d.handoffAvailable,
-            carLyrics = p[K.carLyrics] ?: d.carLyrics,
-            carLyricsStyle = p.enum(K.carLyricsStyle, d.carLyricsStyle),
-            carLyricsOnPhone = p[K.carLyricsOnPhone] ?: d.carLyricsOnPhone,
-            carLyricsKeepTitle = p[K.carLyricsKeepTitle] ?: d.carLyricsKeepTitle,
-            autoGrid = p[K.autoGrid] ?: d.autoGrid,
-            shareYoutubeLinks = p[K.shareYoutubeLinks] ?: d.shareYoutubeLinks,
-            showNerdStats = p[K.showNerdStats] ?: d.showNerdStats,
-            showQuality = p[K.showQuality] ?: d.showQuality,
-            showMixing = p[K.showMixing] ?: d.showMixing,
-            squareVideoCovers = p[K.squareVideoCovers] ?: d.squareVideoCovers,
-            bestPartButton = p[K.bestPartButton] ?: d.bestPartButton,
-            showVideoSwitch = p[K.showVideoSwitch] ?: d.showVideoSwitch,
-            holdSeekSeconds = p[K.holdSeekSeconds] ?: d.holdSeekSeconds,
-            audioQuality = p.enum(K.audioQuality, d.audioQuality),
-            cellularQuality = p.enum(K.cellularQuality, d.cellularQuality),
-            premiumStream = p[K.premiumStream] ?: d.premiumStream,
-            autoplay = p[K.autoplay] ?: d.autoplay,
-            autoplaySource = p[K.autoplaySource]?.let { n -> AutoplaySource.entries.firstOrNull { it.name == n } } ?: d.autoplaySource,
-            replayCard = p[K.replayCard] ?: d.replayCard,
-            radioSongsOnly = p[K.radioSongsOnly] ?: d.radioSongsOnly,
-            songsEverywhere = p[K.songsEverywhere] ?: d.songsEverywhere,
-            showTrackLength = p[K.showTrackLength] ?: d.showTrackLength,
-            audioDiagnostics = p[K.audioDiagnostics] ?: d.audioDiagnostics,
-            searchKeyboard = p[K.searchKeyboard] ?: d.searchKeyboard,
-            doubleTapSeekSeconds = p[K.doubleTapSeekSeconds] ?: d.doubleTapSeekSeconds,
-            stopOnSwipeAway = p[K.stopOnSwipeAway] ?: d.stopOnSwipeAway,
-            dataSaver = p[K.dataSaver] ?: d.dataSaver,
-            videoContinues = p[K.videoContinues] ?: d.videoContinues,
-            lossless = p[K.lossless] ?: d.lossless,
-            losslessLocal = p[K.losslessLocal] ?: d.losslessLocal,
-            normalize = p[K.normalize] ?: d.normalize,
-            contentCountry = p[K.contentCountry] ?: d.contentCountry,
-            skipSilence = p[K.skipSilence] ?: d.skipSilence,
-            videoMaxHeight = p[K.videoMaxHeight] ?: d.videoMaxHeight,
-            cacheSizeMb = p[K.cacheSizeMb] ?: d.cacheSizeMb,
-            downloadWifiOnly = p[K.downloadWifiOnly] ?: d.downloadWifiOnly,
-            downloadLikes = p[K.downloadLikes] ?: d.downloadLikes,
-            smartDownloads = p[K.smartDownloads] ?: d.smartDownloads,
-            smartDownloadGb = p[K.smartDownloadGb] ?: d.smartDownloadGb,
-            offlineGb = p[K.offlineGb] ?: run {
-                // The old smart downloads space and song cache add up to the new one (an unlimited cache counts as 20 GB).
-                val cacheMb = p[K.cacheSizeMb] ?: d.cacheSizeMb
-                (p[K.smartDownloadGb] ?: d.smartDownloadGb) + if (cacheMb <= 0) 20f else cacheMb / 1024f
-            },
-            smartDownloadsCellular = p[K.smartDownloadsCellular] ?: d.smartDownloadsCellular,
-            eq = p[K.eq]?.let { runCatching { json.decodeFromString<EqSettings>(it) }.getOrNull() } ?: d.eq,
-            autoAddSections = false,
-            searchSections = p[K.searchSections]?.let { SearchSection.parse(it) } ?: d.searchSections,
-            searchChips = p[K.searchChips]?.split(',')?.filter { it.isNotBlank() } ?: d.searchChips,
-            replayHours = p[K.replayHours] ?: d.replayHours,
-            greetingText = p[K.greetingText] ?: d.greetingText,
-            greetingShowName = p[K.greetingShowName] ?: d.greetingShowName,
-            quickPicksRadio = p[K.quickPicksRadio] ?: d.quickPicksRadio,
-            speedDialYouTubeOnly = p[K.speedDialYouTubeOnly] ?: d.speedDialYouTubeOnly,
-            fontChoice = FontChoice.CLEAN,
-            appFontName = p[K.appFontName] ?: d.appFontName,
-            fontStamp = p[K.fontStamp] ?: d.fontStamp,
-            textScale = p[K.textScale] ?: d.textScale,
-            corners = p.enum(K.corners, d.corners),
-            shapes = ShapeLook(
-                cornerScale = p[K.cornerScale],
-                songs = CoverShape.ROUNDED,
-                albums = CoverShape.ROUNDED,
-                artists = CoverShape.CIRCLE,
-                player = p.enum(K.playerShape, d.shapes.player),
-                button = p.enum(K.buttonShape, d.shapes.button),
-                playOutlined = p[K.playOutlined] ?: d.shapes.playOutlined,
-                classicControls = p[K.controlsClassic] ?: d.shapes.classicControls,
-                tabTint = TabTint.ACCENT,
-                tabLineHidden = true,
-            ),
-            type = TypeLook(
-                weight = p.enum(K.typeWeight, d.type.weight),
-                spacing = p.enum(K.typeSpacing, d.type.spacing),
-                titleFont = p[K.titleFont]?.let { n -> FontChoice.entries.firstOrNull { it.name == FontChoice.upgrade(n) } },
-                playerTitleWeight = p.enum(K.playerTitleWeight, d.type.playerTitleWeight),
-                classic = p[K.typeClassic] ?: d.type.classic,
-            ),
-            view = ViewLook(
-                panelPlayer = p.enum(K.panelPlayer, d.view.panelPlayer),
-                queueHeadings = p[K.queueHeadings] ?: d.view.queueHeadings,
-                queueDjChip = p[K.queueDjChip] ?: d.view.queueDjChip,
-                castMark = p[K.castMark] ?: d.view.castMark,
-                immersiveVideo = p[K.immersiveVideo] ?: d.view.immersiveVideo,
-                bleedFit = p.enum(K.bleedFit, d.view.bleedFit),
-                coverFlight = p[K.coverFlight] ?: d.view.coverFlight,
-                videoControlsHide = p[K.videoControlsHide] ?: d.view.videoControlsHide,
-                coverFlightBack = p[K.coverFlightBack] ?: d.view.coverFlightBack,
-                videoButtonsHide = p[K.videoButtonsHide] ?: d.view.videoButtonsHide,
-                bleedRoomy = p[K.bleedRoomy] ?: d.view.bleedRoomy,
-                queueLengths = p[K.queueLengths] ?: d.view.queueLengths,
-                queuePlayedMoves = p[K.queuePlayedMoves] ?: d.view.queuePlayedMoves,
-                queueTidy = p[K.queueTidy] ?: d.view.queueTidy,
-                crossfadeMark = p[K.crossfadeMark] ?: d.view.crossfadeMark,
-                blendCovers = p[K.blendCovers] ?: d.view.blendCovers,
-                buttonsPill = p[K.buttonsPill] ?: d.view.buttonsPill,
-                miniProgressColor = p.enum(K.miniProgressColor, d.view.miniProgressColor),
-                miniFillStrength = (p[K.miniFillStrength] ?: d.view.miniFillStrength).coerceIn(0.1f, 0.9f),
-                miniCoverColor = false,
-                miniLargeCover = p[K.miniLargeCover] ?: d.view.miniLargeCover,
-                playRing = p[K.playRing] ?: d.view.playRing,
-                miniPlayButton = p[K.miniPlayButton] ?: d.view.miniPlayButton,
-                playingInPageColor = p[K.playingInPageColor] ?: d.view.playingInPageColor,
-                parts = readParts(p),
-                crossfadeShape = p[K.crossfadeShape] ?: d.view.crossfadeShape,
-                downloadsAlbums = p[K.downloadsAlbums] ?: d.view.downloadsAlbums,
-                artistLinks = p[K.artistLinks] ?: d.view.artistLinks,
-                backdropFade = p[K.backdropFade] ?: d.view.backdropFade,
-                replayGraph = p.enum(K.replayGraph, d.view.replayGraph),
-                replayStoryFont = p[K.replayStoryFont] ?: d.view.replayStoryFont,
-                glass = GlassLook(
-                    // A Look shared by someone else can hold any number.
-                    blur = (p[K.glassBlur]?.takeIf { it.isFinite() } ?: d.view.glass.blur).coerceIn(GlassLook.BLUR_RANGE),
-                    frost = (p[K.glassFrost]?.takeIf { it.isFinite() } ?: d.view.glass.frost).coerceIn(GlassLook.FROST_RANGE),
-                    more = false,
-                    wash = (p[K.glassWash] ?: d.view.glass.wash).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: d.view.glass.wash,
-                    highlights = (p[K.glassHighlights] ?: d.view.glass.highlights).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: d.view.glass.highlights,
-                    shadow = (p[K.glassShadow] ?: d.view.glass.shadow).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: d.view.glass.shadow,
-                ),
-                gradientDepth = (p[K.gradientDepth] ?: d.view.gradientDepth).coerceIn(0f, 1f),
-                lockScreenPlayerLook = p[K.lockScreenPlayerLook] ?: d.view.lockScreenPlayerLook,
-                albumHeroCover = true,
-                listRows = p.enum(K.listRows, d.view.listRows),
-            ),
-            sound = SoundPrefs(
-                crossfadeCurve = p.enum(K.crossfadeCurve, d.sound.crossfadeCurve),
-                normalizeTarget = (p[K.normalizeTarget] ?: d.sound.normalizeTarget).coerceIn(-30, -5),
-                normalizeAlbums = p[K.normalizeAlbums] ?: d.sound.normalizeAlbums,
-                musicSpeed = (p[K.musicSpeedDefault] ?: d.sound.musicSpeed).coerceIn(0.5f, 2f),
-                musicPitch = (p[K.musicPitchDefault] ?: d.sound.musicPitch).coerceIn(-12, 12),
-                // Skip silence used to be one switch for everything: episodes keep what it was until set apart.
-                skipSilenceEpisodes = p[K.skipSilenceEpisodes] ?: p[K.skipSilence] ?: d.sound.skipSilenceEpisodes,
-                sleepFadeSeconds = (p[K.sleepFade] ?: d.sound.sleepFadeSeconds).coerceIn(0, 60),
-                pauseFade = p[K.pauseFade] ?: d.sound.pauseFade,
-                ownLossyFiles = p[K.ownLossyFiles] ?: d.sound.ownLossyFiles,
-                skipBlend = p[K.skipBlend] ?: d.sound.skipBlend,
-            ),
-            behavior = BehaviorPrefs(
-                lockPortrait = p[K.lockPortrait] ?: d.behavior.lockPortrait,
-                pauseOnMute = p[K.pauseOnMute] ?: d.behavior.pauseOnMute,
-                pip = p.enum(K.pipMode, d.behavior.pip),
-                panelSwipes = p[K.panelSwipes] ?: d.behavior.panelSwipes,
-                recentShows = p.enum(K.recentShows, d.behavior.recentShows),
-                queueLocked = p[K.queueLocked] ?: d.behavior.queueLocked,
-                scrollShowsControls = p[K.scrollShowsControls] ?: d.behavior.scrollShowsControls,
-                playlistGenres = p[K.playlistGenres] ?: d.behavior.playlistGenres,
-                artistBio = p[K.artistBio] ?: d.behavior.artistBio,
-                artistYou = p[K.artistYou] ?: d.behavior.artistYou,
-                artistEssentials = p[K.artistEssentials] ?: d.behavior.artistEssentials,
-                artistLiked = p[K.artistLiked] ?: d.behavior.artistLiked,
-                screenFades = p[K.screenFades] ?: d.behavior.screenFades,
-                gesturesEverywhere = p[K.gesturesEverywhere] ?: d.behavior.gesturesEverywhere,
-                pageSlide = p[K.pageSlide] ?: d.behavior.pageSlide,
-                tabBarPosition = p.enum(K.tabBarPosition, d.behavior.tabBarPosition),
-                explicitContent = p.enum(K.explicitContent, d.behavior.explicitContent),
-                historyPausedUntil = p[K.historyPausedUntil] ?: d.behavior.historyPausedUntil,
-                playCountSeconds = (p[K.playCountSeconds] ?: d.behavior.playCountSeconds).coerceIn(0, 600),
-                playCountOnAccount = p[K.playCountOnAccount] ?: d.behavior.playCountOnAccount,
-                lockScreen = p[K.lockScreen] ?: d.behavior.lockScreen,
-                lockScreenLayout = p.enum(K.lockScreenLayout, d.behavior.lockScreenLayout),
-                lockScreenVolume = p[K.lockScreenVolume] ?: d.behavior.lockScreenVolume,
-                lockScreenLike = p[K.lockScreenLike] ?: d.behavior.lockScreenLike,
-                lockScreenOutput = p[K.lockScreenOutput] ?: d.behavior.lockScreenOutput,
-                lockScreenRepeat = p[K.lockScreenRepeat] ?: d.behavior.lockScreenRepeat,
-                lockScreenUpNext = p[K.lockScreenUpNext] ?: d.behavior.lockScreenUpNext,
-                lockScreenPaused = p.enum(K.lockScreenPaused, d.behavior.lockScreenPaused),
-                lockScreenHideSong = p[K.lockScreenHideSong] ?: d.behavior.lockScreenHideSong,
-                quickPicksSource = p.enum(K.quickPicksSource, d.behavior.quickPicksSource),
-                speedDialYoursFirst = p[K.speedDialYoursFirst] ?: d.behavior.speedDialYoursFirst,
-                accountSavedAt = p[K.accountSavedAt] ?: 0,
-                autoplayNoRepeats = p[K.autoplayNoRepeats] ?: d.behavior.autoplayNoRepeats,
-                ownInMix = p.enum(K.ownInMix, d.behavior.ownInMix),
-                radioTune = com.prism.music.data.foryou.RadioTune(
-                    (p[K.radioNewness] ?: 0f).coerceIn(-1f, 1f), (p[K.radioDepth] ?: 0f).coerceIn(-1f, 1f), (p[K.radioEnergy] ?: 0f).coerceIn(-1f, 1f),
-                ),
-                autoplayMaxMinutes = (p[K.autoplayMaxMinutes] ?: d.behavior.autoplayMaxMinutes).coerceIn(0, com.prism.music.data.AutoplayLength.MAX_MINUTES),
-                noVideoOnData = p[K.noVideoOnData] ?: d.behavior.noVideoOnData,
-                gesturesUnderLyrics = p[K.gesturesUnderLyrics] ?: d.behavior.gesturesUnderLyrics,
-                playerRemembersPage = p[K.playerRemembersPage] ?: d.behavior.playerRemembersPage,
-                lyricsSteady = p[K.lyricsSteady] ?: d.behavior.lyricsSteady,
-                embeddedLyrics = p[K.embeddedLyrics] ?: d.behavior.embeddedLyrics,
-                localSkipFolders = p[K.localSkipFolders]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: d.behavior.localSkipFolders,
-                keptPlaylists = p[K.keptPlaylists]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: d.behavior.keptPlaylists,
-                rowSwipes = p[K.rowSwipes] ?: d.behavior.rowSwipes,
-                // A restored backup can hold any number.
-                lyricsOffsetMs = (p[K.lyricsOffsetMs] ?: d.behavior.lyricsOffsetMs).coerceIn(BehaviorPrefs.LYRICS_OFFSET_MS),
-                keepShuffle = p[K.keepShuffle] ?: d.behavior.keepShuffle,
-                shuffleButton = p.enum(K.shuffleButton, d.behavior.shuffleButton),
-                addToQueue = p.enum(K.addToQueue, d.behavior.addToQueue),
-                tapSong = p.enum(K.tapSong, d.behavior.tapSong),
-                playedTap = p.enum(K.playedTap, d.behavior.playedTap),
-                carLyricsLines = p.enum(K.carLyricsLines, d.behavior.carLyricsLines),
-                carScreenOn = p[K.carScreenOn] ?: d.behavior.carScreenOn,
-                carDeviceKey = p[K.carDeviceKey] ?: d.behavior.carDeviceKey,
-                carDeviceName = p[K.carDeviceName] ?: d.behavior.carDeviceName,
-                playerScreenOn = p[K.playerScreenOn] ?: d.behavior.playerScreenOn,
-                sidewaysVideoFull = p[K.sidewaysVideoFull] ?: d.behavior.sidewaysVideoFull,
-                locatePlaying = p[K.locatePlaying] ?: d.behavior.locatePlaying,
-                recapNotify = p[K.recapNotify] ?: d.behavior.recapNotify,
-                milestoneNotify = p[K.milestoneNotify] ?: d.behavior.milestoneNotify,
-                finishLyric = p[K.finishLyric] ?: d.behavior.finishLyric,
-                faceDownPause = p[K.faceDownPause] ?: d.behavior.faceDownPause,
-                lyricsCoverPlays = p[K.lyricsCoverPlays] ?: d.behavior.lyricsCoverPlays,
-                smoothScrolling = p[K.smoothScrolling] ?: d.behavior.smoothScrolling,
-                performanceKeeps = p[K.performanceKeeps]?.let { v -> v.split(',').mapNotNull { n -> PerformancePart.entries.firstOrNull { it.name == n } }.toSet() }
-                    ?: d.behavior.performanceKeeps,
-                spotifyMobileData = p[K.spotifyMobileData] ?: d.behavior.spotifyMobileData,
-                supported = p[K.supported] ?: d.behavior.supported,
-                canvas = CanvasPrefs(
-                    covers = p[K.canvasCovers] ?: d.behavior.canvas.covers,
-                    useVideos = p[K.canvasUseVideos] ?: d.behavior.canvas.useVideos,
-                    videoFirst = p[K.canvasVideoFirst] ?: d.behavior.canvas.videoFirst,
-                    keepControls = p[K.canvasKeepControls] ?: d.behavior.canvas.keepControls,
-                    lyrics = p[K.canvasLyrics] ?: d.behavior.canvas.lyrics,
-                    lighter = p[K.canvasLighter] ?: d.behavior.canvas.lighter,
-                    videosOnCellular = p[K.canvasVideosCellular] ?: d.behavior.canvas.videosOnCellular,
-                    enabled = p[K.canvasEnabled] ?: d.behavior.canvas.enabled,
-                    fillsBackground = p[K.canvasFillsBackground] ?: d.behavior.canvas.fillsBackground,
-                    onCellular = p[K.canvasOnCellular] ?: d.behavior.canvas.onCellular,
-                    withDownloads = p[K.canvasWithDownloads] ?: d.behavior.canvas.withDownloads,
-                    withDownloadsCellular = p[K.canvasWithDownloadsCellular] ?: d.behavior.canvas.withDownloadsCellular,
-                    spotifyFirst = p[K.canvasSpotifyFirst] ?: d.behavior.canvas.spotifyFirst,
-                    spotifyOffered = p[K.canvasSpotifyOffered] ?: d.behavior.canvas.spotifyOffered,
-                    movesInSaver = p[K.canvasMovesInSaver] ?: d.behavior.canvas.movesInSaver,
-                    immersiveSource = p.enum(K.canvasImmersiveSource, d.behavior.canvas.immersiveSource),
-                ),
-                newInstallLook = p[K.newInstallLook] ?: d.behavior.newInstallLook,
-            ),
-            gestures = GesturePrefs(
-                coverSwipeLeft = p.enum(K.coverSwipeLeft, d.gestures.coverSwipeLeft),
-                coverSwipeRight = p.enum(K.coverSwipeRight, d.gestures.coverSwipeRight),
-                coverSwipeUp = p.enum(K.coverSwipeUp, d.gestures.coverSwipeUp),
-                coverDoubleTap = p.enum(K.coverDoubleTap, d.gestures.coverDoubleTap),
-                coverLongPress = p.enum(K.coverLongPress, d.gestures.coverLongPress),
-                miniSwipeLeft = p.enum(K.miniSwipeLeft, d.gestures.miniSwipeLeft),
-                miniSwipeRight = p.enum(K.miniSwipeRight, d.gestures.miniSwipeRight),
-                miniSwipeDown = p.enum(K.miniSwipeDown, d.gestures.miniSwipeDown),
-                miniSwipeUp = p.enum(K.miniSwipeUp, d.gestures.miniSwipeUp),
-            ),
-            mix = MixPrefs(
-                on = p[K.mix] ?: d.mix.on,
-                seconds = (p[K.mixSeconds] ?: d.mix.seconds).coerceIn(1, MAX_CROSSFADE_SECONDS),
-                auto = p[K.mixAuto] ?: d.mix.auto,
-                beatMatch = p[K.mixBeatMatch] ?: d.mix.beatMatch,
-                keepAlbums = p[K.mixKeepAlbums] ?: d.mix.keepAlbums,
-                tempoOnCellular = p[K.mixTempoOnCellular] ?: d.mix.tempoOnCellular,
-                automix = p[K.mixAutomix] ?: d.mix.automix,
-            ),
-            home = HomePrefs(
-                layout = p[K.homeLayout]?.let {
-                    runCatching { json.decodeFromString<List<HomeSectionConfig>>(it) }.getOrNull()
-                        // The tiles section was once called "Greeting & shortcuts"; the greeting is the top bar's.
-                        ?.map { s -> if (s.key == HomeSections.GREETING) s.copy(title = HomeSections.TILES_TITLE) else s }
-                        // Release Radar's section was "New releases", the same name as YouTube's own shelf beside it.
-                        ?.map { s -> if (s.key == HomeSections.NEW_RELEASES && s.title == "New releases") s.copy(title = HomeSections.NEW_RELEASES_TITLE) else s }
-                }.let { it ?: d.home.layout }.map(HomeSections::inYourLanguage),
-                header = p.enum(K.homeHeader, d.home.header),
-                headerHeight = p.enum(K.homeHeaderHeight, d.home.headerHeight),
-                headerPicture = p[K.homeHeaderPicture] ?: d.home.headerPicture,
-                hideKinds = p[K.homeHideKinds]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: d.home.hideKinds,
-                shortcuts = p[K.homeShortcuts]?.let { v ->
-                    v.split(",").mapNotNull { n -> HomeShortcut.entries.firstOrNull { it.name == n } }
-                } ?: d.home.shortcuts,
-                recentTiles = p[K.homeRecentTiles] ?: d.home.recentTiles,
-                playlists = p[K.homePlaylists]?.let { runCatching { json.decodeFromString<List<PinnedPlaylist>>(it) }.getOrNull() } ?: d.home.playlists,
-                customizeButton = p[K.homeCustomizeButton] ?: d.home.customizeButton,
-                continueLine = p[K.homeContinue] ?: d.home.continueLine,
-                customizeTopButton = p[K.homeCustomizeTopButton] ?: d.home.customizeTopButton,
-                podcastsButton = p[K.homePodcastsButton] ?: d.home.podcastsButton,
-            ),
-            library = LibraryPrefs(
-                view = p.enum(K.libraryView, d.library.view),
-                views = p[K.libraryViews]?.let(::parseLibraryViews) ?: d.library.views,
-                columns = p.enum(K.libraryColumns, d.library.columns),
-                subtitles = p[K.librarySubtitles] ?: d.library.subtitles,
-                startTab = p[K.libraryStartTab] ?: d.library.startTab,
-                categoryOrder = p[K.libraryCategoryOrder]?.split(',')?.filter { it.isNotBlank() }?.distinct().orEmpty(),
-                hiddenCategories = p[K.libraryHiddenCategories]?.split(',')?.filter { it.isNotBlank() }?.toSet().orEmpty() - "PLAYLISTS",
-                tiles = p[K.libraryTiles]?.let { v -> if (v.isEmpty()) emptyList() else v.split(',').mapNotNull { n -> LibraryTile.entries.firstOrNull { it.name == n } } } ?: d.library.tiles,
-                playlistsFirst = p[K.libraryPlaylistsFirst] ?: d.library.playlistsFirst,
-            ),
-            lyrics = LyricsPrefs(
-                onPlayer = p[K.lyricsOnPlayer] ?: d.lyrics.onPlayer,
-                order = p[K.lyricsOrder]?.split(",")?.mapNotNull { n ->
-                    LyricsSource.entries.firstOrNull { it.name == n && it != LyricsSource.USER }
-                }?.let { list ->
-                    // Sources added in an update slot in at their default position (per-song USER stays out of global order).
-                    val merged = list.toMutableList()
-                    LyricsSource.entries.filter { it != LyricsSource.USER }.forEachIndexed { i, src -> if (src !in merged) merged.add(i.coerceAtMost(merged.size), src) }
-                    merged
-                } ?: d.lyrics.order,
-                off = p[K.lyricsOff]?.split(",")?.mapNotNull { n -> LyricsSource.entries.firstOrNull { it.name == n } }?.toSet() ?: d.lyrics.off,
-                translate = p[K.lyricsTranslate] ?: d.lyrics.translate,
-                translateTo = p[K.lyricsTranslateTo] ?: d.lyrics.translateTo,
-                translateOnly = p[K.lyricsTranslateOnly] ?: d.lyrics.translateOnly,
-                fileWords = p[K.lyricsFileWords] ?: d.lyrics.fileWords,
-                fileTranslation = p[K.lyricsFileTranslation] ?: d.lyrics.fileTranslation,
-                blur = p[K.lyricsBlur] ?: d.lyrics.blur,
-                progressLine = p[K.lyricsProgressLine] ?: d.lyrics.progressLine,
-                sourceButton = p[K.lyricsSourceButton] ?: d.lyrics.sourceButton,
-                singButton = p[K.lyricsSingButton] ?: d.lyrics.singButton,
-                scale = p[K.lyricsScale] ?: d.lyrics.scale,
-                onMobileData = p[K.lyricsOnMobileData] ?: d.lyrics.onMobileData,
-                align = p.enum(K.lyricsAlign, d.lyrics.align),
-                stripAlign = p.enum(K.lyricsStripAlign, d.lyrics.stripAlign),
-                stripTwoLines = p[K.lyricsStripTwoLines] ?: d.lyrics.stripTwoLines,
-                font = p[K.lyricsFont]?.let(FontChoice::upgrade) ?: d.lyrics.font,
-                fontName = p[K.lyricsFontName] ?: d.lyrics.fontName,
-            ),
-            player = PlayerPrefs(
-                shuffleRepeat = p[K.playerShuffleRepeat] ?: d.player.shuffleRepeat,
-                background = p.enum(K.playerBackground, d.player.background),
-                // #309 (1.8.1): down to a fully dark player.
-                backdropShow = (p[K.playerBackdropShow] ?: d.player.backdropShow).coerceIn(com.prism.music.ui.player.BACKDROP_SHOW_MIN, 1f),
-                artCorners = p[K.playerArtCorners] ?: d.player.artCorners,
-                layout = p.enum(K.playerLayout, d.player.layout),
-                deck = p.enumList(K.playerDeck, d.player.deck).let { it + (DeckPart.entries - it.toSet()) },
-                buttons = (p.enumList(K.playerButtons, d.player.buttons) + PlayerButton.QUEUE).distinct(),
-                titleAlign = p.enum(K.playerTitleAlign, d.player.titleAlign),
-                titleSize = p.enum(K.playerTitleSize, d.player.titleSize),
-                titleScroll = p[K.playerTitleScroll] ?: d.player.titleScroll,
-                times = p.enum(K.playerTimes, d.player.times),
-                blur = p[K.playerBlur] ?: d.player.blur,
-                handle = p[K.playerHandle] ?: d.player.handle,
-                navBand = p[K.playerNavBand] ?: d.player.navBand,
-                tonearm = p.enum(K.vinylTonearmStyle, d.player.tonearm),
-            ),
-            tv = TvPrefs(
-                ambientMinutes = (p[K.tvAmbientMinutes] ?: d.tv.ambientMinutes).coerceIn(0, 60),
-                deskMode = p[K.deskMode] ?: d.tv.deskMode,
-                lyricsScale = (p[K.tvLyricsScale] ?: d.tv.lyricsScale).coerceIn(0.75f, 1.5f),
-            welcomed = p[K.tvWelcomed] ?: d.tv.welcomed,
-                homeLayout = p[K.tvHomeLayout]?.let { runCatching { json.decodeFromString<List<HomeSectionConfig>>(it) }.getOrNull() } ?: d.tv.homeLayout,
-                backdropDim = (p[K.tvBackdropDim] ?: d.tv.backdropDim).coerceIn(TvPrefs.DIM_LIGHTER, TvPrefs.DIM_DARKEST),
-                ambientBlack = p[K.tvAmbientBlack] ?: d.tv.ambientBlack,
-            ),
-            uiDensity = p.enum(K.uiDensity, d.uiDensity),
-            titleSize = p.enum(K.titleSize, d.titleSize),
-            cardSize = p.enum(K.cardSize, d.cardSize),
-            reduceMotion = p[K.reduceMotion] ?: d.reduceMotion,
-            adaptiveCompactNavigation = p[K.adaptiveCompactNavigation] ?: d.adaptiveCompactNavigation,
-            menuTint = p[K.menuTint]?.takeIf { it.isFinite() }?.coerceIn(.1f, 1f) ?: d.menuTint,
-            menuBlur = p[K.menuBlur]?.takeIf { it.isFinite() }?.coerceIn(0f, 30f) ?: d.menuBlur,
-            navStyle = NavBarStyle.FLOATING,
-            navLabels = NavLabels.ALWAYS,
-            navHideOnScroll = compactOnScroll(stored),
-            navTabs = listOf(NavTab.HOME, NavTab.LIBRARY, p[K.navTabs]?.split(",")?.mapNotNull { n -> NavTab.entries.firstOrNull { it.name == n } }?.firstOrNull { it !in listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.SEARCH) } ?: NavTab.REPLAY, NavTab.SEARCH),
-            tabNames = p[K.tabNames]?.let(::parseTabNames) ?: d.tabNames,
-            navBarSize = NavBarSize.STANDARD,
-            navBarFill = NavBarFill.GLASS,
-            swipeTabs = p[K.swipeTabs] ?: d.swipeTabs,
-            miniPlayerJoined = false,
-            localSections = p[K.localSections]?.split(",")?.mapNotNull { n -> LocalSection.entries.firstOrNull { it.name == n } }?.takeIf { it.isNotEmpty() } ?: d.localSections,
-            localSort = p[K.localSort] ?: d.localSort,
-            startTab = p.enum(K.startTab, d.startTab),
-            miniPlayerStyle = MiniPlayerStyle.PILL,
-            miniSkipButtons = p[K.miniSkipButtons] ?: d.miniSkipButtons,
-            miniPrevButton = p[K.miniPrevButton] ?: d.miniPrevButton,
-            miniProgress = MiniProgress.NONE,
-            transportStyle = p.enum(K.transportStyle, d.transportStyle),
-            coverSize = p.enum(K.coverSize, d.coverSize),
-            scrubberStyle = p.enum(K.scrubberStyle, d.scrubberStyle),
-            artShrinkOnPause = p[K.artShrinkOnPause] ?: d.artShrinkOnPause,
-            showOutputDevice = p[K.showOutputDevice] ?: d.showOutputDevice,
-            vinylTonearm = p[K.vinylTonearm] ?: d.vinylTonearm,
-            // Every part is in the order, a part added later at the end.
-            sessionButtons = p.enumList(K.sessionButtons, d.sessionButtons),
-            scrubberColor = p.enum(K.scrubberColor, d.scrubberColor),
-            meshSpeed = p[K.meshSpeed] ?: d.meshSpeed,
-            meshIntensity = p[K.meshIntensity] ?: d.meshIntensity,
-            scrubberThickness = (p[K.scrubberThickness] ?: d.scrubberThickness).coerceIn(0.6f, 2f),
-            scrubberThumb = p.enum(K.scrubberThumb, d.scrubberThumb),
-            volumeMatchesProgress = p[K.volumeMatchesProgress] ?: d.volumeMatchesProgress,
-            hideStatusBarPlayer = p[K.hideStatusBarPlayer] ?: d.hideStatusBarPlayer,
-            visualizer = p.enum(K.visualizer, d.visualizer),
-            visualizerColor = p.enum(K.visualizerColor, d.visualizerColor),
-            lyricsLook = LyricsLookPrefs(
-                style = p.enum(K.lyricsStyle, d.lyricsStyle),
-                // Until it's set, the strength follows the old switch: on is 1.7's blur, off none.
-                blurAmount = (p[K.lyricsBlurAmount] ?: if (p[K.lyricsBlur] ?: d.lyrics.blur) 1f else 0f).coerceIn(0f, 2f),
-                spacing = (p[K.lyricsSpacing] ?: d.lyricsSpacing).coerceIn(0.6f, 1.8f),
-                othersAlpha = (p[K.lyricsOthersAlpha] ?: d.lyricsOthersAlpha).coerceIn(0.2f, 1f),
-                sungColor = p.enum(K.lyricsSungColor, d.lyricsSungColor),
-                sungCustom = p[K.lyricsSungCustom] ?: d.lyricsSungCustom,
-                otherColor = p.enum(K.lyricsOtherColor, d.lyricsOtherColor),
-                otherCustom = p[K.lyricsOtherCustom] ?: d.lyricsOtherCustom,
-                weight = p.enum(K.lyricsWeight, d.lyricsWeight),
-                backingSize = (p[K.lyricsBackingSize] ?: d.lyricsBackingSize).coerceIn(0.4f, 0.9f),
-                shadow = p[K.lyricsShadow] ?: d.lyricsShadow,
-                uppercase = p[K.lyricsUppercase] ?: d.lyricsUppercase,
-                ahead = p.enum(K.lyricsAhead, d.lyricsAhead),
-                position = p.enum(K.lyricsPosition, d.lyricsPosition),
-                extraSize = (p[K.lyricsExtraSize] ?: d.lyricsExtraSize).coerceIn(0.7f, 1.4f),
-                extraColor = p.enum(K.lyricsExtraColor, d.lyricsExtraColor),
-                extraItalic = p[K.lyricsExtraItalic] ?: d.lyricsExtraItalic,
-                extraPlace = p.enum(K.lyricsExtraPlace, d.lyricsExtraPlace),
-                background = p.enum(K.lyricsBackground, d.lyricsBackground),
-                immersiveBackground = p.enum(K.immersiveBackground, d.immersiveBackground),
-                bgColor = p[K.lyricsBgColor] ?: d.lyricsBgColor,
-                bgColor2 = p[K.lyricsBgColor2] ?: d.lyricsBgColor2,
-                everywhere = p[K.lyricsEverywhere] ?: d.lyricsEverywhere,
-                gapMark = p.enum(K.lyricsGapMark, d.lyricsGapMark),
-                // 1.8.0 lyrics look: unset, each part follows the Style.
-                motion = p[K.lyricsMotion]?.let { v -> LyricsMotion.entries.firstOrNull { it.name == v } },
-                wordByWord = p[K.lyricsWordByWord],
-                card = p[K.lyricsCard],
-                halo = p[K.lyricsHalo],
-                boldLines = p[K.lyricsBoldLines],
-            ),
-            mergeLikedVideos = p[K.mergeLikedVideos] ?: d.mergeLikedVideos,
-            hideStatusBar = p[K.hideStatusBar] ?: d.hideStatusBar,
-            volumeControl = p.enum(K.volumeControl, d.volumeControl),
-            appVolume = (p[K.appVolume] ?: d.appVolume).coerceIn(0f, 1f),
-            playlistHeroCover = false,
-            frostedPages = false,
-            replayThemeColors = p[K.replayThemeColors] ?: d.replayThemeColors,
-            performanceMode = p[K.performanceMode] ?: d.performanceMode,
-            performanceOffered = p[K.performanceOffered] ?: d.performanceOffered,
-        )
-    }
+    private fun read(stored: Preferences): AppSettings = readModel(stored)
 
     /** The stored settings as they last read (what [previewLook] starts from). */
     @Volatile private var raw: Preferences = runBlocking { context.dataStore.data.first() }
@@ -3490,8 +2983,10 @@ class SettingsRepository(
         // #378: photos saved under a translated word get their right name back, for everything that reads them
         // (Looks, Performance mode, backups). Only writes when there's one to put right.
         if (raw[K.pg2GlassMigration] != true) edit { p ->
-            if (p[K.glassFrost] == 2f) p[K.glassFrost] = .85f
-            p[K.pg2GlassMigration] = true
+            if (p[K.pg2GlassMigration] != true) {
+                if (p[K.glassFrost] == 2f) p[K.glassFrost] = .85f
+                p[K.pg2GlassMigration] = true
+            }
         }
         val fix = com.prism.music.data.looks.Backgrounds::photoKeyFixed
         raw[K.backdrops]?.let { saved ->
@@ -3627,6 +3122,542 @@ class SettingsRepository(
     }
 
     companion object {
+        private val modelJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+        private val modelKeyNames: Set<String> by lazy {
+            K::class.java.declaredFields.filter { Preferences.Key::class.java.isAssignableFrom(it.type) }
+                .mapNotNull { f -> f.isAccessible = true; (f.get(K) as? Preferences.Key<*>)?.name }.toSet()
+        }
+
+        internal fun defaultModel(newInstall: Boolean = false): AppSettings {
+            val p = androidx.datastore.preferences.core.emptyPreferences().toMutablePreferences()
+            if (newInstall) {
+                p[K.newInstallLook] = true
+                val lookNames = K.lookSpec.filter { (_, kind) -> kind == 'b' }.map { (key, _) -> key.name }.toSet()
+                (NewInstall.on + NewInstall.motion).filter { it in lookNames && it !in PrismGlassAppearance.values }
+                    .forEach { p[booleanPreferencesKey(it)] = true }
+            }
+            return readModel(p)
+        }
+
+        internal fun defaultLookValues(): Map<String, String> {
+            val names = K.lookSpec.map { (key, _) -> key.name }.toSet()
+            return PrismGlassAppearance.values.filterKeys { it in names }.mapValues { (_, value) ->
+                when (value) { "b:true" -> "b:1"; "b:false" -> "b:0"; else -> value }
+            } + (K.navHideOnScroll.name to if (compactOnScroll(androidx.datastore.preferences.core.emptyPreferences())) "b:1" else "b:0")
+        }
+        private fun compactOnScroll(p: Preferences): Boolean =
+            com.prism.music.compactOnScrollPreference(p[K.navHideOnScroll], p[K.adaptiveCompactNavigation])
+        private inline fun <reified E : Enum<E>> Preferences.enum(key: Preferences.Key<String>, def: E): E =
+            this[key]?.let { v -> enumValues<E>().firstOrNull { it.name == v } } ?: def
+
+        /** A comma-separated list of enum names (unknown ones skipped); [def] when unset or nothing in it is known. */
+        private inline fun <reified E : Enum<E>> Preferences.enumList(key: Preferences.Key<String>, def: List<E>): List<E> =
+            this[key]?.split(',')?.mapNotNull { n -> enumValues<E>().firstOrNull { it.name == n } }?.distinct()?.ifEmpty { null } ?: def
+        private fun readModel(stored: Preferences): AppSettings {
+            val p = stored.toMutablePreferences().also { defaults ->
+                val present = stored.asMap().keys.mapTo(HashSet()) { it.name }
+                PrismGlassAppearance.values.forEach { (name, tagged) ->
+                    if (name !in modelKeyNames || name in present) return@forEach
+                    BackupValue.put(defaults, name, tagged)
+                }
+            }
+            val d = AppSettings()
+            val materialLiquid = stored[K.liquidGlass] ?: if (stored[K.frostedGlass] == true) false else (p[K.liquidGlass] ?: true)
+            return AppSettings(
+                onboarded = p[K.onboarded] ?: d.onboarded,
+                cookie = p[K.cookie] ?: "",
+                visitorData = p[K.visitorData] ?: "",
+                dataSyncId = p[K.dataSyncId] ?: "",
+                authUser = p[K.authUser] ?: 0,
+                discordPresence = p[K.discordPresence] ?: d.discordPresence,
+                accountName = p[K.accountName] ?: "",
+                accountEmail = p[K.accountEmail] ?: "",
+                accountAvatar = p[K.accountAvatar] ?: "",
+                themeMode = p.enum(K.themeMode, d.themeMode),
+                pureBlack = p[K.pureBlack] ?: false,
+                colorSource = p.enum(K.colorSource, d.colorSource),
+                accent = p[K.accent] ?: d.accent,
+                liquidGlass = materialLiquid,
+                glassKind = p.enum(K.glassKind, GlassKind.CLEAR),
+                lightStyle = p.enum(K.lightStyle, d.lightStyle),
+                accentExact = p[K.accentExact] ?: d.accentExact,
+                accentLight = p[K.accentLight] ?: d.accentLight,
+                spectrumPreset = p[K.spectrumPreset] ?: d.spectrumPreset,
+                spectrumStops = p[K.spectrumStops]?.split(',')?.mapNotNull { it.trim().toLongOrNull(16)?.toInt() } ?: d.spectrumStops,
+                spectrumBands = p[K.spectrumBands] ?: d.spectrumBands,
+                surfaceTint = p.enum(K.surfaceTint, d.surfaceTint),
+                surfaceTintStrength = p[K.surfaceTintStrength] ?: d.surfaceTintStrength,
+                surfaceColor = p[K.surfaceColor] ?: d.surfaceColor,
+                contrast = p.enum(K.contrast, d.contrast),
+                artworkSwatch = p.enum(K.artworkSwatch, d.artworkSwatch),
+                artworkVivid = p[K.artworkVivid] ?: d.artworkVivid,
+                artworkChange = p.enum(K.artworkChange, d.artworkChange),
+                pageColors = p[K.pageColors] ?: d.pageColors,
+                frostedGlass = !materialLiquid && (p[K.frostedGlass] ?: false),
+                haptics = p[K.haptics] ?: d.haptics,
+                // Two switches again (1.8.1, owner): 1.8.0 made the cover and the video one, so the video's own button turned
+                // the cover's edge-to-edge look on and off too. Each key is its own setting, as before 1.8.0.
+                fullBleedArtwork = p[K.fullBleedArtwork] ?: d.fullBleedArtwork,
+                videoFullBleed = p[K.videoFullBleed] ?: d.videoFullBleed,
+                immersivePlayer = p[K.immersivePlayer] ?: d.immersivePlayer,
+                immersiveArt = p.enum(K.immersiveArt, d.immersiveArt),
+                immersiveLyrics = p.enum(K.immersiveLyrics, d.immersiveLyrics),
+                immersiveControls = p[K.immersiveControls] ?: d.immersiveControls,
+                preload = p.enum(K.preload, d.preload),
+                preloadCellular = p[K.preloadCellular] ?: d.preloadCellular,
+                hideVolumeBar = p[K.hideVolumeBar] ?: d.hideVolumeBar,
+                showPlayingFrom = p[K.showPlayingFrom] ?: d.showPlayingFrom,
+                spatial = p[K.spatial] ?: d.spatial,
+                spatialAmount = p[K.spatialAmount] ?: d.spatialAmount,
+                backdrops = (p[K.backdrops]?.let { runCatching { modelJson.decodeFromString<Map<String, String>>(it) }.getOrNull() } ?: d.backdrops).filterKeys { it == "PLAYER" },
+                backdropDim = p[K.backdropDim] ?: d.backdropDim,
+                backdropMotion = p[K.backdropMotion] ?: d.backdropMotion,
+                preferSynced = p[K.preferSynced] ?: d.preferSynced,
+                skipCensored = p[K.skipCensored] ?: d.skipCensored,
+                romanize = p.enum(K.romanize, d.romanize),
+                romanizeAll = p[K.romanizeAll] ?: d.romanizeAll,
+                singOnCellular = p[K.singOnCellular] ?: d.singOnCellular,
+                singAlwaysReady = p[K.singAlwaysReady] ?: d.singAlwaysReady,
+                singCacheMb = p[K.singCacheMb] ?: d.singCacheMb,
+                djFlow = p.enum(K.djFlow, d.djFlow),
+                releaseNotifications = p[K.releaseNotifications] ?: d.releaseNotifications,
+                rewindNotification = p[K.rewindNotification] ?: d.rewindNotification,
+                webRemote = p[K.webRemote] ?: d.webRemote,
+                handoffAvailable = p[K.handoffAvailable] ?: d.handoffAvailable,
+                carLyrics = p[K.carLyrics] ?: d.carLyrics,
+                carLyricsStyle = p.enum(K.carLyricsStyle, d.carLyricsStyle),
+                carLyricsOnPhone = p[K.carLyricsOnPhone] ?: d.carLyricsOnPhone,
+                carLyricsKeepTitle = p[K.carLyricsKeepTitle] ?: d.carLyricsKeepTitle,
+                autoGrid = p[K.autoGrid] ?: d.autoGrid,
+                shareYoutubeLinks = p[K.shareYoutubeLinks] ?: d.shareYoutubeLinks,
+                showNerdStats = p[K.showNerdStats] ?: d.showNerdStats,
+                showQuality = p[K.showQuality] ?: d.showQuality,
+                showMixing = p[K.showMixing] ?: d.showMixing,
+                squareVideoCovers = p[K.squareVideoCovers] ?: d.squareVideoCovers,
+                bestPartButton = p[K.bestPartButton] ?: d.bestPartButton,
+                showVideoSwitch = p[K.showVideoSwitch] ?: d.showVideoSwitch,
+                holdSeekSeconds = p[K.holdSeekSeconds] ?: d.holdSeekSeconds,
+                audioQuality = p.enum(K.audioQuality, d.audioQuality),
+                cellularQuality = p.enum(K.cellularQuality, d.cellularQuality),
+                premiumStream = p[K.premiumStream] ?: d.premiumStream,
+                autoplay = p[K.autoplay] ?: d.autoplay,
+                autoplaySource = p[K.autoplaySource]?.let { n -> AutoplaySource.entries.firstOrNull { it.name == n } } ?: d.autoplaySource,
+                replayCard = p[K.replayCard] ?: d.replayCard,
+                radioSongsOnly = p[K.radioSongsOnly] ?: d.radioSongsOnly,
+                songsEverywhere = p[K.songsEverywhere] ?: d.songsEverywhere,
+                showTrackLength = p[K.showTrackLength] ?: d.showTrackLength,
+                audioDiagnostics = p[K.audioDiagnostics] ?: d.audioDiagnostics,
+                searchKeyboard = p[K.searchKeyboard] ?: d.searchKeyboard,
+                doubleTapSeekSeconds = p[K.doubleTapSeekSeconds] ?: d.doubleTapSeekSeconds,
+                stopOnSwipeAway = p[K.stopOnSwipeAway] ?: d.stopOnSwipeAway,
+                dataSaver = p[K.dataSaver] ?: d.dataSaver,
+                videoContinues = p[K.videoContinues] ?: d.videoContinues,
+                lossless = p[K.lossless] ?: d.lossless,
+                losslessLocal = p[K.losslessLocal] ?: d.losslessLocal,
+                normalize = p[K.normalize] ?: d.normalize,
+                contentCountry = p[K.contentCountry] ?: d.contentCountry,
+                skipSilence = p[K.skipSilence] ?: d.skipSilence,
+                videoMaxHeight = p[K.videoMaxHeight] ?: d.videoMaxHeight,
+                cacheSizeMb = p[K.cacheSizeMb] ?: d.cacheSizeMb,
+                downloadWifiOnly = p[K.downloadWifiOnly] ?: d.downloadWifiOnly,
+                downloadLikes = p[K.downloadLikes] ?: d.downloadLikes,
+                smartDownloads = p[K.smartDownloads] ?: d.smartDownloads,
+                smartDownloadGb = p[K.smartDownloadGb] ?: d.smartDownloadGb,
+                offlineGb = p[K.offlineGb] ?: run {
+                    // The old smart downloads space and song cache add up to the new one (an unlimited cache counts as 20 GB).
+                    val cacheMb = p[K.cacheSizeMb] ?: d.cacheSizeMb
+                    (p[K.smartDownloadGb] ?: d.smartDownloadGb) + if (cacheMb <= 0) 20f else cacheMb / 1024f
+                },
+                smartDownloadsCellular = p[K.smartDownloadsCellular] ?: d.smartDownloadsCellular,
+                eq = p[K.eq]?.let { runCatching { modelJson.decodeFromString<EqSettings>(it) }.getOrNull() } ?: d.eq,
+                autoAddSections = false,
+                searchSections = p[K.searchSections]?.let { SearchSection.parse(it) } ?: d.searchSections,
+                searchChips = p[K.searchChips]?.split(',')?.filter { it.isNotBlank() } ?: d.searchChips,
+                replayHours = p[K.replayHours] ?: d.replayHours,
+                greetingText = p[K.greetingText] ?: d.greetingText,
+                greetingShowName = p[K.greetingShowName] ?: d.greetingShowName,
+                quickPicksRadio = p[K.quickPicksRadio] ?: d.quickPicksRadio,
+                speedDialYouTubeOnly = p[K.speedDialYouTubeOnly] ?: d.speedDialYouTubeOnly,
+                fontChoice = FontChoice.CLEAN,
+                appFontName = p[K.appFontName] ?: d.appFontName,
+                fontStamp = p[K.fontStamp] ?: d.fontStamp,
+                textScale = p[K.textScale] ?: d.textScale,
+                corners = p.enum(K.corners, d.corners),
+                shapes = ShapeLook(
+                    cornerScale = p[K.cornerScale],
+                    songs = CoverShape.ROUNDED,
+                    albums = CoverShape.ROUNDED,
+                    artists = CoverShape.CIRCLE,
+                    player = p.enum(K.playerShape, d.shapes.player),
+                    button = p.enum(K.buttonShape, d.shapes.button),
+                    playOutlined = p[K.playOutlined] ?: d.shapes.playOutlined,
+                    classicControls = p[K.controlsClassic] ?: d.shapes.classicControls,
+                    tabTint = TabTint.ACCENT,
+                    tabLineHidden = true,
+                ),
+                type = TypeLook(
+                    weight = p.enum(K.typeWeight, d.type.weight),
+                    spacing = p.enum(K.typeSpacing, d.type.spacing),
+                    titleFont = p[K.titleFont]?.let { n -> FontChoice.entries.firstOrNull { it.name == FontChoice.upgrade(n) } },
+                    playerTitleWeight = p.enum(K.playerTitleWeight, d.type.playerTitleWeight),
+                    classic = p[K.typeClassic] ?: d.type.classic,
+                ),
+                view = ViewLook(
+                    panelPlayer = p.enum(K.panelPlayer, d.view.panelPlayer),
+                    queueHeadings = p[K.queueHeadings] ?: d.view.queueHeadings,
+                    queueDjChip = p[K.queueDjChip] ?: d.view.queueDjChip,
+                    castMark = p[K.castMark] ?: d.view.castMark,
+                    immersiveVideo = p[K.immersiveVideo] ?: d.view.immersiveVideo,
+                    bleedFit = p.enum(K.bleedFit, d.view.bleedFit),
+                    coverFlight = p[K.coverFlight] ?: d.view.coverFlight,
+                    videoControlsHide = p[K.videoControlsHide] ?: d.view.videoControlsHide,
+                    coverFlightBack = p[K.coverFlightBack] ?: d.view.coverFlightBack,
+                    videoButtonsHide = p[K.videoButtonsHide] ?: d.view.videoButtonsHide,
+                    bleedRoomy = p[K.bleedRoomy] ?: d.view.bleedRoomy,
+                    queueLengths = p[K.queueLengths] ?: d.view.queueLengths,
+                    queuePlayedMoves = p[K.queuePlayedMoves] ?: d.view.queuePlayedMoves,
+                    queueTidy = p[K.queueTidy] ?: d.view.queueTidy,
+                    crossfadeMark = p[K.crossfadeMark] ?: d.view.crossfadeMark,
+                    blendCovers = p[K.blendCovers] ?: d.view.blendCovers,
+                    buttonsPill = p[K.buttonsPill] ?: d.view.buttonsPill,
+                    miniProgressColor = p.enum(K.miniProgressColor, d.view.miniProgressColor),
+                    miniFillStrength = (p[K.miniFillStrength] ?: d.view.miniFillStrength).coerceIn(0.1f, 0.9f),
+                    miniCoverColor = false,
+                    miniLargeCover = p[K.miniLargeCover] ?: d.view.miniLargeCover,
+                    playRing = p[K.playRing] ?: d.view.playRing,
+                    miniPlayButton = p[K.miniPlayButton] ?: d.view.miniPlayButton,
+                    playingInPageColor = p[K.playingInPageColor] ?: d.view.playingInPageColor,
+                    parts = readParts(p),
+                    crossfadeShape = p[K.crossfadeShape] ?: d.view.crossfadeShape,
+                    downloadsAlbums = p[K.downloadsAlbums] ?: d.view.downloadsAlbums,
+                    artistLinks = p[K.artistLinks] ?: d.view.artistLinks,
+                    backdropFade = p[K.backdropFade] ?: d.view.backdropFade,
+                    replayGraph = p.enum(K.replayGraph, d.view.replayGraph),
+                    replayStoryFont = p[K.replayStoryFont] ?: d.view.replayStoryFont,
+                    glass = GlassLook(
+                        // A Look shared by someone else can hold any number.
+                        blur = (p[K.glassBlur]?.takeIf { it.isFinite() } ?: d.view.glass.blur).coerceIn(GlassLook.BLUR_RANGE),
+                        frost = (p[K.glassFrost]?.takeIf { it.isFinite() } ?: d.view.glass.frost).coerceIn(GlassLook.FROST_RANGE),
+                        more = false,
+                        wash = (p[K.glassWash] ?: d.view.glass.wash).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: d.view.glass.wash,
+                        highlights = (p[K.glassHighlights] ?: d.view.glass.highlights).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: d.view.glass.highlights,
+                        shadow = (p[K.glassShadow] ?: d.view.glass.shadow).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: d.view.glass.shadow,
+                    ),
+                    gradientDepth = (p[K.gradientDepth] ?: d.view.gradientDepth).coerceIn(0f, 1f),
+                    lockScreenPlayerLook = p[K.lockScreenPlayerLook] ?: d.view.lockScreenPlayerLook,
+                    albumHeroCover = p[K.albumHeroCover] ?: true,
+                    listRows = p.enum(K.listRows, d.view.listRows),
+                ),
+                sound = SoundPrefs(
+                    crossfadeCurve = p.enum(K.crossfadeCurve, d.sound.crossfadeCurve),
+                    normalizeTarget = (p[K.normalizeTarget] ?: d.sound.normalizeTarget).coerceIn(-30, -5),
+                    normalizeAlbums = p[K.normalizeAlbums] ?: d.sound.normalizeAlbums,
+                    musicSpeed = (p[K.musicSpeedDefault] ?: d.sound.musicSpeed).coerceIn(0.5f, 2f),
+                    musicPitch = (p[K.musicPitchDefault] ?: d.sound.musicPitch).coerceIn(-12, 12),
+                    // Skip silence used to be one switch for everything: episodes keep what it was until set apart.
+                    skipSilenceEpisodes = p[K.skipSilenceEpisodes] ?: p[K.skipSilence] ?: d.sound.skipSilenceEpisodes,
+                    sleepFadeSeconds = (p[K.sleepFade] ?: d.sound.sleepFadeSeconds).coerceIn(0, 60),
+                    pauseFade = p[K.pauseFade] ?: d.sound.pauseFade,
+                    ownLossyFiles = p[K.ownLossyFiles] ?: d.sound.ownLossyFiles,
+                    skipBlend = p[K.skipBlend] ?: d.sound.skipBlend,
+                ),
+                behavior = BehaviorPrefs(
+                    lockPortrait = p[K.lockPortrait] ?: d.behavior.lockPortrait,
+                    pauseOnMute = p[K.pauseOnMute] ?: d.behavior.pauseOnMute,
+                    pip = p.enum(K.pipMode, d.behavior.pip),
+                    panelSwipes = p[K.panelSwipes] ?: d.behavior.panelSwipes,
+                    recentShows = p.enum(K.recentShows, d.behavior.recentShows),
+                    queueLocked = p[K.queueLocked] ?: d.behavior.queueLocked,
+                    scrollShowsControls = p[K.scrollShowsControls] ?: d.behavior.scrollShowsControls,
+                    playlistGenres = p[K.playlistGenres] ?: d.behavior.playlistGenres,
+                    artistBio = p[K.artistBio] ?: d.behavior.artistBio,
+                    artistYou = p[K.artistYou] ?: d.behavior.artistYou,
+                    artistEssentials = p[K.artistEssentials] ?: d.behavior.artistEssentials,
+                    artistLiked = p[K.artistLiked] ?: d.behavior.artistLiked,
+                    screenFades = p[K.screenFades] ?: d.behavior.screenFades,
+                    gesturesEverywhere = p[K.gesturesEverywhere] ?: d.behavior.gesturesEverywhere,
+                    pageSlide = p[K.pageSlide] ?: d.behavior.pageSlide,
+                    tabBarPosition = p.enum(K.tabBarPosition, d.behavior.tabBarPosition),
+                    explicitContent = p.enum(K.explicitContent, d.behavior.explicitContent),
+                    historyPausedUntil = p[K.historyPausedUntil] ?: d.behavior.historyPausedUntil,
+                    playCountSeconds = (p[K.playCountSeconds] ?: d.behavior.playCountSeconds).coerceIn(0, 600),
+                    playCountOnAccount = p[K.playCountOnAccount] ?: d.behavior.playCountOnAccount,
+                    lockScreen = p[K.lockScreen] ?: d.behavior.lockScreen,
+                    lockScreenLayout = p.enum(K.lockScreenLayout, d.behavior.lockScreenLayout),
+                    lockScreenVolume = p[K.lockScreenVolume] ?: d.behavior.lockScreenVolume,
+                    lockScreenLike = p[K.lockScreenLike] ?: d.behavior.lockScreenLike,
+                    lockScreenOutput = p[K.lockScreenOutput] ?: d.behavior.lockScreenOutput,
+                    lockScreenRepeat = p[K.lockScreenRepeat] ?: d.behavior.lockScreenRepeat,
+                    lockScreenUpNext = p[K.lockScreenUpNext] ?: d.behavior.lockScreenUpNext,
+                    lockScreenPaused = p.enum(K.lockScreenPaused, d.behavior.lockScreenPaused),
+                    lockScreenHideSong = p[K.lockScreenHideSong] ?: d.behavior.lockScreenHideSong,
+                    quickPicksSource = p.enum(K.quickPicksSource, d.behavior.quickPicksSource),
+                    speedDialYoursFirst = p[K.speedDialYoursFirst] ?: d.behavior.speedDialYoursFirst,
+                    accountSavedAt = p[K.accountSavedAt] ?: 0,
+                    autoplayNoRepeats = p[K.autoplayNoRepeats] ?: d.behavior.autoplayNoRepeats,
+                    ownInMix = p.enum(K.ownInMix, d.behavior.ownInMix),
+                    radioTune = com.prism.music.data.foryou.RadioTune(
+                        (p[K.radioNewness] ?: 0f).coerceIn(-1f, 1f), (p[K.radioDepth] ?: 0f).coerceIn(-1f, 1f), (p[K.radioEnergy] ?: 0f).coerceIn(-1f, 1f),
+                    ),
+                    autoplayMaxMinutes = (p[K.autoplayMaxMinutes] ?: d.behavior.autoplayMaxMinutes).coerceIn(0, com.prism.music.data.AutoplayLength.MAX_MINUTES),
+                    noVideoOnData = p[K.noVideoOnData] ?: d.behavior.noVideoOnData,
+                    gesturesUnderLyrics = p[K.gesturesUnderLyrics] ?: d.behavior.gesturesUnderLyrics,
+                    playerRemembersPage = p[K.playerRemembersPage] ?: d.behavior.playerRemembersPage,
+                    lyricsSteady = p[K.lyricsSteady] ?: d.behavior.lyricsSteady,
+                    embeddedLyrics = p[K.embeddedLyrics] ?: d.behavior.embeddedLyrics,
+                    localSkipFolders = p[K.localSkipFolders]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: d.behavior.localSkipFolders,
+                    keptPlaylists = p[K.keptPlaylists]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: d.behavior.keptPlaylists,
+                    rowSwipes = p[K.rowSwipes] ?: d.behavior.rowSwipes,
+                    // A restored backup can hold any number.
+                    lyricsOffsetMs = (p[K.lyricsOffsetMs] ?: d.behavior.lyricsOffsetMs).coerceIn(BehaviorPrefs.LYRICS_OFFSET_MS),
+                    keepShuffle = p[K.keepShuffle] ?: d.behavior.keepShuffle,
+                    shuffleButton = p.enum(K.shuffleButton, d.behavior.shuffleButton),
+                    addToQueue = p.enum(K.addToQueue, d.behavior.addToQueue),
+                    tapSong = p.enum(K.tapSong, d.behavior.tapSong),
+                    playedTap = p.enum(K.playedTap, d.behavior.playedTap),
+                    carLyricsLines = p.enum(K.carLyricsLines, d.behavior.carLyricsLines),
+                    carScreenOn = p[K.carScreenOn] ?: d.behavior.carScreenOn,
+                    carDeviceKey = p[K.carDeviceKey] ?: d.behavior.carDeviceKey,
+                    carDeviceName = p[K.carDeviceName] ?: d.behavior.carDeviceName,
+                    playerScreenOn = p[K.playerScreenOn] ?: d.behavior.playerScreenOn,
+                    sidewaysVideoFull = p[K.sidewaysVideoFull] ?: d.behavior.sidewaysVideoFull,
+                    locatePlaying = p[K.locatePlaying] ?: d.behavior.locatePlaying,
+                    recapNotify = p[K.recapNotify] ?: d.behavior.recapNotify,
+                    milestoneNotify = p[K.milestoneNotify] ?: d.behavior.milestoneNotify,
+                    finishLyric = p[K.finishLyric] ?: d.behavior.finishLyric,
+                    faceDownPause = p[K.faceDownPause] ?: d.behavior.faceDownPause,
+                    lyricsCoverPlays = p[K.lyricsCoverPlays] ?: d.behavior.lyricsCoverPlays,
+                    smoothScrolling = p[K.smoothScrolling] ?: d.behavior.smoothScrolling,
+                    performanceKeeps = p[K.performanceKeeps]?.let { v -> v.split(',').mapNotNull { n -> PerformancePart.entries.firstOrNull { it.name == n } }.toSet() }
+                        ?: d.behavior.performanceKeeps,
+                    spotifyMobileData = p[K.spotifyMobileData] ?: d.behavior.spotifyMobileData,
+                    supported = p[K.supported] ?: d.behavior.supported,
+                    canvas = CanvasPrefs(
+                        covers = p[K.canvasCovers] ?: d.behavior.canvas.covers,
+                        useVideos = p[K.canvasUseVideos] ?: d.behavior.canvas.useVideos,
+                        videoFirst = p[K.canvasVideoFirst] ?: d.behavior.canvas.videoFirst,
+                        keepControls = p[K.canvasKeepControls] ?: d.behavior.canvas.keepControls,
+                        lyrics = p[K.canvasLyrics] ?: d.behavior.canvas.lyrics,
+                        lighter = p[K.canvasLighter] ?: d.behavior.canvas.lighter,
+                        videosOnCellular = p[K.canvasVideosCellular] ?: d.behavior.canvas.videosOnCellular,
+                        enabled = p[K.canvasEnabled] ?: d.behavior.canvas.enabled,
+                        fillsBackground = p[K.canvasFillsBackground] ?: d.behavior.canvas.fillsBackground,
+                        onCellular = p[K.canvasOnCellular] ?: d.behavior.canvas.onCellular,
+                        withDownloads = p[K.canvasWithDownloads] ?: d.behavior.canvas.withDownloads,
+                        withDownloadsCellular = p[K.canvasWithDownloadsCellular] ?: d.behavior.canvas.withDownloadsCellular,
+                        spotifyFirst = p[K.canvasSpotifyFirst] ?: d.behavior.canvas.spotifyFirst,
+                        spotifyOffered = p[K.canvasSpotifyOffered] ?: d.behavior.canvas.spotifyOffered,
+                        movesInSaver = p[K.canvasMovesInSaver] ?: d.behavior.canvas.movesInSaver,
+                        immersiveSource = p.enum(K.canvasImmersiveSource, d.behavior.canvas.immersiveSource),
+                    ),
+                    newInstallLook = p[K.newInstallLook] ?: d.behavior.newInstallLook,
+                ),
+                gestures = GesturePrefs(
+                    coverSwipeLeft = p.enum(K.coverSwipeLeft, d.gestures.coverSwipeLeft),
+                    coverSwipeRight = p.enum(K.coverSwipeRight, d.gestures.coverSwipeRight),
+                    coverSwipeUp = p.enum(K.coverSwipeUp, d.gestures.coverSwipeUp),
+                    coverDoubleTap = p.enum(K.coverDoubleTap, d.gestures.coverDoubleTap),
+                    coverLongPress = p.enum(K.coverLongPress, d.gestures.coverLongPress),
+                    miniSwipeLeft = p.enum(K.miniSwipeLeft, d.gestures.miniSwipeLeft),
+                    miniSwipeRight = p.enum(K.miniSwipeRight, d.gestures.miniSwipeRight),
+                    miniSwipeDown = p.enum(K.miniSwipeDown, d.gestures.miniSwipeDown),
+                    miniSwipeUp = p.enum(K.miniSwipeUp, d.gestures.miniSwipeUp),
+                ),
+                mix = MixPrefs(
+                    on = p[K.mix] ?: d.mix.on,
+                    seconds = (p[K.mixSeconds] ?: d.mix.seconds).coerceIn(1, MAX_CROSSFADE_SECONDS),
+                    auto = p[K.mixAuto] ?: d.mix.auto,
+                    beatMatch = p[K.mixBeatMatch] ?: d.mix.beatMatch,
+                    keepAlbums = p[K.mixKeepAlbums] ?: d.mix.keepAlbums,
+                    tempoOnCellular = p[K.mixTempoOnCellular] ?: d.mix.tempoOnCellular,
+                    automix = p[K.mixAutomix] ?: d.mix.automix,
+                ),
+                home = HomePrefs(
+                    layout = p[K.homeLayout]?.let {
+                        runCatching { modelJson.decodeFromString<List<HomeSectionConfig>>(it) }.getOrNull()
+                            // The tiles section was once called "Greeting & shortcuts"; the greeting is the top bar's.
+                            ?.map { s -> if (s.key == HomeSections.GREETING) s.copy(title = HomeSections.TILES_TITLE) else s }
+                            // Release Radar's section was "New releases", the same name as YouTube's own shelf beside it.
+                            ?.map { s -> if (s.key == HomeSections.NEW_RELEASES && s.title == "New releases") s.copy(title = HomeSections.NEW_RELEASES_TITLE) else s }
+                    }.let { it ?: d.home.layout }.map(HomeSections::inYourLanguage),
+                    header = p.enum(K.homeHeader, d.home.header),
+                    headerHeight = p.enum(K.homeHeaderHeight, d.home.headerHeight),
+                    headerPicture = p[K.homeHeaderPicture] ?: d.home.headerPicture,
+                    hideKinds = p[K.homeHideKinds]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: d.home.hideKinds,
+                    shortcuts = p[K.homeShortcuts]?.let { v ->
+                        v.split(",").mapNotNull { n -> HomeShortcut.entries.firstOrNull { it.name == n } }
+                    } ?: d.home.shortcuts,
+                    recentTiles = p[K.homeRecentTiles] ?: d.home.recentTiles,
+                    playlists = p[K.homePlaylists]?.let { runCatching { modelJson.decodeFromString<List<PinnedPlaylist>>(it) }.getOrNull() } ?: d.home.playlists,
+                    customizeButton = p[K.homeCustomizeButton] ?: d.home.customizeButton,
+                    continueLine = p[K.homeContinue] ?: d.home.continueLine,
+                    customizeTopButton = p[K.homeCustomizeTopButton] ?: d.home.customizeTopButton,
+                    podcastsButton = p[K.homePodcastsButton] ?: d.home.podcastsButton,
+                ),
+                library = LibraryPrefs(
+                    view = p.enum(K.libraryView, d.library.view),
+                    views = p[K.libraryViews]?.let(::parseLibraryViews) ?: d.library.views,
+                    columns = p.enum(K.libraryColumns, d.library.columns),
+                    subtitles = p[K.librarySubtitles] ?: d.library.subtitles,
+                    startTab = p[K.libraryStartTab] ?: d.library.startTab,
+                    categoryOrder = p[K.libraryCategoryOrder]?.split(',')?.filter { it.isNotBlank() }?.distinct().orEmpty(),
+                    hiddenCategories = p[K.libraryHiddenCategories]?.split(',')?.filter { it.isNotBlank() }?.toSet().orEmpty() - "PLAYLISTS",
+                    tiles = p[K.libraryTiles]?.let { v -> if (v.isEmpty()) emptyList() else v.split(',').mapNotNull { n -> LibraryTile.entries.firstOrNull { it.name == n } } } ?: d.library.tiles,
+                    playlistsFirst = p[K.libraryPlaylistsFirst] ?: d.library.playlistsFirst,
+                ),
+                lyrics = LyricsPrefs(
+                    onPlayer = p[K.lyricsOnPlayer] ?: d.lyrics.onPlayer,
+                    order = p[K.lyricsOrder]?.split(",")?.mapNotNull { n ->
+                        LyricsSource.entries.firstOrNull { it.name == n && it != LyricsSource.USER }
+                    }?.let { list ->
+                        // Sources added in an update slot in at their default position (per-song USER stays out of global order).
+                        val merged = list.toMutableList()
+                        LyricsSource.entries.filter { it != LyricsSource.USER }.forEachIndexed { i, src -> if (src !in merged) merged.add(i.coerceAtMost(merged.size), src) }
+                        merged
+                    } ?: d.lyrics.order,
+                    off = p[K.lyricsOff]?.split(",")?.mapNotNull { n -> LyricsSource.entries.firstOrNull { it.name == n } }?.toSet() ?: d.lyrics.off,
+                    translate = p[K.lyricsTranslate] ?: d.lyrics.translate,
+                    translateTo = p[K.lyricsTranslateTo] ?: d.lyrics.translateTo,
+                    translateOnly = p[K.lyricsTranslateOnly] ?: d.lyrics.translateOnly,
+                    fileWords = p[K.lyricsFileWords] ?: d.lyrics.fileWords,
+                    fileTranslation = p[K.lyricsFileTranslation] ?: d.lyrics.fileTranslation,
+                    blur = p[K.lyricsBlur] ?: d.lyrics.blur,
+                    progressLine = p[K.lyricsProgressLine] ?: d.lyrics.progressLine,
+                    sourceButton = p[K.lyricsSourceButton] ?: d.lyrics.sourceButton,
+                    singButton = p[K.lyricsSingButton] ?: d.lyrics.singButton,
+                    scale = p[K.lyricsScale] ?: d.lyrics.scale,
+                    onMobileData = p[K.lyricsOnMobileData] ?: d.lyrics.onMobileData,
+                    align = p.enum(K.lyricsAlign, d.lyrics.align),
+                    stripAlign = p.enum(K.lyricsStripAlign, d.lyrics.stripAlign),
+                    stripTwoLines = p[K.lyricsStripTwoLines] ?: d.lyrics.stripTwoLines,
+                    font = p[K.lyricsFont]?.let(FontChoice::upgrade) ?: d.lyrics.font,
+                    fontName = p[K.lyricsFontName] ?: d.lyrics.fontName,
+                ),
+                player = PlayerPrefs(
+                    shuffleRepeat = p[K.playerShuffleRepeat] ?: d.player.shuffleRepeat,
+                    background = p.enum(K.playerBackground, d.player.background),
+                    // #309 (1.8.1): down to a fully dark player.
+                    backdropShow = (p[K.playerBackdropShow] ?: d.player.backdropShow).coerceIn(com.prism.music.ui.player.BACKDROP_SHOW_MIN, 1f),
+                    artCorners = p[K.playerArtCorners] ?: d.player.artCorners,
+                    layout = p.enum(K.playerLayout, d.player.layout),
+                    deck = p.enumList(K.playerDeck, d.player.deck).let { it + (DeckPart.entries - it.toSet()) },
+                    buttons = (p.enumList(K.playerButtons, d.player.buttons) + PlayerButton.QUEUE).distinct(),
+                    titleAlign = p.enum(K.playerTitleAlign, d.player.titleAlign),
+                    titleSize = p.enum(K.playerTitleSize, d.player.titleSize),
+                    titleScroll = p[K.playerTitleScroll] ?: d.player.titleScroll,
+                    times = p.enum(K.playerTimes, d.player.times),
+                    blur = p[K.playerBlur] ?: d.player.blur,
+                    handle = p[K.playerHandle] ?: d.player.handle,
+                    navBand = p[K.playerNavBand] ?: d.player.navBand,
+                    tonearm = p.enum(K.vinylTonearmStyle, d.player.tonearm),
+                ),
+                tv = TvPrefs(
+                    ambientMinutes = (p[K.tvAmbientMinutes] ?: d.tv.ambientMinutes).coerceIn(0, 60),
+                    deskMode = p[K.deskMode] ?: d.tv.deskMode,
+                    lyricsScale = (p[K.tvLyricsScale] ?: d.tv.lyricsScale).coerceIn(0.75f, 1.5f),
+                welcomed = p[K.tvWelcomed] ?: d.tv.welcomed,
+                    homeLayout = p[K.tvHomeLayout]?.let { runCatching { modelJson.decodeFromString<List<HomeSectionConfig>>(it) }.getOrNull() } ?: d.tv.homeLayout,
+                    backdropDim = (p[K.tvBackdropDim] ?: d.tv.backdropDim).coerceIn(TvPrefs.DIM_LIGHTER, TvPrefs.DIM_DARKEST),
+                    ambientBlack = p[K.tvAmbientBlack] ?: d.tv.ambientBlack,
+                ),
+                uiDensity = p.enum(K.uiDensity, d.uiDensity),
+                titleSize = p.enum(K.titleSize, d.titleSize),
+                cardSize = p.enum(K.cardSize, d.cardSize),
+                reduceMotion = p[K.reduceMotion] ?: d.reduceMotion,
+                adaptiveCompactNavigation = p[K.adaptiveCompactNavigation] ?: d.adaptiveCompactNavigation,
+                menuTint = p[K.menuTint]?.takeIf { it.isFinite() }?.coerceIn(.1f, 1f) ?: d.menuTint,
+                menuBlur = p[K.menuBlur]?.takeIf { it.isFinite() }?.coerceIn(0f, 30f) ?: d.menuBlur,
+                navStyle = NavBarStyle.FLOATING,
+                navLabels = NavLabels.ALWAYS,
+                navHideOnScroll = compactOnScroll(stored),
+                navTabs = listOf(NavTab.HOME, NavTab.LIBRARY, p[K.navTabs]?.split(",")?.mapNotNull { n -> NavTab.entries.firstOrNull { it.name == n } }?.firstOrNull { it !in listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.SEARCH) } ?: NavTab.REPLAY, NavTab.SEARCH),
+                tabNames = p[K.tabNames]?.let(::parseTabNames) ?: d.tabNames,
+                navBarSize = NavBarSize.STANDARD,
+                navBarFill = NavBarFill.GLASS,
+                swipeTabs = p[K.swipeTabs] ?: d.swipeTabs,
+                miniPlayerJoined = false,
+                localSections = p[K.localSections]?.split(",")?.mapNotNull { n -> LocalSection.entries.firstOrNull { it.name == n } }?.takeIf { it.isNotEmpty() } ?: d.localSections,
+                localSort = p[K.localSort] ?: d.localSort,
+                startTab = p.enum(K.startTab, d.startTab),
+                miniPlayerStyle = MiniPlayerStyle.PILL,
+                miniSkipButtons = p[K.miniSkipButtons] ?: d.miniSkipButtons,
+                miniPrevButton = p[K.miniPrevButton] ?: d.miniPrevButton,
+                miniProgress = MiniProgress.NONE,
+                transportStyle = p.enum(K.transportStyle, d.transportStyle),
+                coverSize = p.enum(K.coverSize, d.coverSize),
+                scrubberStyle = p.enum(K.scrubberStyle, d.scrubberStyle),
+                artShrinkOnPause = p[K.artShrinkOnPause] ?: d.artShrinkOnPause,
+                showOutputDevice = p[K.showOutputDevice] ?: d.showOutputDevice,
+                vinylTonearm = p[K.vinylTonearm] ?: d.vinylTonearm,
+                // Every part is in the order, a part added later at the end.
+                sessionButtons = p.enumList(K.sessionButtons, d.sessionButtons),
+                scrubberColor = p.enum(K.scrubberColor, d.scrubberColor),
+                meshSpeed = p[K.meshSpeed] ?: d.meshSpeed,
+                meshIntensity = p[K.meshIntensity] ?: d.meshIntensity,
+                scrubberThickness = (p[K.scrubberThickness] ?: d.scrubberThickness).coerceIn(0.6f, 2f),
+                scrubberThumb = p.enum(K.scrubberThumb, d.scrubberThumb),
+                volumeMatchesProgress = p[K.volumeMatchesProgress] ?: d.volumeMatchesProgress,
+                hideStatusBarPlayer = p[K.hideStatusBarPlayer] ?: d.hideStatusBarPlayer,
+                visualizer = p.enum(K.visualizer, d.visualizer),
+                visualizerColor = p.enum(K.visualizerColor, d.visualizerColor),
+                lyricsLook = LyricsLookPrefs(
+                    style = p.enum(K.lyricsStyle, d.lyricsStyle),
+                    // Until it's set, the strength follows the old switch: on is 1.7's blur, off none.
+                    blurAmount = (p[K.lyricsBlurAmount] ?: if (p[K.lyricsBlur] ?: d.lyrics.blur) 1f else 0f).coerceIn(0f, 2f),
+                    spacing = (p[K.lyricsSpacing] ?: d.lyricsSpacing).coerceIn(0.6f, 1.8f),
+                    othersAlpha = (p[K.lyricsOthersAlpha] ?: d.lyricsOthersAlpha).coerceIn(0.2f, 1f),
+                    sungColor = p.enum(K.lyricsSungColor, d.lyricsSungColor),
+                    sungCustom = p[K.lyricsSungCustom] ?: d.lyricsSungCustom,
+                    otherColor = p.enum(K.lyricsOtherColor, d.lyricsOtherColor),
+                    otherCustom = p[K.lyricsOtherCustom] ?: d.lyricsOtherCustom,
+                    weight = p.enum(K.lyricsWeight, d.lyricsWeight),
+                    backingSize = (p[K.lyricsBackingSize] ?: d.lyricsBackingSize).coerceIn(0.4f, 0.9f),
+                    shadow = p[K.lyricsShadow] ?: d.lyricsShadow,
+                    uppercase = p[K.lyricsUppercase] ?: d.lyricsUppercase,
+                    ahead = p.enum(K.lyricsAhead, d.lyricsAhead),
+                    position = p.enum(K.lyricsPosition, d.lyricsPosition),
+                    extraSize = (p[K.lyricsExtraSize] ?: d.lyricsExtraSize).coerceIn(0.7f, 1.4f),
+                    extraColor = p.enum(K.lyricsExtraColor, d.lyricsExtraColor),
+                    extraItalic = p[K.lyricsExtraItalic] ?: d.lyricsExtraItalic,
+                    extraPlace = p.enum(K.lyricsExtraPlace, d.lyricsExtraPlace),
+                    background = p.enum(K.lyricsBackground, d.lyricsBackground),
+                    immersiveBackground = p.enum(K.immersiveBackground, d.immersiveBackground),
+                    bgColor = p[K.lyricsBgColor] ?: d.lyricsBgColor,
+                    bgColor2 = p[K.lyricsBgColor2] ?: d.lyricsBgColor2,
+                    everywhere = p[K.lyricsEverywhere] ?: d.lyricsEverywhere,
+                    gapMark = p.enum(K.lyricsGapMark, d.lyricsGapMark),
+                    // 1.8.0 lyrics look: unset, each part follows the Style.
+                    motion = p[K.lyricsMotion]?.let { v -> LyricsMotion.entries.firstOrNull { it.name == v } },
+                    wordByWord = p[K.lyricsWordByWord],
+                    card = p[K.lyricsCard],
+                    halo = p[K.lyricsHalo],
+                    boldLines = p[K.lyricsBoldLines],
+                ),
+                mergeLikedVideos = p[K.mergeLikedVideos] ?: d.mergeLikedVideos,
+                hideStatusBar = p[K.hideStatusBar] ?: d.hideStatusBar,
+                volumeControl = p.enum(K.volumeControl, d.volumeControl),
+                appVolume = (p[K.appVolume] ?: d.appVolume).coerceIn(0f, 1f),
+                playlistHeroCover = p[K.playlistHeroCover] ?: false,
+                frostedPages = false,
+                replayThemeColors = p[K.replayThemeColors] ?: d.replayThemeColors,
+                performanceMode = p[K.performanceMode] ?: d.performanceMode,
+                performanceOffered = p[K.performanceOffered] ?: d.performanceOffered,
+            )
+        }
+        private inline fun <reified E : Enum<E>> namesOf(v: String?): List<E> =
+            v.orEmpty().split(',').mapNotNull { n -> enumValues<E>().firstOrNull { it.name == n } }.distinct()
+
+        private fun readParts(p: Preferences): PlayerParts {
+            val d = PlayerParts()
+            return PlayerParts(
+                hidden = namesOf<PlayerPart>(p[K.playerHiddenParts]).filter { it in PlayerPart.NEW }.toSet(),
+                menuHidden = namesOf<MenuAction>(p[K.playerMenuHidden]).filter { it.foldable }.toSet(),
+                // Set (even to none): as picked; never set: the menu's own four.
+                menuTiles = p[K.playerMenuTiles]?.let { v -> namesOf<MenuAction>(v).filter { !it.fromPlayer }.take(MenuAction.MAX_TILES) } ?: d.menuTiles,
+            )
+        }
+
+
         private val lyricsOnPhoneSplit = booleanPreferencesKey("car_lyrics_on_phone_split_184")
 
         private val newInstallLookRepaired = booleanPreferencesKey("new_install_look_repaired_1876")
@@ -4103,8 +4134,8 @@ class SettingsRepository(
      * that one as it shows now, read in the same write (so two calls in a row, as "Reset this page" makes, never race).
      */
     fun setCanvasKinds(covers: Boolean? = null, videos: Boolean? = null) = edit { p ->
-        val d = AppSettings()
-        val was = CanvasStored(p[K.canvasEnabled] ?: d.behavior.canvas.enabled, p[K.canvasCovers] ?: d.behavior.canvas.covers, p[K.canvasUseVideos] ?: d.behavior.canvas.useVideos)
+        val canvas = read(p).behavior.canvas
+        val was = CanvasStored(canvas.enabled, canvas.covers, canvas.useVideos)
         val now = CanvasKinds.shown(was)
         val want = CanvasKinds(covers ?: now.covers, videos ?: now.videos)
         val to = want.toStored(was)
@@ -4153,18 +4184,6 @@ class SettingsRepository(
 
     // 1.8.0 player editor
     /** A comma-separated set of names (unknown ones skipped): a Look or backup from a later Prism still opens. */
-    private inline fun <reified E : Enum<E>> namesOf(v: String?): List<E> =
-        v.orEmpty().split(',').mapNotNull { n -> enumValues<E>().firstOrNull { it.name == n } }.distinct()
-
-    private fun readParts(p: Preferences): PlayerParts {
-        val d = PlayerParts()
-        return PlayerParts(
-            hidden = namesOf<PlayerPart>(p[K.playerHiddenParts]).filter { it in PlayerPart.NEW }.toSet(),
-            menuHidden = namesOf<MenuAction>(p[K.playerMenuHidden]).filter { it.foldable }.toSet(),
-            // Set (even to none): as picked; never set: the menu's own four.
-            menuTiles = p[K.playerMenuTiles]?.let { v -> namesOf<MenuAction>(v).filter { !it.fromPlayer }.take(MenuAction.MAX_TILES) } ?: d.menuTiles,
-        )
-    }
 
     /** Shows or hides [part] on the player, in its own switch where it has one ("What's on the player"). */
     fun setPartShown(part: PlayerPart, on: Boolean) = edit {

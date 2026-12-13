@@ -38,6 +38,7 @@ object VisualizerTap : TeeAudioProcessor.AudioBufferSink {
 
     val sampleRate: Int get() = rate
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
         rate = sampleRateHz.takeIf { it > 0 } ?: 44_100
         channels = channelCount.coerceAtLeast(1)
@@ -50,6 +51,7 @@ object VisualizerTap : TeeAudioProcessor.AudioBufferSink {
      */
     @Volatile var testTap: ((ByteBuffer, Int, Int) -> Unit)? = null
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun handleBuffer(buffer: ByteBuffer) {
         testTap?.invoke(buffer.duplicate().order(ByteOrder.nativeOrder()), encoding, channels)
         if (listeners.get() <= 0) return

@@ -6094,4 +6094,10 @@
     <string name="larger_cover_info">Una copertina dell’album un po’ più grande nel mini player in stile Scheda.</string>
     <string name="larger_cover_keywords">mini player più grande ingrandire copertina cover immagine album scheda</string>
     <string name="larger_cover_needs">Stile Scheda</string>
+    <string name="playback_this_tablet">Questo tablet</string>
+    <string name="playback_named_tablet">Tablet di %1$s</string>
+    <string name="playback_this_tablet_group">Questo tablet</string>
+    <string name="playback_tablet_speaker">Altoparlante del tablet</string>
+    <string name="playback_tv_returns_to_tablet">La musica torna su questo tablet</string>
+    <string name="playback_pick_this_tablet">La musica si mette in pausa; scegli questo tablet per continuare qui</string>
 </resources>

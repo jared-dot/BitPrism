@@ -5914,4 +5914,10 @@
     <string name="larger_cover_info">Kulit album yang sedikit lebih besar pada pemain mini bergaya Kad.</string>
     <string name="larger_cover_keywords">pemain mini mini player lebih besar besarkan kulit cover karya seni gambar album kad</string>
     <string name="larger_cover_needs">Gaya Kad</string>
+    <string name="playback_this_tablet">Tablet ini</string>
+    <string name="playback_named_tablet">Tablet %1$s</string>
+    <string name="playback_this_tablet_group">Tablet ini</string>
+    <string name="playback_tablet_speaker">Pembesar suara tablet</string>
+    <string name="playback_tv_returns_to_tablet">Muzik kembali ke tablet ini</string>
+    <string name="playback_pick_this_tablet">Muzik dijeda; pilih tablet ini untuk meneruskan di sini</string>
 </resources>

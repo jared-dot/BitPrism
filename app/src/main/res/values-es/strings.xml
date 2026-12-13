@@ -6094,4 +6094,10 @@
     <string name="larger_cover_info">Una portada del álbum un poco más grande en el minirreproductor con estilo Tarjeta.</string>
     <string name="larger_cover_keywords">minirreproductor mini reproductor más grande agrandar portada carátula imagen álbum tarjeta cover</string>
     <string name="larger_cover_needs">Estilo Tarjeta</string>
+    <string name="playback_this_tablet">Esta tableta</string>
+    <string name="playback_named_tablet">Tableta de %1$s</string>
+    <string name="playback_this_tablet_group">Esta tableta</string>
+    <string name="playback_tablet_speaker">Altavoz de la tableta</string>
+    <string name="playback_tv_returns_to_tablet">La música vuelve a esta tableta</string>
+    <string name="playback_pick_this_tablet">La música se pausa; elige esta tableta para continuar aquí</string>
 </resources>

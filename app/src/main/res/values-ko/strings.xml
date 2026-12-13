@@ -5914,4 +5914,10 @@
     <string name="larger_cover_info">카드 스타일 미니 플레이어에서 앨범 커버를 조금 더 크게 보여줘요.</string>
     <string name="larger_cover_keywords">미니 플레이어 크게 더 큰 확대 커버 아트워크 앨범 아트 카드 mini player cover</string>
     <string name="larger_cover_needs">카드 스타일</string>
+    <string name="playback_this_tablet">이 태블릿</string>
+    <string name="playback_named_tablet">%1$s의 태블릿</string>
+    <string name="playback_this_tablet_group">이 태블릿</string>
+    <string name="playback_tablet_speaker">태블릿 스피커</string>
+    <string name="playback_tv_returns_to_tablet">음악이 이 태블릿으로 돌아옵니다</string>
+    <string name="playback_pick_this_tablet">음악이 일시 정지됩니다. 여기서 계속하려면 이 태블릿을 선택하세요</string>
 </resources>

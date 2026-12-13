@@ -61,7 +61,7 @@ class LookTest {
         withTimeout(5_000) { r.flow.first { it == preview } }
         // Applying an empty Look puts every look setting back to Prism's default.
         r.applyLook(emptyMap())
-        withTimeout(5_000) { r.lookValues.first { it.isEmpty() } }
+        withTimeout(5_000) { r.lookValues.first { it == r.lookAfter(emptyMap()) } }
     }
 
     @Test
@@ -69,10 +69,11 @@ class LookTest {
         val r = repo()
         // The store is one per process: a Look an earlier test class left (LookStoreTest's Neon) goes first.
         r.applyLook(emptyMap())
-        withTimeout(5_000) { r.lookValues.first { it.isEmpty() } }
+        withTimeout(5_000) { r.lookValues.first { it == r.lookAfter(emptyMap()) } }
         r.applyLook(mapOf("cookie" to "s:SAPISID=stolen", "pure_black" to "s:yes", "corners" to "s:SHARP"))
-        val now = withTimeout(5_000) { r.lookValues.first { it.isNotEmpty() } }
-        assertEquals(mapOf("corners" to "s:SHARP"), now)
+        val expected = r.lookAfter(emptyMap()) + ("corners" to "s:SHARP")
+        val now = withTimeout(5_000) { r.lookValues.first { it == expected } }
+        assertEquals(expected, now)
         assertEquals("", r.current.cookie)
         assertEquals(false, r.current.pureBlack)
     }

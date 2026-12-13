@@ -6004,4 +6004,10 @@
     <string name="larger_cover_info">Bahagyang mas malaking album cover sa mini player na Card ang istilo.</string>
     <string name="larger_cover_keywords">mini player mas malaki palakihin larger bigger cover artwork album art card</string>
     <string name="larger_cover_needs">Istilong Card</string>
+    <string name="playback_this_tablet">Tablet na ito</string>
+    <string name="playback_named_tablet">Tablet ni %1$s</string>
+    <string name="playback_this_tablet_group">Tablet na ito</string>
+    <string name="playback_tablet_speaker">Speaker ng tablet</string>
+    <string name="playback_tv_returns_to_tablet">Babalik ang musika sa tablet na ito</string>
+    <string name="playback_pick_this_tablet">Hihinto sandali ang musika; piliin ang tablet na ito para magpatuloy dito</string>
 </resources>

@@ -223,7 +223,7 @@ fun solidScheme(base: ColorScheme, color: Color, minRatio: Float = 4.5f): ColorS
     val ink = readableOn(Color.hsl(h, s.coerceAtMost(0.10f), if (dark) 0.95f else 0.08f), page, max(minRatio, 7f))
     // Cards step toward the ink (lighter on a dark page, as the themes do) while text still reads on them; else away.
     val towardInk = contrastRatio(ink, lerp(page, ink, 0.14f)) >= minRatio
-    val far = if (towardInk) ink else if (dark) Color.Black else Color.White
+    val far = if (towardInk) ink else if (ink.luminance() > .5f) Color.Black else Color.White
     fun step(t: Float) = lerp(page, far, t)
     val highest = step(0.14f)
     // Read on the page and on its cards; what can't be moved that far (a middling page) is drawn in the ink.

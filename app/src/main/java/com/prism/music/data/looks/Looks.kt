@@ -173,7 +173,7 @@ object BuiltInLooks {
     private fun everywhere(style: String) = Backgrounds.tag(listOf("HOME", "SEARCH", "LIBRARY", "REPLAY", "SETTINGS").associateWith { style })
 
     val all: List<Look> = listOf(
-        Look("prism", "Apple Glass", builtIn = true, note = "Prism Glass appearance", icons = LookIcons(likeStar = true), values = com.prism.music.data.prefs.PrismGlassAppearance.values),
+        Look("prism", "Apple Glass", builtIn = true, note = "Prism Glass appearance", icons = LookIcons(likeStar = true), values = com.prism.music.data.prefs.SettingsRepository.defaultLookValues()),
         Look(
             "paper", tr(R.string.paper), builtIn = true, note = tr(R.string.light_serif_type_ink_instead_of),
             values = mapOf(

@@ -104,5 +104,11 @@ internal object PrismBackupPolicy {
     // Legacy data-only restore does not touch unknown shared prefs or files, including old Looks,
     // app icon aliases, photos, downloaded stems and raw preference databases.
     fun settingsFile(name: String, native: Boolean): Boolean =
-        name == "shared_prefs/eq_presets.xml" || (native && name == "shared_prefs/icon_style.xml")
+        name == "shared_prefs/eq_presets.xml" || (native && (
+            name == "shared_prefs/icon_style.xml" || name == "shared_prefs/support.xml" ||
+            name == "files/looks" ||
+            name.matches(Regex("files/looks/my-[A-Za-z0-9_-]+\\.json")) ||
+            name == "files/looks/history.json" || name == "files/looks/schedule.json" ||
+            name.matches(Regex("files/looks/assets/[0-9a-f]{40}"))
+        ))
 }

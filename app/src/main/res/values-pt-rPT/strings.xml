@@ -6094,4 +6094,10 @@
     <string name="larger_cover_info">Uma capa do álbum um pouco maior no minileitor com o estilo Cartão.</string>
     <string name="larger_cover_keywords">minileitor mini leitor mini player maior aumentar capa arte imagem álbum cartão cover</string>
     <string name="larger_cover_needs">Estilo Cartão</string>
+    <string name="playback_this_tablet">Este tablet</string>
+    <string name="playback_named_tablet">Tablet de %1$s</string>
+    <string name="playback_this_tablet_group">Este tablet</string>
+    <string name="playback_tablet_speaker">Altifalante do tablet</string>
+    <string name="playback_tv_returns_to_tablet">A música volta a este tablet</string>
+    <string name="playback_pick_this_tablet">A música é colocada em pausa; escolha este tablet para continuar aqui</string>
 </resources>

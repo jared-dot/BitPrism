@@ -54,7 +54,7 @@ class NewInstallResetsTest {
 
     private suspend fun tidyUp() {
         settings.editNow { it.clear() }
-        withTimeout(5_000) { settings.stored.first { !it.onboarded && !it.performanceMode && it.view.coverFlight == AppSettings().view.coverFlight } }
+        withTimeout(5_000) { settings.stored.first { !it.onboarded && !it.performanceMode && it.view.coverFlight == settings.officialDefaults().view.coverFlight } }
         File(app.filesDir, "looks").deleteRecursively()
         app.getSharedPreferences("looks", android.content.Context.MODE_PRIVATE).edit().clear().commit()
     }
@@ -75,7 +75,7 @@ class NewInstallResetsTest {
         settings.setCorners(Corners.SHARP)
         withTimeout(5_000) { looks.currentId.first { it == null } }
         settings.resetLook()
-        withTimeout(5_000) { settings.lookValues.first { it["corners"] == null } }
+        withTimeout(5_000) { settings.lookValues.first { it == settings.lookAfter(emptyMap()) } }
         delay(500)
         assertEquals("Reset look leaves the five on", allOn, fiveOf(settings.stored.value))
         assertEquals("and Prism's own Look is the one in use", "prism", looks.currentId.value)
@@ -106,7 +106,7 @@ class NewInstallResetsTest {
 
     /** The one baseline the pages compare with is what the store reads as, as Prism comes, with and without the marker. */
     @Test fun howItComesIsWhatTheStoreHolds(): Unit = runBlocking {
-        assertEquals(AppSettings(), AppSettings().asItComes())
+        assertEquals(settings.officialDefaults(), AppSettings().asItComes())
         settings.editNow { it[booleanPreferencesKey("new_install_look")] = true }
         val s = withTimeout(5_000) { settings.flow.first { it.behavior.newInstallLook } }
         assertEquals("only these five differ", allOn, fiveOf(s.asItComes()))

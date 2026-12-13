@@ -5914,4 +5914,10 @@
     <string name="larger_cover_info">แสดงปกอัลบั้มใหญ่ขึ้นเล็กน้อยในมินิเพลเยอร์สไตล์การ์ด</string>
     <string name="larger_cover_keywords">มินิเพลเยอร์ ใหญ่ขึ้น ขยาย ปก ภาพปก ปกอัลบั้ม การ์ด mini player cover</string>
     <string name="larger_cover_needs">สไตล์การ์ด</string>
+    <string name="playback_this_tablet">แท็บเล็ตเครื่องนี้</string>
+    <string name="playback_named_tablet">แท็บเล็ตของ %1$s</string>
+    <string name="playback_this_tablet_group">แท็บเล็ตเครื่องนี้</string>
+    <string name="playback_tablet_speaker">ลำโพงแท็บเล็ต</string>
+    <string name="playback_tv_returns_to_tablet">เพลงจะกลับมาเล่นบนแท็บเล็ตเครื่องนี้</string>
+    <string name="playback_pick_this_tablet">เพลงจะหยุดชั่วคราว เลือกแท็บเล็ตเครื่องนี้เพื่อเล่นต่อที่นี่</string>
 </resources>

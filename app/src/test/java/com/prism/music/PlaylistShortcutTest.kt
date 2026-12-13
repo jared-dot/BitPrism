@@ -31,7 +31,7 @@ class PlaylistShortcutTest {
         assertEquals(Intent.ACTION_VIEW, intent.action)
         assertEquals(PrismActivity::class.java.name, intent.component?.className)
         val uri = intent.data!!
-        assertEquals("prism", uri.scheme)
+        assertEquals("prismglass", uri.scheme)
         assertEquals(AppShortcuts.PLAY_HOST, uri.host)
         assertEquals("VLPLabc_123-x", uri.getQueryParameter("list"))
         assertEquals("Morning run", uri.getQueryParameter("title"))

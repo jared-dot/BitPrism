@@ -6004,4 +6004,10 @@
     <string name="larger_cover_info">Ein etwas größeres Albumcover im Miniplayer im Stil „Karte“.</string>
     <string name="larger_cover_keywords">miniplayer mini player größer groß vergrößern cover bild albumcover karte artwork</string>
     <string name="larger_cover_needs">Stil „Karte“</string>
+    <string name="playback_this_tablet">Dieses Tablet</string>
+    <string name="playback_named_tablet">Tablet von %1$s</string>
+    <string name="playback_this_tablet_group">Dieses Tablet</string>
+    <string name="playback_tablet_speaker">Tabletlautsprecher</string>
+    <string name="playback_tv_returns_to_tablet">Die Musik kehrt auf dieses Tablet zurück</string>
+    <string name="playback_pick_this_tablet">Die Musik wird pausiert; wähle dieses Tablet, um hier weiterzuhören</string>
 </resources>

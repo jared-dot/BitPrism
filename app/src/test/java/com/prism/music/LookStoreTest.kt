@@ -24,7 +24,7 @@ class LookStoreTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val settings = SettingsRepository(app, scope)
         settings.applyLook(emptyMap())
-        withTimeout(5_000) { settings.lookValues.first { it.isEmpty() } }
+        withTimeout(5_000) { settings.lookValues.first { it == settings.lookAfter(emptyMap()) } }
         val looks = LookStore(app, settings, scope)
         val neon = BuiltInLooks.of("neon")!!
 
@@ -65,7 +65,7 @@ class LookStoreTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val settings = SettingsRepository(app, scope)
         settings.applyLook(emptyMap())
-        withTimeout(5_000) { settings.lookValues.first { it.isEmpty() } }
+        withTimeout(5_000) { settings.lookValues.first { it == settings.lookAfter(emptyMap()) } }
         val looks = LookStore(app, settings, scope)
 
         settings.setCorners(Corners.SHARP)
@@ -110,7 +110,7 @@ class LookStoreTest {
         try {
             val settings = SettingsRepository(app, scope)
             settings.applyLook(emptyMap())
-            withTimeout(5_000) { settings.lookValues.first { it.isEmpty() } }
+            withTimeout(5_000) { settings.lookValues.first { it == settings.lookAfter(emptyMap()) } }
             val looks = LookStore(app, settings, scope)
             looks.mine.value.forEach { looks.delete(it.id) }
             val harvest = BuiltInLooks.of("harvest")!!
@@ -137,7 +137,7 @@ class LookStoreTest {
             settings.applyLook(emptyMap())
             settings.setCorners(Corners.EXTRA)
             withTimeout(5_000) { settings.flow.first { it.corners == Corners.EXTRA } }
-            val mix = withTimeout(5_000) { settings.lookValues.first { it["corners"] == "s:EXTRA" && it.size == 1 } }
+            val mix = withTimeout(5_000) { settings.lookValues.first { it == settings.lookAfter(mapOf("corners" to "s:EXTRA")) } }
             delay(300)
             looks.apply(BuiltInLooks.of("holiday")!!)
             withTimeout(5_000) { looks.currentId.first { it == "holiday" } }
@@ -166,7 +166,7 @@ class LookStoreTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val settings = SettingsRepository(app, scope)
         settings.applyLook(emptyMap())
-        withTimeout(5_000) { settings.lookValues.first { it.isEmpty() } }
+        withTimeout(5_000) { settings.lookValues.first { it == settings.lookAfter(emptyMap()) } }
         val looks = LookStore(app, settings, scope)
         looks.dismissKept()
         // Own Looks other tests left in the shared store could match these settings, which then aren't "your own".

@@ -169,6 +169,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, strapline: Strin
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun SongRow(
     song: Song,
     modifier: Modifier = Modifier,
@@ -770,6 +771,7 @@ internal class KeepFlingsOffSheet : androidx.compose.ui.input.nestedscroll.Neste
 
 /** "Download video": saves the song's music video (and the song) for offline; tapped again, takes the video back. */
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun videoDownloadAction(song: Song, video: com.prism.music.download.VideoDownload?): ActionItem? {
     if (song.isLive) return null
     val c = LocalContainer.current
@@ -792,6 +794,7 @@ fun videoDownloadAction(song: Song, video: com.prism.music.download.VideoDownloa
  * actions as tiles, then where to go. [extra] adds rows (e.g. "Remove from this playlist").
  */
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss: () -> Unit) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
@@ -853,7 +856,7 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
         // Straight to its most replayed stretch (or its chorus).
         if (song.isEpisode || song.isLive || guest != null) null else ActionItem(PrismIcons.FlameFilled, tr(R.string.play_from_the_best_part)) { c.player.playFromBestPart(song) },
         song.podcastId?.let { id -> ActionItem(PrismIcons.Podcasts, tr(R.string.go_to_podcast)) { nav.go(Routes.podcast(id)) } },
-        if (song.isEpisode && song.id in c.episodes.played.value) ActionItem(PrismIcons.Refresh, tr(R.string.mark_as_unplayed)) { c.episodes.forget(song.id); c.episodes.unmarkPlayed(song.id) }
+        if (song.isEpisode && song.id in c.episodes.played.collectAsState().value) ActionItem(PrismIcons.Refresh, tr(R.string.mark_as_unplayed)) { c.episodes.forget(song.id); c.episodes.unmarkPlayed(song.id) }
         else if (song.isEpisode) ActionItem(PrismIcons.DoneAll, tr(R.string.mark_as_played)) { c.episodes.markPlayed(song.id) } else null,
         if (rss) null else ActionItem(PrismIcons.PlaylistAdd, tr(R.string.add_to_playlist), keepOpen = true) { pickPlaylist = true },
         if (rss) null else ActionItem(PrismIcons.Tag, tr(R.string.add_a_tag), value = tagsValue(songTags), active = songTags.isNotEmpty(), keepOpen = true) { tagging = true },

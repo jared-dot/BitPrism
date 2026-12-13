@@ -6004,4 +6004,10 @@
     <string name="larger_cover_info">Een iets grotere albumcover in de minispeler met de stijl Kaart.</string>
     <string name="larger_cover_keywords">minispeler mini player groter vergroten cover hoes albumhoes artwork kaart</string>
     <string name="larger_cover_needs">Stijl Kaart</string>
+    <string name="playback_this_tablet">Deze tablet</string>
+    <string name="playback_named_tablet">Tablet van %1$s</string>
+    <string name="playback_this_tablet_group">Deze tablet</string>
+    <string name="playback_tablet_speaker">Tabletluidspreker</string>
+    <string name="playback_tv_returns_to_tablet">De muziek keert terug naar deze tablet</string>
+    <string name="playback_pick_this_tablet">De muziek wordt gepauzeerd; kies deze tablet om hier verder te luisteren</string>
 </resources>

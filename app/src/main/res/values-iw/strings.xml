@@ -6094,4 +6094,10 @@
     <string name="larger_cover_info">עטיפת אלבום קצת יותר גדולה במיני-נגן בסגנון „כרטיס”.</string>
     <string name="larger_cover_keywords">מיני-נגן מיני נגן גדול יותר הגדלה עטיפה תמונה אלבום כרטיס mini player cover</string>
     <string name="larger_cover_needs">סגנון „כרטיס”</string>
+    <string name="playback_this_tablet">הטאבלט הזה</string>
+    <string name="playback_named_tablet">הטאבלט של %1$s</string>
+    <string name="playback_this_tablet_group">הטאבלט הזה</string>
+    <string name="playback_tablet_speaker">רמקול הטאבלט</string>
+    <string name="playback_tv_returns_to_tablet">המוזיקה חוזרת לטאבלט הזה</string>
+    <string name="playback_pick_this_tablet">המוזיקה מושהית; יש לבחור בטאבלט הזה כדי להמשיך כאן</string>
 </resources>

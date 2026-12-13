@@ -519,7 +519,9 @@ class Backup(private val c: AppContainer) {
                     File(data, top).listFiles()?.forEach { f -> if (allowed("$top/${f.name}")) f.delete() }
                 }
                 files.listFiles()?.forEach { f ->
-                    if (f.name != STAGING && allowed("files/${f.name}")) f.deleteRecursively()
+                    if (f.name == "looks" && native && BackupPart.SETTINGS in parts) {
+                        f.walkBottomUp().filter { it.isFile && allowed(it.relativeTo(data).invariantSeparatorsPath) }.forEach { it.delete() }
+                    } else if (f.name != STAGING && allowed("files/${f.name}")) f.deleteRecursively()
                 }
                 val settingsFile = File(staging, SETTINGS_ENTRY)
                 staging.walkTopDown().filter { it.isFile && it != manifestFile && it != settingsFile }.forEach { f ->

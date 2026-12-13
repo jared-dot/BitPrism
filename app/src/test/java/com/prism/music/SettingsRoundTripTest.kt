@@ -172,7 +172,7 @@ class SettingsRoundTripTest {
         // A backup restores to the same store and the same model.
         runBlocking {
             repo.editNow { it.clear() }
-            repo.fromBackup(backup, settings = true, accounts = true)
+            repo.fromBackup(backup, settings = true, accounts = true, native = true)
             assertEquals("a restored backup holds the same", backup, repo.forBackup(settings = true, accounts = true))
         }
         val lines = backup.entries.map { it.key + "=" + it.value }.sorted()

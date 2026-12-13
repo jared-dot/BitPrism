@@ -6184,4 +6184,10 @@
     <string name="larger_cover_info">O něco větší obal alba v minipřehrávači ve stylu Karta.</string>
     <string name="larger_cover_keywords">minipřehrávač větší zvětšit obal obrázek obal alba karta mini player cover</string>
     <string name="larger_cover_needs">Styl Karta</string>
+    <string name="playback_this_tablet">Tento tablet</string>
+    <string name="playback_named_tablet">Tablet uživatele %1$s</string>
+    <string name="playback_this_tablet_group">Tento tablet</string>
+    <string name="playback_tablet_speaker">Reproduktor tabletu</string>
+    <string name="playback_tv_returns_to_tablet">Hudba se vrátí na tento tablet</string>
+    <string name="playback_pick_this_tablet">Hudba se pozastaví; vyberte tento tablet a pokračujte zde</string>
 </resources>

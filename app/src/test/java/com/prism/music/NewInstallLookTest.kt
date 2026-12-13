@@ -57,7 +57,7 @@ class NewInstallLookTest {
 
     private suspend fun tidyUp() {
         settings.editNow { it.clear() }
-        withTimeout(5_000) { settings.stored.first { !it.onboarded && it.view.coverFlight == AppSettings().view.coverFlight } }
+        withTimeout(5_000) { settings.stored.first { !it.onboarded && it.view.coverFlight == settings.officialDefaults().view.coverFlight } }
         File(app.filesDir, "looks").deleteRecursively()
         app.getSharedPreferences("looks", android.content.Context.MODE_PRIVATE).edit().clear().commit()
     }

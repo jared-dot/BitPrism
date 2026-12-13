@@ -1238,8 +1238,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
             onButton = onButton,
             workspace = adaptivePane,
             onWorkspaceToggle = onImmersiveToggle,
-        ) else
-        Column(Modifier.fillMaxSize().then(if (docked) Modifier else Modifier.windowInsetsPadding(statusBarRoom()).navigationBarsPadding()).then(skipGesture), horizontalAlignment = Alignment.CenterHorizontally) {
+        ) else Column(Modifier.fillMaxSize().then(if (docked) Modifier else Modifier.windowInsetsPadding(statusBarRoom()).navigationBarsPadding()).then(skipGesture), horizontalAlignment = Alignment.CenterHorizontally) {
             // ------------------------------------------------ Handle + caption
             Box(Modifier.fillMaxWidth().height(dismissStrip).then(dismissGesture).graphicsLayer { alpha = ctl() }.inked()) {
                 // Settings → Player → Show on the player → Handle at the top (Reddit, 1.7.9.1): off, the strip still

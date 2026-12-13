@@ -64,6 +64,10 @@ class SpotifyMobileDataTest {
 
         val now = 10_000_000_000L
         // Off by default: scheduled metered run skips re-read and only places matched songs.
+        assertTrue("Prism Glass default", c.settings.current.behavior.spotifyMobileData)
+        c.settings.setSpotifyMobileData(false)
+        val offDeadline = System.currentTimeMillis() + 5_000
+        while (c.settings.current.behavior.spotifyMobileData && System.currentTimeMillis() < offDeadline) Thread.sleep(10)
         assertFalse(c.settings.current.behavior.spotifyMobileData)
         c.spotify.run(SpotifyFeature.LIKES, scheduled = true, unmetered = false, now = now)
         assertEquals(0, syncCalls)

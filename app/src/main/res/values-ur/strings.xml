@@ -6004,4 +6004,10 @@
     <string name="larger_cover_info">کارڈ منی پلیئر پر البم کور تھوڑا بڑا دکھائی دیتا ہے۔</string>
     <string name="larger_cover_keywords">منی پلیئر بڑا مزید بڑا کور آرٹ ورک البم آرٹ کارڈ mini player cover</string>
     <string name="larger_cover_needs">کارڈ انداز</string>
+    <string name="playback_this_tablet">یہ ٹیبلٹ</string>
+    <string name="playback_named_tablet">%1$s کا ٹیبلٹ</string>
+    <string name="playback_this_tablet_group">یہ ٹیبلٹ</string>
+    <string name="playback_tablet_speaker">ٹیبلٹ کا اسپیکر</string>
+    <string name="playback_tv_returns_to_tablet">موسیقی اس ٹیبلٹ پر واپس آتی ہے</string>
+    <string name="playback_pick_this_tablet">موسیقی رک جاتی ہے؛ یہاں جاری رکھنے کے لیے یہ ٹیبلٹ منتخب کریں</string>
 </resources>

@@ -6004,4 +6004,10 @@
     <string name="larger_cover_info">Kart stilindeki mini oynatıcıda biraz daha büyük bir albüm kapağı.</string>
     <string name="larger_cover_keywords">mini oynatıcı mini player daha büyük büyütme kapak kapak resmi albüm kart cover</string>
     <string name="larger_cover_needs">Kart stili</string>
+    <string name="playback_this_tablet">Bu tablet</string>
+    <string name="playback_named_tablet">%1$s kullanıcısının tableti</string>
+    <string name="playback_this_tablet_group">Bu tablet</string>
+    <string name="playback_tablet_speaker">Tablet hoparlörü</string>
+    <string name="playback_tv_returns_to_tablet">Müzik bu tablete geri döner</string>
+    <string name="playback_pick_this_tablet">Müzik duraklatılır; burada devam etmek için bu tableti seçin</string>
 </resources>

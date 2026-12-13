@@ -6004,4 +6004,10 @@
     <string name="larger_cover_info">Kicsit nagyobb albumborító a Kártya stílusú minilejátszóban.</string>
     <string name="larger_cover_keywords">minilejátszó mini lejátszó nagyobb nagyítás borító borítókép albumborító kártya cover</string>
     <string name="larger_cover_needs">Kártya stílus</string>
+    <string name="playback_this_tablet">Ez a táblagép</string>
+    <string name="playback_named_tablet">%1$s táblagépe</string>
+    <string name="playback_this_tablet_group">Ez a táblagép</string>
+    <string name="playback_tablet_speaker">A táblagép hangszórója</string>
+    <string name="playback_tv_returns_to_tablet">A zene visszatér erre a táblagépre</string>
+    <string name="playback_pick_this_tablet">A zene szünetel; válaszd ezt a táblagépet az itteni folytatáshoz</string>
 </resources>

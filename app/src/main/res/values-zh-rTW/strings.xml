@@ -5914,4 +5914,10 @@
     <string name="larger_cover_info">在「卡片」樣式的迷你播放器上顯示稍大一些的專輯封面。</string>
     <string name="larger_cover_keywords">迷你播放器 更大 較大 放大 封面 封面圖片 專輯封面 卡片 mini player cover</string>
     <string name="larger_cover_needs">卡片樣式</string>
+    <string name="playback_this_tablet">此平板電腦</string>
+    <string name="playback_named_tablet">%1$s 的平板電腦</string>
+    <string name="playback_this_tablet_group">此平板電腦</string>
+    <string name="playback_tablet_speaker">平板電腦喇叭</string>
+    <string name="playback_tv_returns_to_tablet">音樂回到此平板電腦播放</string>
+    <string name="playback_pick_this_tablet">音樂暫停；選擇此平板電腦以在此繼續播放</string>
 </resources>

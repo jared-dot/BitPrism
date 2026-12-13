@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.ExoPlayer
  * no such class, [installIfDebug] does nothing there, and [recorder] stays null, so no player gets a piece of it.
  */
 object OutputTap {
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     interface Recorder {
         /** A pass-through processor, last in a player's chain; [shiftMs]: song time moved or left out before it. */
         fun processor(label: String, shiftMs: () -> Long): AudioProcessor
