@@ -113,13 +113,14 @@ class AccountsSharingPageTest : ListeningPageHarness(SettingsPageId.ACCOUNTS_SHA
      * session's mark in its own preferences (no token: it would be sealed with the Keystore), and the state as read.
      */
     @Suppress("UNCHECKED_CAST")
-    private fun signInToSpotify(state: Spotify.Connection = Spotify.Connection.Connected("Tester"), canvasOfferAnswered: Boolean = true) {
+    private fun signInToSpotify(state: Spotify.Connection = Spotify.Connection.Connected("Tester"), canvasOfferAnswered: Boolean = true, preserveCanvasChoice: Boolean = false) {
         app.getSharedPreferences(SpotifyStore.AUTH_PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("session_on", true).putBoolean("session_ended", state == Spotify.Connection.Revoked).commit()
         val flow = Spotify::class.java.getDeclaredField("_connection").apply { isAccessible = true }.get(container.spotify) as MutableStateFlow<Spotify.Connection>
         flow.value = state
         assertTrue("the session's mark is read", container.spotify.bySession)
         // 1.8.7.6: the one-time offer of Spotify's canvas, answered already unless a test is about it.
+        if (preserveCanvasChoice) return
         if (canvasOfferAnswered) {
             container.settings.answerSpotifyCanvasOffer(false)
             until("the offer answered") { it.behavior.canvas.spotifyOffered }
@@ -201,10 +202,12 @@ class AccountsSharingPageTest : ListeningPageHarness(SettingsPageId.ACCOUNTS_SHA
         until("set by hand") { it.behavior.canvas.spotifyFirst && it.behavior.canvas.spotifyOffered }
         container.settings.setCanvasSpotifyFirst(false)
         until("off again") { !it.behavior.canvas.spotifyFirst }
-        signInToSpotify(canvasOfferAnswered = false)
+        signInToSpotify(preserveCanvasChoice = true)
         show()
         compose.waitForIdle()
         assertFalse(offerShown())
+        assertTrue(stored.behavior.canvas.spotifyOffered)
+        assertFalse(stored.behavior.canvas.spotifyFirst)
     }
 
     @Test fun whenTheOfferShows() {

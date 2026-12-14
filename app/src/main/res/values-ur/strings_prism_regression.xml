@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">موجودہ لائبریری ٹیب کو فلٹر کریں</string>
+    <string name="pg_library_categories">لائبریری کے زمرے</string>
+    <string name="pg_reset_category_order">زمروں کی ترتیب ری سیٹ کریں</string>
+    <string name="pg_search_and_filters">تلاش اور فلٹرز</string>
+    <string name="pg_accent_preset">نمایاں رنگ کی پیش سیٹ ترتیب</string>
+</resources>

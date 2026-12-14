@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">Фільтрувати поточну вкладку медіатеки</string>
+    <string name="pg_library_categories">Категорії медіатеки</string>
+    <string name="pg_reset_category_order">Скинути порядок категорій</string>
+    <string name="pg_search_and_filters">Пошук і фільтри</string>
+    <string name="pg_accent_preset">Передустановка акцентного кольору</string>
+</resources>

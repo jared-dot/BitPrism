@@ -671,7 +671,7 @@ fun rememberCollectionBackground(palette: ArtPalette?, dark: Boolean): Color {
     return androidx.compose.runtime.key(collectionInk(desired)) {
         androidx.compose.animation.animateColorAsState(desired,
             animationSpec = if (com.prism.music.ui.theme.LocalUi.current.reduceMotion) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(360),
-            label = "destination palette").value
+            label = "destinationPalette").value
     }
 }
 

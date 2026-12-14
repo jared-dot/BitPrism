@@ -528,7 +528,7 @@ fun LibraryScreen(bottomPadding: Dp) {
         com.prism.music.ui.components.ScreenHeader(tr(R.string.library)) {
             // All of the library at once, with filters (1.8.3).
             com.prism.music.ui.components.RoundAction(PrismIcons.Search, tr(R.string.search_your_library), Modifier.testTag("librarySearch"), glass = true) { nav.go(Routes.librarySearch()) }
-            if (tabletLibrary) com.prism.music.ui.components.RoundAction(PrismIcons.Sort, "Filter current library tab") { localSearchOpen = !localSearchOpen }
+            if (tabletLibrary) com.prism.music.ui.components.RoundAction(PrismIcons.Sort, tr(R.string.pg_filter_current_library_tab)) { localSearchOpen = !localSearchOpen }
             var libraryMenu by remember { mutableStateOf(false) }
             Box {
                 com.prism.music.ui.components.RoundAction(PrismIcons.More, tr(R.string.more), glass = true) { libraryMenu = true }
@@ -966,7 +966,7 @@ fun LibraryScreen(bottomPadding: Dp) {
                                     val at = time.format(java.util.Date(e.at))
                                     // #469: the row's own plays out (a run of the same song is one row), not the song's others.
                                     SongRow(
-                                        e.song, trailingInfo = if (e.times > 1) "$at · ${e.times}×" else at,
+                                        e.song, modifier = Modifier.testTag("historyPlay:${e.ids.first()}"), trailingInfo = if (e.times > 1) "$at · ${e.times}×" else at,
                                         extraActions = listOf(com.prism.music.ui.components.SheetItem(PrismIcons.Delete, tr(R.string.remove_from_history)) { removePlays(e.ids) }),
                                         position = i, separator = i < entries.lastIndex,
                                     ) { c.player.playTappedSingle(e.song) }
@@ -1203,7 +1203,7 @@ fun LibraryTilesSheet(onDismiss: () -> Unit) {
     com.prism.music.ui.components.PrismSheet(onDismiss) { _ ->
         Column(Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 24.dp)) {
             val categories = (s.library.categoryOrder.mapNotNull { name -> LibTab.entries.firstOrNull { it.name == name } } + LibTab.entries).distinct()
-            Text("Library categories", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))
+            Text(tr(R.string.pg_library_categories), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))
             com.prism.music.ui.components.ReorderList(categories, { it }, { order -> prefs.setLibraryCategoryOrder(order.map { it.name }) }) { t, _, _, mod ->
                 Row(mod.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (t != LibTab.PLAYLISTS) PrismCheck(t.name !in s.library.hiddenCategories, label = t.label) { visible ->
@@ -1213,7 +1213,7 @@ fun LibraryTilesSheet(onDismiss: () -> Unit) {
                     com.prism.music.ui.components.DragGrip(Modifier.dragHandle().padding(horizontal = 4.dp), tr(R.string.drag, t.label))
                 }
             }
-            PrismTextButton({ prefs.setLibraryCategoryOrder(emptyList()); prefs.setLibraryHiddenCategories(emptySet()) }, Modifier.padding(horizontal = 12.dp)) { Text("Reset category order") }
+            PrismTextButton({ prefs.setLibraryCategoryOrder(emptyList()); prefs.setLibraryHiddenCategories(emptySet()) }, Modifier.padding(horizontal = 12.dp)) { Text(tr(R.string.pg_reset_category_order)) }
             Text(tr(R.string.library_tiles), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
             Text(
                 tr(R.string.tick_the_tiles_to_show_at),

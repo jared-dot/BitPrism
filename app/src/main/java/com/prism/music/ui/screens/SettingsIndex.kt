@@ -3,6 +3,7 @@ package com.prism.music.ui.screens
 import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.data.innertube.SearchRank
+import com.prism.music.ui.screens.settings.SettingsMap
 import com.prism.music.ui.screens.settings.SettingsPageId
 import com.prism.music.ui.screens.settings.index
 import com.prism.music.ui.screens.settings.rootIndex
@@ -78,41 +79,8 @@ object SettingsIndex {
     private fun pageEntry(page: SettingsPageId) = SettingEntry(page, "", page.title, page.oldNames + " " + page.words)
 
     val entries: List<SettingEntry> by lazy {
-        val pages = SettingsPageId.entries.filter { it != SettingsPageId.LOOKS }
-        rootIndex.filter { it.page != SettingsPageId.LOOKS } + pages.map { pageEntry(it) } + pages.flatMap { page ->
-            when (page) {
-                SettingsPageId.TEXT_ICONS -> listOf(SettingEntry(page, tr(R.string.text_size), tr(R.string.app_text_size)))
-                SettingsPageId.THEME_COLORS -> listOf(
-                    SettingEntry(page, "App Icon", "App Icon", tr(R.string.icon_pack_app_icon_corners)),
-                    SettingEntry(page, tr(R.string.tl_theme_and_motion), tr(R.string.theme)),
-                    SettingEntry(page, tr(R.string.tl_theme_and_motion), tr(R.string.reduce_motion)),
-                    SettingEntry(page, tr(R.string.accent), tr(R.string.accent_from)),
-                    SettingEntry(page, tr(R.string.accent), "Accent preset"),
-                    SettingEntry(page, tr(R.string.accent), tr(R.string.accent_color)),
-                    SettingEntry(page, tr(R.string.accent), tr(R.string.how_it_s_used)),
-                    SettingEntry(page, tr(R.string.accent), tr(R.string.light_mode_accent)),
-                    SettingEntry(page, tr(R.string.accent), tr(R.string.which_of_its_colors)),
-                    SettingEntry(page, tr(R.string.accent), tr(R.string.always_colorful)),
-                    SettingEntry(page, tr(R.string.accent), tr(R.string.between_songs)),
-                    SettingEntry(page, "Accessibility", tr(R.string.text_contrast)),
-                    SettingEntry(page, tr(R.string.glass), tr(R.string.glass), tr(R.string.liquid_glass) + " " + tr(R.string.frosted_glass)),
-                    SettingEntry(page, tr(R.string.glass), "Glass tint", tr(R.string.glass_frost)),
-                    SettingEntry(page, tr(R.string.glass), "Glass blur", tr(R.string.glass_blur)),
-                    SettingEntry(page, tr(R.string.glass), "Glass color wash"),
-                    SettingEntry(page, tr(R.string.glass), "Glass highlights"),
-                    SettingEntry(page, tr(R.string.glass), "Glass shadow"),
-                    SettingEntry(page, tr(R.string.glass), "Reset glass to defaults"),
-                    SettingEntry(page, "Menu glass", "Menu tint"),
-                    SettingEntry(page, "Menu glass", "Menu blur"))
-                SettingsPageId.TABS_MINI_PLAYER -> listOf(
-                    SettingEntry(page, tr(R.string.navigation_bar), tr(R.string.shrink_while_scrolling), "Adaptive compact navigation"),
-                    SettingEntry(page, tr(R.string.tabs), "Third navigation destination"),
-                    SettingEntry(page, tr(R.string.tabs), tr(R.string.open_prism_on)),
-                    SettingEntry(page, tr(R.string.mini_player), tr(R.string.mini_player_buttons)),
-                    SettingEntry(page, tr(R.string.pages), tr(R.string.status_bar)))
-                else -> page.index
-            }
-        }
+        val pages = SettingsMap.groups.flatMap { it.second }
+        rootIndex.filter { it.page != SettingsPageId.LOOKS } + pages.map { pageEntry(it) } + pages.flatMap { it.index }
     }
 
     /**

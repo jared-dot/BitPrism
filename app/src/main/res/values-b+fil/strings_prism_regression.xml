@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">Salain ang kasalukuyang tab ng library</string>
+    <string name="pg_library_categories">Mga kategorya ng library</string>
+    <string name="pg_reset_category_order">I-reset ang ayos ng mga kategorya</string>
+    <string name="pg_search_and_filters">Paghahanap at mga filter</string>
+    <string name="pg_accent_preset">Preset ng accent na kulay</string>
+</resources>

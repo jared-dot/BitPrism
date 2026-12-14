@@ -66,19 +66,19 @@ import java.io.File
 class SettingsMapTest {
     @get:Rule val compose = createComposeRule()
 
-    private val pages = SettingsPageId.entries
+    private val pages = SettingsPageId.entries.filter { it != SettingsPageId.LOOKS }
 
     // ------------------------------------------------------------------ The map
 
     @Test fun theMapIsTheApprovedOne() {
         fun names(g: SettingsRootGroup) = SettingsMap.groups.first { it.first == g }.second.map { it.title }
-        assertEquals(listOf("Make it yours", "Listening", "Your music", "Connections", "App"), SettingsMap.groups.map { it.first.title })
-        assertEquals(listOf("Looks", "Theme & colors", "Text & icons", "Player", "Lyrics & Sing", "Home & Library", "Tabs & mini player"), names(SettingsRootGroup.MAKE_IT_YOURS))
+        assertEquals(listOf("Appearance", "Listening", "Your music", "Connections", "App"), SettingsMap.groups.map { it.first.title })
+        assertEquals(listOf("Theme & colors", "Text & icons", "Player", "Lyrics & Sing", "Home & Library", "Tabs & mini player"), names(SettingsRootGroup.MAKE_IT_YOURS))
         assertEquals(listOf("Playback", "Sound & quality", "Gestures & buttons"), names(SettingsRootGroup.LISTENING))
         assertEquals(listOf("Downloads & data", "Recommendations & history"), names(SettingsRootGroup.YOUR_MUSIC))
         assertEquals(listOf("Car", "Speakers, TVs & browser", "Accounts & sharing"), names(SettingsRootGroup.CONNECTIONS))
         assertEquals(listOf("Language & region", "Backup & about"), names(SettingsRootGroup.APP))
-        assertEquals(17, pages.size)
+        assertEquals(16, pages.size)
         assertEquals("every page is in a group, once", pages.toSet(), SettingsMap.groups.flatMap { it.second }.toSet())
         // Budget (plan §2.1.7): at most 7 rows a group.
         assertTrue(SettingsMap.groups.all { it.second.size <= 7 })
@@ -147,7 +147,7 @@ class SettingsMapTest {
             val target = SettingsMap.resolve(old.key)
             assertNotNull("settings/${old.key}", target)
             assertTrue(target!!.page in pages)
-            assertEquals(old.page, target.page)
+            assertEquals(if (old.key in setOf("icons", "looks")) SettingsPageId.THEME_COLORS else old.page, target.page)
         }
         assertNull("no such page", SettingsMap.resolve("nothing"))
         assertNull(SettingsMap.resolve(null))
@@ -162,7 +162,7 @@ class SettingsMapTest {
         assertEquals(SettingsPageId.THEME_COLORS, to("color")!!.page)
         assertEquals(SettingsPageId.THEME_COLORS, to("glass")!!.page)
         assertEquals(SettingsPageId.TEXT_ICONS, to("text")!!.page)
-        assertEquals(SettingsPageId.TEXT_ICONS, to("icons")!!.page)
+        assertEquals(SettingsPageId.THEME_COLORS, to("icons")!!.page)
         assertEquals(SettingsPageId.LYRICS_SING, to("lyrics")!!.page)
         assertEquals(SettingsPageId.LYRICS_SING, to("lyrics_look")!!.page)
         // Playback & sound is two pages: a link to one of its groups opens the page that has the group.
@@ -280,7 +280,7 @@ class SettingsMapTest {
         fun pagesFor(query: String) = SettingsIndex.search(query).filter { it.isPage }.map { it.page }.toSet()
         // A page of before the rework finds the pages that took its settings over.
         assertEquals(
-            setOf(SettingsPageId.LOOKS, SettingsPageId.THEME_COLORS, SettingsPageId.TEXT_ICONS, SettingsPageId.PLAYER, SettingsPageId.LYRICS_SING, SettingsPageId.HOME_LIBRARY, SettingsPageId.TABS_MINI_PLAYER),
+            setOf(SettingsPageId.THEME_COLORS, SettingsPageId.TEXT_ICONS, SettingsPageId.PLAYER, SettingsPageId.LYRICS_SING, SettingsPageId.HOME_LIBRARY, SettingsPageId.TABS_MINI_PLAYER),
             pagesFor("Customize Prism"),
         )
         assertEquals(setOf(SettingsPageId.PLAYBACK, SettingsPageId.SOUND_QUALITY), pagesFor("Playback & sound"))

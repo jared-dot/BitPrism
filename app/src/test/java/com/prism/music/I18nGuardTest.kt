@@ -21,6 +21,19 @@ class I18nGuardTest {
         assertTrue("Text written in the code instead of strings.xml:\n" + found.joinToString("\n"), found.isEmpty())
     }
 
+    @Test fun prismGlassLabelsExistInEveryLocale() {
+        val res = File("src/main/res")
+        val name = "strings_prism_regression.xml"
+        fun keys(file: File): Set<String> = Regex("""<string name="([^"]+)"""" ).findAll(file.readText()).map { it.groupValues[1] }.toSet()
+        val english = keys(File(res, "values/$name"))
+        assertTrue(english.size == 5)
+        for (folder in res.listFiles().orEmpty().filter { it.name.startsWith("values-") && File(it, "strings.xml").exists() }) {
+            val file = File(folder, name)
+            assertTrue("${folder.name}: missing localized Prism Glass labels", file.exists())
+            org.junit.Assert.assertEquals(folder.name, english, keys(file))
+        }
+    }
+
     companion object {
         /** Moved into strings.xml so far (1.7.9, section T). */
         val CONVERTED = listOf(

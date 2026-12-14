@@ -140,6 +140,8 @@ class TvReviewTest {
         assertEquals("MPREb_x", ((of("https://music.youtube.com/browse/MPREb_x") as TvLink.Page).route as TvRoute.Collection).item.id)
         assertEquals(TvLink.Page(TvRoute.Artist("UCabc")), of("https://music.youtube.com/channel/UCabc"))
         assertEquals(TvLink.Page(TvRoute.Player), of("prism://player"))
+        assertEquals(TvLink.Page(TvRoute.Player), of("prismglass://player"))
+        assertNull(of("prismglass://pair?h=10.0.0.2&p=1&c=123456"))
         // Places only the phone has.
         assertNull(of("prism://blends"))
         assertNull(of("prism://pair?h=10.0.0.2&p=1&c=123456"))

@@ -1059,7 +1059,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                     item(key = "search") {
                     Column {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Search & filters", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text(tr(R.string.pg_search_and_filters), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                         PrismTextButton(onClick = { query = ""; genreFilter = null; downloadKind = DownloadKind.ALL; collectionTools = false }) { Text(tr(R.string.done)) }
                     }
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1243,7 +1243,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             val excludedLists by c.exclusions.playlists.collectAsState()
             val downloadsItems = if (type == CollectionType.DOWNLOADS) downloadsSheetItems { text, action -> confirm = text to action } else emptyList()
             val items = buildList {
-                if (canSearch || sortable || kindChips) add(SheetItem(PrismIcons.Search, "Search & filters") { collectionTools = true })
+                if (canSearch || sortable || kindChips) add(SheetItem(PrismIcons.Search, tr(R.string.pg_search_and_filters)) { collectionTools = true })
                 // D54: always here while the playing song is one of the songs shown.
                 locate.go?.let { go -> add(SheetItem(PrismIcons.Song, tr(R.string.go_to_the_playing_song)) { go() }) }
                 if (radioId != null) add(SheetItem(PrismIcons.Radio, tr(R.string.start_radio)) { startRadio() })

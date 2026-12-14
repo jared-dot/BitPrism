@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">تصفية تبويب المكتبة الحالي</string>
+    <string name="pg_library_categories">فئات المكتبة</string>
+    <string name="pg_reset_category_order">إعادة ضبط ترتيب الفئات</string>
+    <string name="pg_search_and_filters">البحث والفلاتر</string>
+    <string name="pg_accent_preset">إعداد لون التمييز المسبق</string>
+</resources>

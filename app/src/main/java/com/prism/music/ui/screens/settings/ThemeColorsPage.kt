@@ -210,7 +210,7 @@ fun themeColorsChanges(s: AppSettings, dark: Boolean): List<String> {
     return out
 }
 
-private val currentThemeKeys = listOf(
+internal val currentThemeKeys = listOf(
     "theme_mode", "pure_black", "reduce_motion", "color_source", "accent", "accent_light", "accent_exact",
     "artwork_swatch", "artwork_vivid", "artwork_change", "contrast_level", "liquid_glass", "glass_kind", "frosted_glass",
     "menu_tint", "menu_blur", "glass_frost", "glass_blur", "glass_wash", "glass_highlights", "glass_shadow",
@@ -259,12 +259,12 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
     ) {
         if (s.performanceMode) item("performance") { PerformanceNote() }
 
-        group("App Icon") {
+        group(tr(R.string.app_icon)) {
             val context = androidx.compose.ui.platform.LocalContext.current
             var icon by remember { mutableStateOf(com.prism.music.ui.theme.AppIcons.current(context)) }
             val choices = listOf(com.prism.music.ui.theme.AppIcon.CLASSIC, com.prism.music.ui.theme.AppIcon.MIDNIGHT,
                 com.prism.music.ui.theme.AppIcon.SPECTRUM) + if (Build.VERSION.SDK_INT >= 33) listOf(com.prism.music.ui.theme.AppIcon.SOLID) else emptyList()
-            ChoiceRow("App Icon", choices, icon, { it.label }, info = "System adaptive follows the launcher's themed icon setting.") {
+            ChoiceRow(tr(R.string.app_icon), choices, icon, { it.label }, info = "System adaptive follows the launcher's themed icon setting.") {
                 com.prism.music.ui.theme.AppIcons.set(context, it); icon = it
             }
         }
@@ -307,7 +307,7 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
                         Triple("Purple", 0xFFC297FF.toInt(), 0xFF773BC1.toInt()), Triple("Graphite", 0xFFBFC3CC.toInt(), 0xFF555A63.toInt()),
                     )
                     val current = presets.firstOrNull { it.second == s.accent && it.third == s.accentLight } ?: Triple("Custom", s.accent, s.accentLight)
-                    PickListRow("Accent preset", presets, current, { it.first }) { prefs.setAccentPreset(it.second, it.third) }
+                    PickListRow(tr(R.string.pg_accent_preset), presets, current, { it.first }) { prefs.setAccentPreset(it.second, it.third) }
                     PickRow(
                         tr(R.string.accent_color), ColorMath.toHex(s.accent), changed = s.accent != d.accent, showValue = false,
                         thumbnail = { Box(Modifier.fillMaxSize().background(Color(s.accent))) },
@@ -348,7 +348,7 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
         }
 
         group("Accessibility") {
-            ChoiceRow(tr(R.string.text_contrast), ContrastLevel.entries, s.contrast, { it.label }) { prefs.setContrast(it) }
+            ChoiceRow(tr(R.string.text_contrast), ContrastLevel.entries, s.contrast, { it.label }, changed = s.contrast != d.contrast) { prefs.setContrast(it) }
         }
 
         group("Menu glass") {
@@ -545,63 +545,41 @@ val themeColorsOldGroups: Map<String, String> by lazy {
     val pages = tr(R.string.pages)
     mapOf(
         tr(R.string.theme) to motion, tr(R.string.motion) to motion,
-        tr(R.string.spectrum) to tr(R.string.the_light),
+        tr(R.string.spectrum) to tr(R.string.accent),
         tr(R.string.accent_color) to tr(R.string.accent),
-        tr(R.string.page_background) to pages, tr(R.string.text_contrast) to pages, tr(R.string.artist_album_pages) to pages,
-        tr(R.string.backgrounds) to pages,
+        tr(R.string.text_contrast) to "Accessibility",
+        tr(R.string.the_light) to tr(R.string.accent), tr(R.string.pages) to tr(R.string.accent),
+        tr(R.string.page_background) to tr(R.string.accent), tr(R.string.artist_album_pages) to tr(R.string.accent),
+        tr(R.string.backgrounds) to tr(R.string.glass),
     )
 }
 
 /** The page's lines in Settings' search, each in the group it is drawn in. */
 val themeColorsIndex: List<SettingEntry> by lazy {
     val motion = tr(R.string.tl_theme_and_motion)
-    val light = tr(R.string.the_light)
     val accent = tr(R.string.accent)
-    val pages = tr(R.string.pages)
     val glass = tr(R.string.glass)
     val custom = Needs(tr(R.string.pick_your_pick_for_the_accent)) { it.colorSource == ColorSource.CUSTOM }
     val cover = Needs(tr(R.string.pick_song_s_cover_for_the)) { it.colorSource == ColorSource.ARTWORK }
-    with(SettingNeeds) {
-        listOf(
-            SettingEntry(page, "App Icon", "App Icon", "launcher monochrome light dark red system adaptive"),
-            SettingEntry(page, "Menu glass", "Menu tint", "transparency opacity popup"),
-            SettingEntry(page, "Menu glass", "Menu blur", "frost popup blur"),
-            SettingEntry(page, accent, "Accent preset", "color Music Red Pink"),
-            SettingEntry(page, motion, tr(R.string.theme), tr(R.string.dark_light_system_mode_night) + " " + tr(R.string.pure_black) + " " + tr(R.string.black) + " " + tr(R.string.amoled_oled)),
-            SettingEntry(page, motion, tr(R.string.changing_screens), listOf(R.string.motion, R.string.fades_between_screens_keywords, R.string.slide_between_screens_keywords, R.string.fades_between_screens, R.string.slide_between_screens).joinToString(" ") { tr(it) }),
-            SettingEntry(page, motion, tr(R.string.reduce_motion), tr(R.string.animations_accessibility) + " " + tr(R.string.motion)),
-            SettingEntry(page, light, tr(R.string.tl_preset), listOf(R.string.spectrum, R.string.split_light_gradient_rainbow_preset_sunset, R.string.white, R.string.white_light_black_monochrome_neutral_grey).joinToString(" ") { tr(it) }),
-            SettingEntry(page, light, tr(R.string.tl_your_own_colors), tr(R.string.spectrum) + " " + tr(R.string.your_own),
-                needs = Needs(tr(R.string.tl_pick_your_own_light)) { it.lightStyle != LightStyle.WHITE && it.spectrumPreset == OWN_LIGHT }),
-            SettingEntry(page, light, tr(R.string.smooth_or_bands), tr(R.string.stripes_hard_spectrum_split_light_rainbow),
-                needs = Needs(tr(R.string.tl_pick_a_split_light)) { it.lightStyle != LightStyle.WHITE }),
-            SettingEntry(page, accent, tr(R.string.accent_from), tr(R.string.song_cover_wallpaper_your_pick_now)),
-            SettingEntry(page, accent, tr(R.string.accent_color), tr(R.string.color_accent_picker_wheel_hex_code), needs = custom),
-            SettingEntry(page, accent, tr(R.string.how_it_s_used), tr(R.string.accent_color_exact_softened_as_picked) + " " + tr(R.string.exactly_as_picked) + " " + tr(R.string.accent_color_exact_shade_softened_tone), needs = custom),
-            SettingEntry(page, accent, tr(R.string.light_mode_accent), tr(R.string.accent_color_light_theme) + " " + tr(R.string.accent_color_light_theme_another) + " " + tr(R.string.different_color_for_light_mode), needs = custom),
-            SettingEntry(page, accent, tr(R.string.which_of_its_colors), tr(R.string.song_cover_vibrant_muted_dominant_swatch) + " " + tr(R.string.cover_color) + " " + tr(R.string.song_cover_now_playing_artwork_accent), needs = cover),
-            SettingEntry(page, accent, tr(R.string.always_colorful), tr(R.string.song_cover_now_playing_artwork_accent_2), needs = cover),
-            SettingEntry(page, accent, tr(R.string.between_songs), tr(R.string.song_cover_now_playing_artwork_accent_3), needs = cover),
-            SettingEntry(page, pages, tr(R.string.page_background), tr(R.string.tint_surface_page_neutral_plain_color)),
-            SettingEntry(page, pages, tr(R.string.background_color), tr(R.string.tint_surface_page_color),
-                needs = Needs(tr(R.string.pick_your_color_under_page_background)) { it.surfaceTint == SurfaceTint.CUSTOM }),
-            SettingEntry(page, pages, tr(R.string.tint_strength), tr(R.string.surface_page_tint),
-                needs = Needs(tr(R.string.pick_accent_tint_or_your_color)) { it.surfaceTint == SurfaceTint.ACCENT || it.surfaceTint == SurfaceTint.CUSTOM }),
-            SettingEntry(page, pages, tr(R.string.text_contrast), tr(R.string.high_contrast_accessibility_readability_legible)),
-            SettingEntry(page, pages, tr(R.string.tl_page_colors), listOf(R.string.artist_album_pages, R.string.photo_s_color, R.string.picture_s_color, R.string.artist_album_playlist_page_color_color).joinToString(" ") { tr(it) }),
-            SettingEntry(page, pages, tr(R.string.playing_song_in_the_page_s_color), tr(R.string.playing_indicator_bars_now_playing_album_color)),
-            SettingEntry(page, pages, tr(R.string.screen_backgrounds), tr(R.string.backgrounds) + " " + tr(R.string.wallpaper_photo_pattern_design) + " " + tr(R.string.solid_color)),
-            // On the Screen backgrounds screen, which the row above opens.
-            SettingEntry(page, pages, tr(R.string.now_playing_background_fades), tr(R.string.now_playing_background_fades_keywords)),
-            // The old titles stay as search words.
-            SettingEntry(page, glass, tr(R.string.glass), tr(R.string.blur_transparent) + " " + tr(R.string.liquid_glass) + " " + tr(R.string.frosted_glass) + " " + tr(R.string.glass_style)),
-            SettingEntry(page, glass, "Glass color wash", "neutral charcoal milky translucency washed out"),
-            SettingEntry(page, glass, "Glass highlights", "specular reflection intensity edges"),
-            SettingEntry(page, glass, "Glass shadow", "floating glass depth external drop shadow"),
-            SettingEntry(page, glass, tr(R.string.glass_blur), tr(R.string.glass_blur_info), needs = turnOn(tr(R.string.frosted_glass)) { it.frostedGlass || it.liquidGlass }),
-            SettingEntry(page, glass, tr(R.string.glass_frost), tr(R.string.glass_frost_info), needs = turnOn(tr(R.string.frosted_glass)) { it.frostedGlass || it.liquidGlass }),
-            SettingEntry(page, glass, tr(R.string.tl_glass_also_on), listOf(R.string.glass_on_more_of_the_screen, R.string.glass_on_more_of_the_screen_detail, R.string.frosted_pages, R.string.blur_artist_album_playlist).joinToString(" ") { tr(it) }),
-            SettingEntry(page, tr(R.string.home_screen_widgets), tr(R.string.home_screen_widgets), tr(R.string.widget_background_transparent_see_through_color)),
-        )
-    }
+    listOf(
+        SettingEntry(page, tr(R.string.app_icon), tr(R.string.app_icon), tr(R.string.icon_pack_app_icon_corners)),
+        SettingEntry(page, motion, tr(R.string.theme), tr(R.string.dark_light_system_mode_night)),
+        SettingEntry(page, motion, tr(R.string.reduce_motion), tr(R.string.animations_accessibility) + " " + tr(R.string.motion)),
+        SettingEntry(page, accent, tr(R.string.accent_from), tr(R.string.song_cover_wallpaper_your_pick_now)),
+        SettingEntry(page, accent, tr(R.string.pg_accent_preset), needs = custom),
+        SettingEntry(page, accent, tr(R.string.accent_color), tr(R.string.color_accent_picker_wheel_hex_code), needs = custom),
+        SettingEntry(page, accent, tr(R.string.how_it_s_used), tr(R.string.accent_color_exact_softened_as_picked), needs = Needs(tr(R.string.pick_your_pick_for_the_accent)) { it.colorSource == ColorSource.CUSTOM && !isNeutralSeed(it.accent) }),
+        SettingEntry(page, accent, tr(R.string.light_mode_accent), tr(R.string.accent_color_light_theme), needs = custom),
+        SettingEntry(page, accent, tr(R.string.which_of_its_colors), tr(R.string.song_cover_vibrant_muted_dominant_swatch), needs = cover),
+        SettingEntry(page, accent, tr(R.string.always_colorful), needs = cover),
+        SettingEntry(page, accent, tr(R.string.between_songs), needs = cover),
+        SettingEntry(page, "Accessibility", tr(R.string.text_contrast), tr(R.string.high_contrast_accessibility_readability_legible)),
+        SettingEntry(page, "Menu glass", "Menu tint"), SettingEntry(page, "Menu glass", "Menu blur"),
+        SettingEntry(page, glass, tr(R.string.glass), tr(R.string.liquid_glass) + " " + tr(R.string.frosted_glass)),
+        SettingEntry(page, glass, "Glass tint", tr(R.string.glass_frost)),
+        SettingEntry(page, glass, "Glass blur", tr(R.string.glass_blur)),
+        SettingEntry(page, glass, "Glass color wash"), SettingEntry(page, glass, "Glass highlights"), SettingEntry(page, glass, "Glass shadow"),
+        SettingEntry(page, glass, "Reset glass to defaults"),
+        SettingEntry(page, tr(R.string.home_screen_widgets), tr(R.string.home_screen_widgets), tr(R.string.widget_background_transparent_see_through_color)),
+    )
 }

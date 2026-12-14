@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">فیلتر زبانهٔ فعلی کتابخانه</string>
+    <string name="pg_library_categories">دسته‌های کتابخانه</string>
+    <string name="pg_reset_category_order">بازنشانی ترتیب دسته‌ها</string>
+    <string name="pg_search_and_filters">جستجو و فیلترها</string>
+    <string name="pg_accent_preset">پیش‌تنظیم رنگ تأکیدی</string>
+</resources>

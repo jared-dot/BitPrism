@@ -89,11 +89,9 @@ class CustomizeSheetTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAYER) 
         assertEquals(
             // 1.8.8.5 (#601): "Tint with the cover's color" joined the page's group, so the sheet shows it too.
             // 1.8.9 (#601): "Larger cover" (the Card style's) under the style it belongs to.
-            listOf("Mini player › Style", "Mini player › Larger cover", "Mini player › Joined to the tab bar", "Mini player › Mini player buttons", "Mini player › Progress", "Mini player › Mini player progress color", "Mini player › Tint with the cover's color"),
+            listOf("Mini player › Mini player buttons"),
             rowNames(),
         )
-        chip("Mini player", "Style", "Slim")
-        stored("mini_player_style") { stored.miniPlayerStyle == MiniPlayerStyle.SLIM }
         chip("Mini player", "Mini player buttons", "Previous")
         stored("mini_prev_button") { stored.miniPrevButton }
     }
@@ -105,9 +103,9 @@ class CustomizeSheetTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAYER) 
         // Its one home is Gestures & buttons.
         assertTrue(rowNames().toString(), rowNames().none { it.contains("Swipe") })
         compose.onAllNodes(hasText("Swipe between tabs")).fetchSemanticsNodes().let { assertTrue("Swipe between tabs is back", it.isEmpty()) }
-        chip("Navigation bar", "Height", "Tall")
-        stored("nav_bar_size") { stored.navBarSize == NavBarSize.TALL }
-        pick("Navigation bar", "Labels", "Never")
+        val before = stored.navHideOnScroll
+        tap("Navigation bar", "Compact on scroll")
+        stored("nav_hide_on_scroll") { stored.navHideOnScroll != before }
         stored("nav_labels") { stored.navLabels == com.prism.music.data.prefs.NavLabels.NEVER }
     }
 
@@ -134,16 +132,14 @@ class CustomizeSheetTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAYER) 
         open(CustomizeTarget.HOME_SECTION, section.key)
         // The sheet is named after the section.
         assertKitRowsOnly(CustomizeTarget.HOME_SECTION, section.title)
-        assertEquals(listOf("This section", "Pages", "Shapes", "Buttons"), groups().map { it.title })
+        assertEquals(listOf("This section", "Pages"), groups().map { it.title })
         assertEquals(listOf("This section › Style", "This section › Hide this section"), rowNames().filter { it.startsWith("This section") })
         assertEquals(SettingsTags.ROW_LINK, typeOf(rowNode("This section", "Hide this section")))
         val other = SectionStyle.entries.first { it != section.style }
         pick("This section", "Style", other.label)
         stored("home_layout: style") { stored.home.layout.first { it.key == section.key }.style == other }
-        chip("Pages", "Spacing", "Compact")
-        stored("ui_density") { stored.uiDensity == UiDensity.COMPACT }
-        tap("Shapes", "Square video covers")
-        stored("square_video_covers") { stored.squareVideoCovers != com.prism.music.data.prefs.AppSettings().squareVideoCovers }
+        chip("Pages", "Status bar", "Hidden on the player")
+        stored("status bar") { stored.hideStatusBarPlayer && !stored.hideStatusBar }
     }
 
     /**
@@ -176,6 +172,6 @@ class CustomizeSheetTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAYER) 
     @Test fun aHomeSectionsSheetWithoutItsKeyDrawsThePagesRows() {
         open(CustomizeTarget.HOME_SECTION)
         assertKitRowsOnly(CustomizeTarget.HOME_SECTION)
-        assertEquals(listOf("Pages", "Shapes", "Buttons"), groups().map { it.title })
+        assertEquals(listOf("Pages"), groups().map { it.title })
     }
 }

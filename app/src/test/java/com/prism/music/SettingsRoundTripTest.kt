@@ -196,12 +196,26 @@ class SettingsRoundTripTest {
             error("No snapshot yet: written to ${file.absolutePath}; run again to compare")
         }
         val want = saved.replace("\r\n", "\n").lines(); val got = text.lines()
-        val bad = (0 until maxOf(want.size, got.size)).filter { want.getOrNull(it) != got.getOrNull(it) }
-        assertTrue(
-            "The stored settings differ from the snapshot at ${bad.size} lines, e.g.:\n" +
-                bad.take(12).joinToString("\n") { "  was: ${want.getOrNull(it)}\n  now: ${got.getOrNull(it)}" },
-            bad.isEmpty(),
-        )
+        // Preserve the exact reference comparison. Report changes by section and key as well,
+        // so added keys do not obscure later changes in the positional diff.
+        fun indexed(lines: List<String>): Map<String, List<String>> {
+            var section = ""
+            val result = linkedMapOf<String, MutableList<String>>()
+            for (line in lines) {
+                if (line.startsWith("#")) { section = line; continue }
+                if (line.isBlank()) continue
+                val key = if (section.startsWith("# Each stored key")) line.substringBefore('|') else line.substringBefore('=')
+                result.getOrPut("$section :: $key") { mutableListOf() }.add(line)
+            }
+            return result
+        }
+        val before = indexed(want)
+        val after = indexed(got)
+        val differences = (before.keys + after.keys).sorted().filter { before[it] != after[it] }.joinToString("\n") { key ->
+            "$key\n  was: ${before[key]}\n  now: ${after[key]}"
+        }
+        assertTrue("The stored settings differ from the snapshot:\n$differences", want == got)
+
     }
 
     companion object {

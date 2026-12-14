@@ -20,9 +20,31 @@ class SettingsIndexTest {
      */
     private val pageFiles: List<File> =
         File("src/main/java/com/prism/music/ui/screens/settings").listFiles().orEmpty().filter { it.extension == "kt" }.sortedBy { it.name }
-    private val sources = pageFiles.map { it.readText() } +
-        // Not the "Customize this" sheet's own two rows (a Home section's Style and Hide this section): they are that
-        // section's, not settings, and only that sheet has them. Its other rows are the pages' own, read in their files.
+    // Looks and the retired shape/font helpers remain for source compatibility, but no active
+    // route invokes them. If any is restored, fail this guard and put its rows back in the index.
+    private val retiredTextHelpers = listOf("TextIconsShapesRows", "TextIconsButtonsRows", "FontRow", "CoverShapeRow")
+    private fun visibleSource(file: File): String {
+        val source = file.readText()
+        if (file.name == "LooksPage.kt") return ""
+        if (file.name != "TextIconsPage.kt") return source
+        return source.substringBefore("@Composable\ninternal fun TextIconsShapesRows(") +
+            source.substringAfter("/** The root's line for Text & icons:")
+    }
+
+    @Test fun retiredAppearanceRowsStayUnreachable() {
+        val ui = File("src/main/java/com/prism/music").walkTopDown().filter { it.extension == "kt" }.toList()
+        for (name in retiredTextHelpers + "LooksPage") {
+            val calls = ui.filter { file ->
+                file.name != (if (name == "LooksPage") "LooksPage.kt" else "TextIconsPage.kt")
+            }.filter { file -> Regex("\\b" + name + "\\s*\\(|::" + name + "\\b").containsMatchIn(file.readText()) }
+            assertTrue("Re-index restored appearance control $name: $calls", calls.isEmpty())
+        }
+        assertTrue("Retired Looks route must resolve to the current appearance page",
+            com.prism.music.ui.screens.settings.SettingsMap.resolve("looks")?.page ==
+                com.prism.music.ui.screens.settings.SettingsPageId.THEME_COLORS)
+    }
+
+    private val sources = pageFiles.map(::visibleSource) +
         File("src/main/java/com/prism/music/ui/screens/SettingsScreen.kt").readText().substringBefore("fun CustomizeSheet(")
 
     /**
@@ -53,7 +75,7 @@ class SettingsIndexTest {
         val missing = rows.filter { row -> SettingsIndex.entries.none { it.title == row || row.startsWith(it.title) } }
         assertTrue("Not in SettingsIndex: $missing", missing.isEmpty())
         // The kit's rows are read, and the pages' own rows built on them.
-        for (id in listOf(R.string.content_country, R.string.performance_mode, R.string.what_s_on_the_player, R.string.songs_covers)) {
+        for (id in listOf(R.string.content_country, R.string.performance_mode, R.string.what_s_on_the_player, R.string.app_text_size)) {
             assertTrue(com.prism.music.tr(id), com.prism.music.tr(id) in rows)
         }
     }
@@ -65,7 +87,7 @@ class SettingsIndexTest {
         // groups for the part tapped ("Visualizer", "Lyrics"), whose rows are found on their pages' groups.
         // The kit's own files draw whatever title a page hands them (`SettingsGroup(e.title, …)`): no group of their own.
         val kit = setOf("SettingsRows.kt", "SettingsGroup.kt", "SettingsPageScaffold.kt", "PickSheet.kt")
-        val pages = pageFiles.filter { it.name !in kit }.map { it.readText() }
+        val pages = pageFiles.filter { it.name !in kit }.map(::visibleSource)
         val groups = (rows("group|SettingsGroup", pages) + namedGroups(pages)).distinct()
         assertTrue("the pages' groups were read (${groups.size})", groups.size > 60)
         val missing = groups.filter { g -> SettingsIndex.entries.none { it.group == g } }
@@ -92,6 +114,7 @@ class SettingsIndexTest {
                 val arg = firstArgument(src, m.range.last + 1)
                 when {
                     arg == "null" -> null
+                    arg.startsWith('"') && arg.endsWith('"') -> listOf(arg.substring(1, arg.length - 1))
                     // The root's five groups (SettingsMap.groups) list pages, not settings: the pages are found by their names.
                     arg == "group.title" && "SettingsMap.groups.forEachIndexed { i, (group, pages) ->" in src -> null
                     "tr(R.string." in arg -> Regex("""tr\(R\.string\.(\w+)\)""").findAll(arg).map { text(it.groupValues[1]) }.toList()
@@ -128,11 +151,15 @@ class SettingsIndexTest {
     @Test
     fun hiddenSettingsSayWhatToTurnOn() {
         fun entry(id: Int) = SettingsIndex.entries.first { it.title == com.prism.music.tr(id) }
-        val plain = com.prism.music.data.prefs.AppSettings(frostedGlass = false)
-        val frost = entry(R.string.glass_frost).needs
-        assertTrue("Frost's hint", frost != null && !frost.on(plain))
-        assertTrue(frost!!.on(plain.copy(frostedGlass = true)))
-        assertTrue(frost.on(plain.copy(liquidGlass = true)))
+        val plain = com.prism.music.data.prefs.AppSettings(frostedGlass = false, liquidGlass = false)
+        for (title in listOf("Glass tint", "Glass blur", "Glass color wash", "Glass highlights", "Glass shadow")) {
+            val visible = SettingsIndex.entries.single { it.title == title && it.page == com.prism.music.ui.screens.settings.SettingsPageId.THEME_COLORS }
+            assertTrue("The slider is displayed even with glass off: $title", visible.needs == null)
+        }
+        val accent = entry(R.string.pg_accent_preset).needs
+        assertTrue("Accent preset is shown for custom colors only", accent != null &&
+            !accent.on(plain.copy(colorSource = com.prism.music.data.prefs.ColorSource.ARTWORK)))
+        assertTrue(accent!!.on(plain.copy(colorSource = com.prism.music.data.prefs.ColorSource.CUSTOM)))
         for (id in listOf(R.string.lock_screen_layout_label, R.string.lock_screen_show, R.string.lock_screen_paused_label, R.string.lock_screen_hide, R.string.lock_screen_allow, R.string.lock_screen_allow_step, R.string.lock_screen_app_info)) {
             // By its group too: other pages have a "Layout". (1.8.4: the lock screen's rows are in Player's Modes group.)
             val needs = SettingsIndex.entries.first { it.title == com.prism.music.tr(id) && it.group == com.prism.music.tr(R.string.settings_player_modes) }.needs

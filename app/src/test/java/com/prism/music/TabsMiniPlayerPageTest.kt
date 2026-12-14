@@ -53,79 +53,42 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
     private val pages = "Pages"
 
     /** The ledger's rows for the page, as the page names them (with a fresh install's settings, on a phone). */
-    private val expected = listOf(
-        "Navigation bar › Style", "Navigation bar › Labels", "Navigation bar › Height", "Navigation bar › Background",
-        "Navigation bar › The tab you're on", "Navigation bar › Hide the tab's line", "Navigation bar › Shrink while scrolling",
-        // The tabs' list starts with its first tab.
-        "Tabs › Home", "Tabs › Open Prism on",
-        "Mini player › Style", "Mini player › Larger cover", "Mini player › Joined to the tab bar", "Mini player › Mini player buttons", "Mini player › Progress",
-        "Mini player › Mini player progress color", "Mini player › Tint with the cover's color",
-        "Pages › Spacing", "Pages › Page titles", "Pages › Album & playlist cards", "Pages › Status bar",
-    )
+    private val compactTitle = "Compact on scroll"
+    private val expected = listOf("Navigation bar › Compact on scroll", "Tabs › Home", "Tabs › Open Prism on", "Mini player › Mini player buttons", "Pages › Status bar")
 
     @Test fun theGroupsAndRowsAreTheLedgersWithinTheBudgets() {
         show()
         assertEquals(expected, rowNames())
         assertBudgets()
-        // The ledger's counts: Navigation bar 7 (1.8.8.5: Hide the tab's line) · Tabs 2 · Mini player 7 (#601) · Pages 4.
-        assertEquals(listOf(7, 2, 7, 4),groups().map { it.rows.size })
-        assertEquals(1, compose.onAllNodes(hasTestTag(SettingsTags.JUMP_CHIPS)).fetchSemanticsNodes().size)
-        // The old page has no bar-and-mini-player sample to reuse: no pinned preview.
+        assertEquals(listOf(1, 2, 1, 1), groups().map { it.rows.size })
         assertEquals(0, compose.onAllNodes(hasTestTag(SettingsTags.PREVIEW)).fetchSemanticsNodes().size)
         assertTrue(groups().flatMap { it.rows }.filter { typeOf(it) != listTag }.none { it.config[SettingsRowChanged] })
-        // "Swipe between tabs" is Gestures & buttons' (the ledger).
-        assertTrue(rowNames().none { it.contains("Swipe") })
         assertTrue(SettingsPageId.TABS_MINI_PLAYER.index.none { it.title == tr(R.string.swipe_between_tabs) })
     }
 
     @Test fun theRowsAreTheirTypesAndSayTheirValues() {
         show()
-        fun type(group: String, title: String) = typeOf(rowNode(group, title))
-        for ((g, t) in listOf(
-            bar to "Style", bar to "Height", bar to "Background", bar to "The tab you're on",
-            tabs to "Open Prism on", mini to "Style", mini to "Mini player buttons", mini to "Progress", mini to "Mini player progress color",
-            pages to "Spacing", pages to "Page titles", pages to "Album & playlist cards", pages to "Status bar",
-        )) assertEquals("$g › $t", SettingsTags.ROW_CHOICE, type(g, t))
-        // Four choices in words: a Pick with its list (as one capsule of chips, "Words only" was cut short at 360 dp).
-        assertEquals(SettingsTags.ROW_PICK, type(bar, "Labels"))
-        assertEquals("Always", valueOf(rowNode(bar, "Labels")))
-        assertEquals(SettingsTags.ROW_SWITCH, type(bar, "Shrink while scrolling"))
-        assertEquals(SettingsTags.ROW_SWITCH, type(bar, "Hide the tab's line"))
-        assertEquals(SettingsTags.ROW_SWITCH, type(mini, "Larger cover"))
-        assertEquals(SettingsTags.ROW_SWITCH, type(mini, "Joined to the tab bar"))
-        assertEquals(SettingsTags.ROW_SWITCH, type(mini, "Tint with the cover's color"))
-        assertEquals(listTag, type(tabs, "Home"))
-        assertEquals("Floating", valueOf(rowNode(bar, "Style")))
-        assertEquals("Plain", valueOf(rowNode(bar, "The tab you're on")))
+        assertEquals(SettingsTags.ROW_SWITCH, typeOf(rowNode(bar, compactTitle)))
+        assertEquals(listTag, typeOf(rowNode(tabs, "Home")))
+        assertEquals(SettingsTags.ROW_CHOICE, typeOf(rowNode(tabs, "Open Prism on")))
+        assertEquals(SettingsTags.ROW_CHOICE, typeOf(rowNode(mini, "Mini player buttons")))
+        assertEquals(SettingsTags.ROW_CHOICE, typeOf(rowNode(pages, "Status bar")))
         assertEquals("Home", valueOf(rowNode(tabs, "Open Prism on")))
         assertEquals("Play/pause · Next", valueOf(rowNode(mini, "Mini player buttons")))
-        assertEquals("Your light", valueOf(rowNode(mini, "Mini player progress color")))
-        assertEquals("Shown", valueOf(rowNode(pages, "Status bar")))
     }
 
     // ------------------------------------------------------------------ Nothing missing (the ledger's keys)
 
     @Test fun navigationBarRowsChangeWhatIsStored() {
         show()
-        // Before Labels: with no names under the tabs there's no line to hide, and the row goes.
-        tap(bar, "Hide the tab's line")
-        await("tab_line_hidden") { stored.shapes.tabLineHidden }
-        pick(bar, "Labels", "Never")
-        await("nav_labels") { stored.navLabels == NavLabels.NEVER }
-        chip(bar, "Height", "Tall")
-        await("nav_bar_size") { stored.navBarSize == NavBarSize.TALL }
-        chip(bar, "Background", "Solid")
-        await("nav_bar_fill") { stored.navBarFill == NavBarFill.SOLID }
-        chip(bar, "The tab you're on", "Accent")
-        await("tab_icon_tint") { stored.shapes.tabTint == TabTint.ACCENT }
-        tap(bar, "Shrink while scrolling")
-        await("nav_hide_on_scroll") { !stored.navHideOnScroll }
-        chip(bar, "Style", "Minimal")
-        await("nav_style") { stored.navStyle == NavBarStyle.MINIMAL }
-        // The Minimal bar has no labels, and a mini player can only join a floating bar.
-        assertTrue(rowNames().none { it == "Navigation bar › Labels" || it == "Mini player › Joined to the tab bar" })
-        val labels = SettingsPageId.TABS_MINI_PLAYER.index.first { it.title == "Labels" }
-        assertTrue("its search line says what to pick first", labels.needs != null && !labels.needs!!.on(stored))
+        val before = stored.navHideOnScroll
+        val style = stored.navStyle
+        tap(bar, compactTitle)
+        await("nav_hide_on_scroll") { stored.navHideOnScroll != before }
+        assertTrue(rowNode(bar, compactTitle).config[SettingsRowChanged])
+        assertEquals(style, stored.navStyle)
+        tap(bar, compactTitle)
+        await("nav_hide_on_scroll restored") { stored.navHideOnScroll == before }
     }
 
     /**
@@ -134,48 +97,42 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
      */
     @Test fun onATabletTheTabsCanSitDownTheSide() {
         show(wide = true)
-        assertEquals(7, groups().first { it.title == bar }.rows.size)
+        assertEquals(expected, rowNames())
         assertBudgets()
-        assertEquals(TabBarPosition.SIDE, stored.behavior.tabBarPosition)
-        chip(bar, "Tabs on a tablet", "At the bottom")
-        await("tab_bar_position") { stored.behavior.tabBarPosition == TabBarPosition.BOTTOM }
+        val position = stored.behavior.tabBarPosition
+        val before = stored.navHideOnScroll
+        tap(bar, compactTitle)
+        await("tablet compact on scroll") { stored.navHideOnScroll != before }
+        assertEquals(position, stored.behavior.tabBarPosition)
     }
 
     /** 1.8.4 review: with only "Tabs on a tablet" changed (not a Look key), Reset lists it and puts it back. */
     @Test fun resetPutsBackTabsOnATablet() {
         show(wide = true)
-        chip(bar, "Tabs on a tablet", "At the bottom")
-        await("tab_bar_position") { stored.behavior.tabBarPosition == TabBarPosition.BOTTOM }
-        assertTrue(rowNode(bar, "Tabs on a tablet").config[SettingsRowChanged])
+        val d = container.settings.officialDefaults()
+        val position = stored.behavior.tabBarPosition
+        tap(bar, compactTitle)
+        await("tablet changed") { stored.navHideOnScroll != d.navHideOnScroll }
         compose.onNodeWithTag(SettingsTags.PAGE_MORE).performClick()
         compose.onNodeWithTag(SettingsTags.RESET_ITEM).performClick()
         val listed = compose.onAllNodes(hasTestTag(SettingsTags.RESET_CHANGE)).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].joinToString { t -> t.text } }
-        assertEquals(listOf("Tabs on a tablet: ${TabBarPosition.BOTTOM.label} → ${TabBarPosition.SIDE.label}"), listed)
+        assertEquals(1, listed.size)
+        assertTrue(listed.single().startsWith("Compact on scroll:"))
         compose.onNodeWithTag(SettingsTags.RESET_CONFIRM).performClick()
-        await("the reset") { stored.behavior.tabBarPosition == TabBarPosition.SIDE }
+        await("tablet reset") { stored.navHideOnScroll == d.navHideOnScroll }
+        assertEquals(position, stored.behavior.tabBarPosition)
     }
 
     /** nav_tabs, tab_names, start_tab: the tabs' list works as it did (tick, move, rename), with "Open Prism on" under it. */
     @Test fun theTabsListStillTicksMovesAndRenames() {
         show()
-        assertEquals(listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.SEARCH, NavTab.REPLAY), stored.navTabs)
-        // Tick one more tab (the checkbox is named after its tab).
-        compose.onNode(hasContentDescription("Downloads") and androidx.compose.ui.test.isToggleable()).performClick()
-        await("nav_tabs: one more") { stored.navTabs.last() == NavTab.DOWNLOADS && stored.navTabs.size == 5 }
-        // Move the first one down (1.8.4 §2.8: the row's arrows went; its grip's TalkBack move does it).
-        compose.reorderAction(tr(R.string.drag, NavTab.HOME.label), tr(R.string.move_down))
-        await("nav_tabs: moved") { stored.navTabs.take(2) == listOf(NavTab.LIBRARY, NavTab.HOME) }
-        // Rename: a tap on a tab's name still opens its dialog (the action is there, named), and the list shows a
-        // tab's own name with its usual one under it. (The dialog itself isn't worked here: with it open Compose is
-        // never idle under Robolectric, on the old page as well; it is the old page's dialog, unchanged.)
-        compose.onNode(androidx.compose.ui.test.SemanticsMatcher("its name, tapped to rename") {
-            it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == "Rename Library"
-        }).assertExists()
+        assertEquals(listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.PODCASTS, NavTab.SEARCH), stored.navTabs)
+        compose.onNode(hasText(NavTab.REPLAY.label) and androidx.compose.ui.test.hasAnyAncestor(hasTestTag(listTag))).performClick()
+        await("third destination") { stored.navTabs == listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.REPLAY, NavTab.SEARCH) }
+        compose.onNode(hasContentDescription(tr(R.string.rename_2, NavTab.LIBRARY.label))).assertExists()
         container.settings.setTabName(NavTab.LIBRARY, "Shelf")
         await("tab_names") { stored.tabNames[NavTab.LIBRARY] == "Shelf" }
         compose.onNode(hasText("Shelf") and androidx.compose.ui.test.hasAnyAncestor(hasTestTag(listTag)), useUnmergedTree = true).assertExists()
-        compose.onNode(hasText("Library") and androidx.compose.ui.test.hasAnyAncestor(hasTestTag(listTag)), useUnmergedTree = true).assertExists()
-        // Open Prism on: one of the tabs in the bar, by the name it has now.
         chip(tabs, "Open Prism on", "Shelf")
         await("start_tab") { stored.startTab == NavTab.LIBRARY }
         assertEquals("Shelf", valueOf(rowNode(tabs, "Open Prism on")))
@@ -184,19 +141,6 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
 
     @Test fun miniPlayerRowsChangeWhatIsStored() {
         show()
-        // #601 (1.8.9): slightly larger cover on Card style only.
-        assertFalse(stored.view.miniLargeCover)
-        tap(mini, "Larger cover")
-        await("mini_large_cover") { stored.view.miniLargeCover }
-        tap(mini, "Larger cover")
-        await("mini_large_cover off") { !stored.view.miniLargeCover }
-        chip(mini, "Style", "Slim")
-        await("mini_player_style") { stored.miniPlayerStyle == MiniPlayerStyle.SLIM }
-        assertTrue("Larger cover is Card-only", rowNames().none { it.endsWith("Larger cover") })
-        assertFalse(stored.miniPlayerJoined)
-        tap(mini, "Joined to the tab bar")
-        await("mini_player_joined") { stored.miniPlayerJoined }
-        // §2.5: the three button switches are show chips; each still writes its own stored value.
         assertEquals(Triple(false, true, true), Triple(stored.miniPrevButton, stored.view.miniPlayButton, stored.miniSkipButtons))
         chip(mini, "Mini player buttons", "Previous")
         await("mini_prev_button") { stored.miniPrevButton }
@@ -205,46 +149,17 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
         chip(mini, "Mini player buttons", "Next")
         await("mini_skip_buttons") { !stored.miniSkipButtons }
         assertEquals("Previous", valueOf(rowNode(mini, "Mini player buttons")))
-        // mini_progress_color, then mini_progress with what shows under each choice.
-        chip(mini, "Mini player progress color", "Accent")
-        await("mini_progress_color") { stored.view.miniProgressColor == ScrubberColor.ACCENT }
-        assertTrue(rowNames().none { it.endsWith("Fill strength") })
-        // #601 (1.8.8.5): the card in the cover's color, with Line too; its strength is Fill strength's.
-        assertFalse(stored.view.miniCoverColor)
-        tap(mini, "Tint with the cover's color")
-        await("mini_cover_color") { stored.view.miniCoverColor }
-        assertTrue("Fill strength with the cover's color", rowNames().any { it.endsWith("Fill strength") })
-        assertBudgets()
-        tap(mini, "Tint with the cover's color")
-        await("mini_cover_color off") { !stored.view.miniCoverColor }
-        assertTrue(rowNames().none { it.endsWith("Fill strength") })
-        chip(mini, "Progress", "Fill")
-        await("mini_progress") { stored.miniProgress == MiniProgress.FILL }
-        slide(mini, "Fill strength", 0.5f)
-        await("mini_fill_strength") { kotlin.math.abs(stored.view.miniFillStrength - 0.5f) < 0.01f }
-        assertEquals("50%", valueOf(rowNode(mini, "Fill strength")))
-        assertBudgets()
-        chip(mini, "Progress", "None")
-        await("mini_progress none") { stored.miniProgress == MiniProgress.NONE }
-        assertTrue("no color for no progress", rowNames().none { it.endsWith("Fill strength") || it.endsWith("Mini player progress color") })
+        assertEquals(expected, rowNames())
     }
 
     @Test fun pagesRowsChangeWhatIsStored() {
         show()
-        chip(pages, "Spacing", "Compact")
-        await("ui_density") { stored.uiDensity == UiDensity.COMPACT }
-        chip(pages, "Page titles", "Small")
-        await("title_size") { stored.titleSize == TitleSize.SMALL }
-        chip(pages, "Album & playlist cards", "Large")
-        await("card_size") { stored.cardSize == CardSize.LARGE }
-        // §2.5: hide_status_bar + hide_status_bar_player are one choice.
         chip(pages, "Status bar", "Hidden on the player")
         await("hide_status_bar_player") { !stored.hideStatusBar && stored.hideStatusBarPlayer }
         assertEquals("Hidden on the player", valueOf(rowNode(pages, "Status bar")))
         chip(pages, "Status bar", "Hidden everywhere")
         await("hide_status_bar") { stored.hideStatusBar }
-        assertTrue("the player's own choice is kept under it, as the old switches kept it", stored.hideStatusBarPlayer)
-        assertEquals("Hidden everywhere", valueOf(rowNode(pages, "Status bar")))
+        assertTrue(stored.hideStatusBarPlayer)
         chip(pages, "Status bar", "Shown")
         await("shown") { !stored.hideStatusBar && !stored.hideStatusBarPlayer }
     }
@@ -264,21 +179,22 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
     }
 
     @Test fun resetThisPageListsTheChangesAndPutsThemBack() {
-        container.settings.setNavStyle(NavBarStyle.DOCKED)
-        container.settings.setMiniPrevButton(true)
+        val d = container.settings.officialDefaults()
+        container.settings.setNavHideOnScroll(!d.navHideOnScroll)
+        container.settings.setMiniPrevButton(!d.miniPrevButton)
         container.settings.setHideStatusBarPlayer(true)
-        await("the changes") { stored.navStyle == NavBarStyle.DOCKED && stored.miniPrevButton && stored.hideStatusBarPlayer }
+        await("the changes") { stored.navHideOnScroll != d.navHideOnScroll && stored.miniPrevButton != d.miniPrevButton && stored.hideStatusBarPlayer }
         show()
         compose.onNodeWithTag(SettingsTags.PAGE_MORE).performClick()
         compose.onNodeWithTag(SettingsTags.RESET_ITEM).performClick()
         val listed = compose.onAllNodes(hasTestTag(SettingsTags.RESET_CHANGE)).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].joinToString { t -> t.text } }
-        assertEquals(
-            listOf("Navigation bar: Docked → Floating","Mini player buttons: Previous · Play/pause · Next → Play/pause · Next", "Status bar: Hidden on the player → Shown"),
-            listed,
-        )
+        assertEquals(3, listed.size)
+        assertTrue(listed.any { it.startsWith("Compact on scroll:") })
+        assertTrue(listed.any { it.startsWith("Mini player buttons:") })
+        assertTrue(listed.any { it.startsWith("Status bar:") })
         compose.onNodeWithTag(SettingsTags.RESET_CONFIRM).performClick()
-        await("the reset") { stored.navStyle == NavBarStyle.FLOATING && !stored.miniPrevButton && !stored.hideStatusBarPlayer }
-        assertEquals("Floating", valueOf(rowNode(bar, "Style")))
+        await("the reset") { stored.navHideOnScroll == d.navHideOnScroll && stored.miniPrevButton == d.miniPrevButton && stored.hideStatusBarPlayer == d.hideStatusBarPlayer }
+        assertEquals(expected, rowNames())
     }
 
     // ------------------------------------------------------------------ Search and old links
@@ -288,24 +204,14 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
         val index = SettingsPageId.TABS_MINI_PLAYER.index
         val missing = groups().flatMap { g -> g.rows.filter { typeOf(it) != listTag }.map { g.title to titleOf(it) } }
             .filter { (g, t) -> index.none { it.group == g && (it.title == t || it.shown == t) } }
-        assertTrue("rows without a search line in their group: $missing", missing.isEmpty())
-        assertTrue("the tabs' list is found as Tabs", index.any { it.group == tabs && it.title == tabs })
-        val drawn = groups().map { it.title }.toSet()
-        assertTrue(index.filter { it.group !in drawn }.map { it.title }.toString(), index.all { it.group in drawn })
-        // The old Screen group's two switches are Pages' Status bar now.
+        assertTrue("missing $missing", missing.isEmpty())
+        assertTrue(index.any { it.group == tabs && it.title == tabs })
+        assertTrue(index.all { it.group in groups().map { g -> g.title } })
         assertEquals("Pages", SettingsPageId.TABS_MINI_PLAYER.oldGroups["Screen"])
-        // The old names still find the merged rows, and say where they are now.
         fun found(q: String) = com.prism.music.ui.screens.SettingsIndex.search(q).filter { it.page == SettingsPageId.TABS_MINI_PLAYER }.map { it.shown }
-        assertTrue(found("hide the status bar").toString(), "Status bar" in found("hide the status bar"))
-        assertTrue(found("previous button").toString(), "Mini player buttons: Previous" in found("previous button"))
-        assertTrue("Mini player progress color" in found("progress bar color"))
-        // Rows that only show under another choice say what to pick first.
-        val color = index.first { it.shown == "Mini player progress color" }
-        assertTrue(color.needs != null && color.needs!!.on(stored) && !color.needs!!.on(stored.copy(miniProgress = MiniProgress.NONE)))
-        val fill = index.first { it.title == "Fill strength" }
-        assertTrue(fill.needs != null && !fill.needs!!.on(stored) && fill.needs!!.on(stored.copy(miniProgress = MiniProgress.FILL)))
-        val joined = index.first { it.title == "Joined to the tab bar" }
-        assertTrue(joined.needs != null && joined.needs!!.on(stored) && !joined.needs!!.on(stored.copy(navStyle = NavBarStyle.DOCKED)))
+        assertTrue("Status bar" in found("hide the status bar"))
+        assertTrue("Mini player buttons: Previous" in found("previous button"))
+        assertFalse(index.any { it.title == "Height" || it.title == "Mini player progress color" })
     }
 
     // ------------------------------------------------------------------ Drawn

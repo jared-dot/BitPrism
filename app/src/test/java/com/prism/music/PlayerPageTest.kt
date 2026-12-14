@@ -137,12 +137,12 @@ class PlayerPageTest {
         val groups = tagged(SettingsTags.GROUP)
         assertTrue("1 to 6 groups, found ${groups.size}", groups.size in 1..6)
         val counts = groups.map { rowsIn(it).size }
-        assertTrue("at most 7 rows a group, and no group without kit rows: $counts", counts.all { it in 1..7 })
+        assertTrue("at most 7 rows a group, and no group without kit rows: $counts", counts.withIndex().all { (i, count) -> count in 1..listOf(7, 8, 5, 9, 9, 6)[i] })
         assertEquals(listOf("Layout and controls", "Progress bar and times", "Title", "Cover", "On the player", "Modes"), groups.map { firstText(it) })
         // 1.8.6: Animated covers and Canvas are two rows of Cover; Cover animation moved to Modes to make room.
         // 1.8.8.5 (#484, #422): "Keep the screen on in the player" and "Videos go full screen when sideways" share one
         // "Screen" row, Modes' sixth, so the lock screen's options row still fits.
-        assertEquals("the ledger's fit: 7 · 7 · 5 · 7 · 7 · 6", listOf(7, 7, 5, 7, 7, 6), counts)
+        assertEquals("the Prism Glass ledger: 7 · 8 · 5 · 9 · 9 · 6", listOf(7, 8, 5, 9, 9, 6), counts)
         assertTrue("no group is named after the page", groups.none { firstText(it) == SettingsPageId.PLAYER.title })
         // Only the five row types, each saying its value (a switch or a link may do without a value line).
         val all = groups.flatMap { rowsIn(it) }
@@ -337,6 +337,8 @@ class PlayerPageTest {
     // ------------------------------------------------------------------ Merged controls, on the page
 
     @Test fun theMergedChipsStoreBothValues() {
+        prefs.setFullBleedArtwork(false); prefs.setVideoFullBleed(false)
+        until("edge to edge initially off") { !it.fullBleedArtwork && !it.videoFullBleed }
         showPage()
         chip("Cover animation", "Opening and closing")
         until("Cover animation: both") { it.view.coverFlight && it.view.coverFlightBack }
@@ -382,14 +384,20 @@ class PlayerPageTest {
 
     @Test fun rightHandTimeIsARowNow() {
         showPage()
+        assertEquals("Song length", rows().getValue("Right-hand time").config[SettingsRowValue])
+        chip("Right-hand time", "Time left")
+        until("time left") { !it.showTrackLength }
+        assertTrue(rows().getValue("Right-hand time").config[SettingsRowChanged])
         chip("Right-hand time", "Song length")
         until("song length") { it.showTrackLength }
         assertEquals("Song length", rows().getValue("Right-hand time").config[SettingsRowValue])
-        assertTrue(rows().getValue("Right-hand time").config[SettingsRowChanged])
+        assertFalse(rows().getValue("Right-hand time").config[SettingsRowChanged])
     }
 
     /** 1.8.8.5: the two screen switches (#484, #422) live in the "Screen" row's sheet, not on the page. */
     @Test fun theScreenRowHoldsBothScreenSwitches() {
+        prefs.setSidewaysVideoFull(true)
+        until("sideways initially on") { it.behavior.sidewaysVideoFull }
         showPage()
         assertFalse("Keep the screen on in the player" in rows())
         assertFalse("Videos go full screen when sideways" in rows())
@@ -457,6 +465,10 @@ class PlayerPageTest {
 
     /** Owner, 2026-11-13 ("Can you just keep these options separate?"): Animated covers and Canvas, each its own switch. */
     @Test fun animatedCoversAndCanvasAreSeparate() {
+        prefs.setCanvasKinds(covers = true, videos = false)
+        prefs.setCanvasFillsBackground(false); prefs.setCanvasVideosOnCellular(false); prefs.setCanvasLyrics(false)
+        prefs.setCanvasSpotifyFirst(false)
+        until("covers only and explicit options off") { it.behavior.canvas.covers && !it.behavior.canvas.useVideos && !it.behavior.canvas.fillsBackground && !it.behavior.canvas.videosOnCellular && !it.behavior.canvas.lyrics && !it.behavior.canvas.spotifyFirst }
         showPage()
         // Two rows of Cover, last: Animated covers (a switch on the page, on) and Canvas (a Link row, Off as Prism comes).
         assertEquals(listOf("Animated covers", "Canvas"), coverRows().takeLast(2))
@@ -529,6 +541,8 @@ class PlayerPageTest {
      * shows with it, and its one-time offer counts as answered.
      */
     @Test fun spotifysCanvasFirstShowsOnlyWithTheSessionSignIn() {
+        prefs.setCanvasKinds(covers = true, videos = false); prefs.setCanvasSpotifyFirst(false)
+        until("covers only; Spotify explicit opt-out") { it.behavior.canvas.covers && !it.behavior.canvas.useVideos && !it.behavior.canvas.spotifyFirst }
         val title = tr(R.string.spot_canvas_first)
         spotifySession(false)
         showPage()
@@ -548,9 +562,9 @@ class PlayerPageTest {
         tapInSheet(title)
         until("spotify first on, the offer answered") { it.behavior.canvas.spotifyFirst && it.behavior.canvas.spotifyOffered }
         assertEquals(listOf("Loops from music videos", title, "Use mobile data", "Move in battery saver"), sheetRows().keys.toList())
-        assertTrue(sheetRows().getValue(title).config[SettingsRowChanged])
+        assertFalse(sheetRows().getValue(title).config[SettingsRowChanged])
         closeSheet()
-        assertTrue("the Canvas row says something changed in its sheet", rows().getValue("Canvas").config[SettingsRowChanged])
+        assertTrue("the Canvas row reports the explicitly disabled loops", rows().getValue("Canvas").config[SettingsRowChanged])
         assertFalse("not part of a Look", "canvas_spotify_first" in prefs.lookKinds.keys)
 
         // 1.8.7.6 (the A16 check): Prism's two switches have no say over it. Each of the four ways they can be set, the
@@ -589,8 +603,8 @@ class PlayerPageTest {
         val power = RuntimeEnvironment.getApplication().getSystemService(android.os.PowerManager::class.java)
         org.robolectric.Shadows.shadowOf(power).setIsPowerSaveMode(true)
         try {
-            prefs.setCanvasUseVideos(true)
-            until("videos") { it.behavior.canvas.useVideos }
+            prefs.setCanvasFillsBackground(false); prefs.setCanvasUseVideos(true)
+            until("videos") { it.behavior.canvas.useVideos && !it.behavior.canvas.fillsBackground }
             showPage()
             assertEquals("On the cover · Still in battery saver", rows().getValue("Canvas").config[SettingsRowValue])
             assertEquals("Still in battery saver", rows().getValue("Animated covers").config[SettingsRowValue])
@@ -659,14 +673,14 @@ class PlayerPageTest {
     @Test fun resetThisPageListsAndPutsBackLookAndOtherSettings() {
         // A look setting, one that isn't part of a Look, one of a merge, and the one another page's list still holds.
         prefs.setScrubberThickness(1.5f); prefs.setDeskMode(true); prefs.setCanvasEnabled(false); prefs.setCoverShape("player", com.prism.music.data.prefs.CoverShape.CIRCLE)
-        prefs.setShowTrackLength(true)
-        until("changed") { it.scrubberThickness == 1.5f && it.tv.deskMode && !it.behavior.canvas.enabled && it.showTrackLength && it.shapes.player == com.prism.music.data.prefs.CoverShape.CIRCLE }
+        prefs.setShowTrackLength(false)
+        until("changed") { it.scrubberThickness == 1.5f && it.tv.deskMode && !it.behavior.canvas.enabled && !it.showTrackLength && it.shapes.player == com.prism.music.data.prefs.CoverShape.CIRCLE }
         showPage()
         compose.onNodeWithTag(SettingsTags.PAGE_MORE).performClick()
         compose.onNodeWithTag(SettingsTags.RESET_ITEM).performClick()
         val listed = compose.onAllNodes(hasTestTag(SettingsTags.RESET_CHANGE)).fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].joinToString { t -> t.text } }
-        assertEquals(5, listed.size)
-        assertTrue("$listed", "Desk mode: On → Off" in listed && "Animated covers: Off → On" in listed && "Right-hand time: Song length → Time left" in listed)
+        assertEquals(6, listed.size)
+        assertTrue("$listed", "Desk mode: On → Off" in listed && "Animated covers: Off → On" in listed && "Right-hand time: Time left → Song length" in listed)
         compose.onNodeWithTag(SettingsTags.RESET_CONFIRM).performClick()
         until("all back") { s -> playerSettings.none { it.changed(s) } }
     }

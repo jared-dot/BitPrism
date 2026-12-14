@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">篩選目前資料庫分頁</string>
+    <string name="pg_library_categories">資料庫類別</string>
+    <string name="pg_reset_category_order">重設類別順序</string>
+    <string name="pg_search_and_filters">搜尋與篩選</string>
+    <string name="pg_accent_preset">強調色預設</string>
+</resources>

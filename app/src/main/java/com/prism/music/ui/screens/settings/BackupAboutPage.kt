@@ -180,7 +180,7 @@ internal fun BackupAboutContent(
         // "Your data stays here" was a row that did nothing: its words are the group's ⓘ (§2.7).
         group(tr(R.string.about_3), info = tr(R.string.about_data_info)) {
             Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-                com.prism.music.ui.theme.PrismGlassMark(Modifier.size(76.dp), "Prism Glass")
+                com.prism.music.ui.theme.PrismGlassMark(Modifier.size(76.dp).testTag("backupAbout:brand"), "Prism Glass")
             }
             // 1.8.7.6 Support Prism (plan-1.8.7.6 §4.1 S1–S3): Ko-fi opens in the browser, Prism never contacts it; the
             // switch is the listener's word (nothing checks it) and turns every ask off; the names are shipped in the app.
@@ -319,6 +319,7 @@ val backupAboutIndex: List<SettingEntry> by lazy {
     listOf(
         SettingEntry(page, backup, tr(R.string.back_up), tr(R.string.backup_export_save_move_new_phone)),
         SettingEntry(page, backup, tr(R.string.restore_from_a_backup), tr(R.string.import_move_new_phone)),
+        SettingEntry(page, backup, "Reset to Prism Glass defaults", tr(R.string.reset_look_layout_to_defaults)),
         SettingEntry(page, updates, "Manual releases", "version update GitHub"),
         SettingEntry(page, about, "Prism Glass", "Jared Alasa-as Apple Music design"),
         SettingEntry(page, about, tr(R.string.support_prism), KOFI + " " + tr(R.string.support_prism_keywords)),

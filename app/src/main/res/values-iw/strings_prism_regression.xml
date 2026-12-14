@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">סינון לשונית הספרייה הנוכחית</string>
+    <string name="pg_library_categories">קטגוריות הספרייה</string>
+    <string name="pg_reset_category_order">איפוס סדר הקטגוריות</string>
+    <string name="pg_search_and_filters">חיפוש ומסננים</string>
+    <string name="pg_accent_preset">הגדרה מוכנה של צבע הדגשה</string>
+</resources>
