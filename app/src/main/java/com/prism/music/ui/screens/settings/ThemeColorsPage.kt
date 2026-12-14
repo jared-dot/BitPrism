@@ -264,7 +264,7 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
             var icon by remember { mutableStateOf(com.prism.music.ui.theme.AppIcons.current(context)) }
             val choices = listOf(com.prism.music.ui.theme.AppIcon.CLASSIC, com.prism.music.ui.theme.AppIcon.MIDNIGHT,
                 com.prism.music.ui.theme.AppIcon.SPECTRUM) + if (Build.VERSION.SDK_INT >= 33) listOf(com.prism.music.ui.theme.AppIcon.SOLID) else emptyList()
-            ChoiceRow(tr(R.string.app_icon), choices, icon, { it.label }, info = "System adaptive follows the launcher's themed icon setting.") {
+            ChoiceRow(tr(R.string.app_icon), choices, icon, { it.label }, info = tr(R.string.pg_theme_1)) {
                 com.prism.music.ui.theme.AppIcons.set(context, it); icon = it
             }
         }
@@ -299,14 +299,14 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
             when (s.colorSource) {
                 ColorSource.CUSTOM -> {
                     val presets = listOf(
-                        Triple("Music Red", 0xFFFA435C.toInt(), 0xFFD92345.toInt()), Triple("Pink", 0xFFFF649A.toInt(), 0xFFCF3278.toInt()),
-                        Triple("Orange", 0xFFFF963B.toInt(), 0xFFB85A13.toInt()), Triple("Yellow", 0xFFFFD65A.toInt(), 0xFF8E6900.toInt()),
-                        Triple("Green", 0xFF62D783.toInt(), 0xFF19773C.toInt()), Triple("Mint", 0xFF64DFC5.toInt(), 0xFF087A65.toInt()),
-                        Triple("Teal", 0xFF48D0D2.toInt(), 0xFF08757D.toInt()), Triple("Cyan", 0xFF65D7FF.toInt(), 0xFF096C96.toInt()),
-                        Triple("Blue", 0xFF70A8FF.toInt(), 0xFF245EBD.toInt()), Triple("Indigo", 0xFF9898FF.toInt(), 0xFF4D42B5.toInt()),
-                        Triple("Purple", 0xFFC297FF.toInt(), 0xFF773BC1.toInt()), Triple("Graphite", 0xFFBFC3CC.toInt(), 0xFF555A63.toInt()),
+                        Triple(tr(R.string.pg_theme_2), 0xFFFA435C.toInt(), 0xFFD92345.toInt()), Triple(tr(R.string.pg_theme_3), 0xFFFF649A.toInt(), 0xFFCF3278.toInt()),
+                        Triple(tr(R.string.pg_theme_4), 0xFFFF963B.toInt(), 0xFFB85A13.toInt()), Triple(tr(R.string.pg_theme_5), 0xFFFFD65A.toInt(), 0xFF8E6900.toInt()),
+                        Triple(tr(R.string.pg_theme_6), 0xFF62D783.toInt(), 0xFF19773C.toInt()), Triple(tr(R.string.pg_theme_7), 0xFF64DFC5.toInt(), 0xFF087A65.toInt()),
+                        Triple(tr(R.string.pg_theme_8), 0xFF48D0D2.toInt(), 0xFF08757D.toInt()), Triple(tr(R.string.pg_theme_9), 0xFF65D7FF.toInt(), 0xFF096C96.toInt()),
+                        Triple(tr(R.string.pg_theme_10), 0xFF70A8FF.toInt(), 0xFF245EBD.toInt()), Triple(tr(R.string.pg_theme_11), 0xFF9898FF.toInt(), 0xFF4D42B5.toInt()),
+                        Triple(tr(R.string.pg_theme_12), 0xFFC297FF.toInt(), 0xFF773BC1.toInt()), Triple(tr(R.string.pg_theme_13), 0xFFBFC3CC.toInt(), 0xFF555A63.toInt()),
                     )
-                    val current = presets.firstOrNull { it.second == s.accent && it.third == s.accentLight } ?: Triple("Custom", s.accent, s.accentLight)
+                    val current = presets.firstOrNull { it.second == s.accent && it.third == s.accentLight } ?: Triple(tr(R.string.pg_theme_14), s.accent, s.accentLight)
                     PickListRow(tr(R.string.pg_accent_preset), presets, current, { it.first }) { prefs.setAccentPreset(it.second, it.third) }
                     PickRow(
                         tr(R.string.accent_color), ColorMath.toHex(s.accent), changed = s.accent != d.accent, showValue = false,
@@ -347,40 +347,40 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
             }
         }
 
-        group("Accessibility") {
+        group(tr(R.string.pg_theme_15)) {
             ChoiceRow(tr(R.string.text_contrast), ContrastLevel.entries, s.contrast, { it.label }, changed = s.contrast != d.contrast) { prefs.setContrast(it) }
         }
 
-        group("Menu glass") {
-            SliderRow("Menu tint", s.menuTint, .1f..1f, ::glassSliderText, changed = s.menuTint != d.menuTint) { prefs.setMenuTint(it) }
-            SliderRow("Menu blur", s.menuBlur, 0f..30f, { tr(R.string.dp, it.roundToInt()) }, changed = s.menuBlur != d.menuBlur) { prefs.setMenuBlur(it) }
+        group(tr(R.string.pg_theme_16)) {
+            SliderRow(tr(R.string.pg_theme_17), s.menuTint, .1f..1f, ::glassSliderText, changed = s.menuTint != d.menuTint) { prefs.setMenuTint(it) }
+            SliderRow(tr(R.string.pg_theme_18), s.menuBlur, 0f..30f, { tr(R.string.dp, it.roundToInt()) }, changed = s.menuBlur != d.menuBlur) { prefs.setMenuBlur(it) }
         }
         group(tr(R.string.glass)) {
             ChoiceRow(tr(R.string.glass), GlassChoice.entries, com.prism.music.ui.screens.LookChoices.glass(s), { it.label },
                 changed = com.prism.music.ui.screens.LookChoices.glass(s) != com.prism.music.ui.screens.LookChoices.glass(d)) {
                 com.prism.music.ui.screens.LookChoices.setGlass(prefs, it)
             }
-            SliderRow("Glass tint", s.view.glass.frost, GlassLook.FROST_RANGE, ::glassSliderText,
+            SliderRow(tr(R.string.pg_theme_19), s.view.glass.frost, GlassLook.FROST_RANGE, ::glassSliderText,
                 changed = s.view.glass.frost != d.view.glass.frost,
                 defaultValue = GlassDefaults.TINT,
-                info = "Relative strength of the native glass tint.") { prefs.setGlassFrost(glassSnap(it)) }
-            SliderRow("Glass blur", s.view.glass.blur, GlassLook.BLUR_RANGE, ::glassSliderText,
+                info = tr(R.string.pg_theme_20)) { prefs.setGlassFrost(glassSnap(it)) }
+            SliderRow(tr(R.string.pg_theme_21), s.view.glass.blur, GlassLook.BLUR_RANGE, ::glassSliderText,
                 changed = s.view.glass.blur != d.view.glass.blur,
                 defaultValue = GlassDefaults.BLUR,
-                info = "0% applies no additional blur; refraction and tint remain active.") { prefs.setGlassBlur(it) }
-            SliderRow("Glass color wash", s.view.glass.wash, 0f..1f, ::glassSliderText,
+                info = tr(R.string.pg_theme_22)) { prefs.setGlassBlur(it) }
+            SliderRow(tr(R.string.pg_theme_23), s.view.glass.wash, 0f..1f, ::glassSliderText,
                 changed = s.view.glass.wash != d.view.glass.wash,
                 defaultValue = GlassDefaults.WASH,
-                info = "Adds a soft neutral veil, especially over black backgrounds, without changing artwork colors.") { prefs.setGlassWash(it) }
-            SliderRow("Glass highlights", s.view.glass.highlights, 0f..1f, ::glassSliderText,
+                info = tr(R.string.pg_theme_24)) { prefs.setGlassWash(it) }
+            SliderRow(tr(R.string.pg_theme_25), s.view.glass.highlights, 0f..1f, ::glassSliderText,
                 changed = s.view.glass.highlights != d.view.glass.highlights,
                 defaultValue = GlassDefaults.HIGHLIGHTS,
-                info = "Adjusts directional reflections, not a hard perimeter border.") { prefs.setGlassHighlights(it) }
-            SliderRow("Glass shadow", s.view.glass.shadow, 0f..1f, ::glassSliderText,
+                info = tr(R.string.pg_theme_26)) { prefs.setGlassHighlights(it) }
+            SliderRow(tr(R.string.pg_theme_27), s.view.glass.shadow, 0f..1f, ::glassSliderText,
                 changed = s.view.glass.shadow != d.view.glass.shadow,
                 defaultValue = GlassDefaults.SHADOW,
-                info = "Soft external shadow around floating glass. Independent of blur and optical edge lighting.") { prefs.setGlassShadow(it) }
-            LinkRow("Reset glass to defaults", action = true) { prefs.resetGlassDefaults() }
+                info = tr(R.string.pg_theme_28)) { prefs.setGlassShadow(it) }
+            LinkRow(tr(R.string.pg_theme_29), action = true) { prefs.resetGlassDefaults() }
         }
 
         // Only while a Prism widget is on the home screen: each opens its own settings (the same screen as holding it).
@@ -547,7 +547,7 @@ val themeColorsOldGroups: Map<String, String> by lazy {
         tr(R.string.theme) to motion, tr(R.string.motion) to motion,
         tr(R.string.spectrum) to tr(R.string.accent),
         tr(R.string.accent_color) to tr(R.string.accent),
-        tr(R.string.text_contrast) to "Accessibility",
+        tr(R.string.text_contrast) to tr(R.string.pg_theme_15),
         tr(R.string.the_light) to tr(R.string.accent), tr(R.string.pages) to tr(R.string.accent),
         tr(R.string.page_background) to tr(R.string.accent), tr(R.string.artist_album_pages) to tr(R.string.accent),
         tr(R.string.backgrounds) to tr(R.string.glass),
@@ -573,13 +573,13 @@ val themeColorsIndex: List<SettingEntry> by lazy {
         SettingEntry(page, accent, tr(R.string.which_of_its_colors), tr(R.string.song_cover_vibrant_muted_dominant_swatch), needs = cover),
         SettingEntry(page, accent, tr(R.string.always_colorful), needs = cover),
         SettingEntry(page, accent, tr(R.string.between_songs), needs = cover),
-        SettingEntry(page, "Accessibility", tr(R.string.text_contrast), tr(R.string.high_contrast_accessibility_readability_legible)),
-        SettingEntry(page, "Menu glass", "Menu tint"), SettingEntry(page, "Menu glass", "Menu blur"),
+        SettingEntry(page, tr(R.string.pg_theme_15), tr(R.string.text_contrast), tr(R.string.high_contrast_accessibility_readability_legible)),
+        SettingEntry(page, tr(R.string.pg_theme_16), tr(R.string.pg_theme_17)), SettingEntry(page, tr(R.string.pg_theme_16), tr(R.string.pg_theme_18)),
         SettingEntry(page, glass, tr(R.string.glass), tr(R.string.liquid_glass) + " " + tr(R.string.frosted_glass)),
-        SettingEntry(page, glass, "Glass tint", tr(R.string.glass_frost)),
-        SettingEntry(page, glass, "Glass blur", tr(R.string.glass_blur)),
-        SettingEntry(page, glass, "Glass color wash"), SettingEntry(page, glass, "Glass highlights"), SettingEntry(page, glass, "Glass shadow"),
-        SettingEntry(page, glass, "Reset glass to defaults"),
+        SettingEntry(page, glass, tr(R.string.pg_theme_19), tr(R.string.glass_frost)),
+        SettingEntry(page, glass, tr(R.string.pg_theme_21), tr(R.string.glass_blur)),
+        SettingEntry(page, glass, tr(R.string.pg_theme_23)), SettingEntry(page, glass, tr(R.string.pg_theme_25)), SettingEntry(page, glass, tr(R.string.pg_theme_27)),
+        SettingEntry(page, glass, tr(R.string.pg_theme_29)),
         SettingEntry(page, tr(R.string.home_screen_widgets), tr(R.string.home_screen_widgets), tr(R.string.widget_background_transparent_see_through_color)),
     )
 }

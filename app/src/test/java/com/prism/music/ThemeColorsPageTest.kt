@@ -329,7 +329,10 @@ class ThemeColorsPageTest : ThemeLooksPageHarness() {
         assertEquals(listOf("Which of its colors", "Always colorful", "Between songs"), titles(d.copy(artworkSwatch = ArtworkSwatch.MUTED, artworkVivid = !d.artworkVivid, artworkChange = ArtworkChange.SLOW)))
         assertEquals(listOf("Text contrast"), titles(d.copy(contrast = ContrastLevel.HIGH)))
         assertEquals(listOf("Glass"), titles(d.copy(liquidGlass = false, frostedGlass = true)))
-        val glass = d.view.glass.copy(blur = .5f, frost = .5f, wash = .6f, highlights = .5f, shadow = .6f)
+        fun different(value: Float) = if (value == .5f) .6f else .5f
+        val original = d.view.glass
+        val glass = original.copy(blur = different(original.blur), frost = different(original.frost),
+            wash = different(original.wash), highlights = different(original.highlights), shadow = different(original.shadow))
         assertEquals(5, titles(d.copy(view = d.view.copy(glass = glass))).size)
         assertEquals(emptyList<String>(), titles(d.copy(backdrops = mapOf("PLAYER" to "SILK"))))
     }
