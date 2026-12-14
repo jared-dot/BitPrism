@@ -45,6 +45,9 @@ jobs:
           test -f "$root/settings.gradle.kts"
           test -f "$root/gradle/wrapper/gradle-wrapper.jar"
           echo "SOURCE_DIR=$root" >> "$GITHUB_ENV"
+          version=$(sed -n 's/^[[:space:]]*versionName = "\([0-9][0-9.]*\)"[[:space:]]*$/\1/p' "$root/app/build.gradle.kts")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '::error::Invalid application version'; exit 1; }
+          echo "PRISM_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -123,7 +126,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Prism-Glass-regression-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: Prism-Glass-v${{ env.PRISM_VERSION }}-regression-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/prism-regression/
             app/build/test-results/
@@ -225,9 +228,9 @@ jobs:
             [[ "$actual" == "$expected" ]] || { echo '::error::APK signer does not match persistent key'; exit 1; }
           fi
           if [[ "$SIGNING_MODE" == test ]]; then
-            filename=Prism-Glass-test.apk
+            filename="Prism-Glass-v${PRISM_VERSION}-test.apk"
           else
-            filename=Prism-Glass.apk
+            filename="Prism-Glass-v${PRISM_VERSION}.apk"
           fi
           cp "${apks[0]}" "$RUNNER_TEMP/prism-glass-apk/$filename"
 
@@ -240,7 +243,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Prism-Glass-assembly-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: Prism-Glass-v${{ env.PRISM_VERSION }}-assembly-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/prism-regression/assemble.log
             ${{ runner.temp }}/prism-regression/apk-signing.log
@@ -250,7 +253,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Prism-Glass-${{ env.SIGNING_MODE }}-APK-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: Prism-Glass-v${{ env.PRISM_VERSION }}-${{ env.SIGNING_MODE }}-APK-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/prism-glass-apk/*.apk
           if-no-files-found: error
           retention-days: 30

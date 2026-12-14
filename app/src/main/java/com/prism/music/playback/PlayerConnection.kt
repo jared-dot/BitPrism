@@ -314,7 +314,7 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
         val song = player?.currentMediaItem?.toSong() ?: return
         val key = songAdjustments.key(song) ?: return
         if (expectedKey != null && key != expectedKey) return
-        if (service?.adjustmentTransitionBusy() == true) return
+        if (c.cast.casting || service?.adjustmentTransitionBusy() == true) return
         val next = change(songAdjustments.get(song))
         songAdjustments.set(song, next)
         publishAdjustment(next)
@@ -330,10 +330,13 @@ class PlayerConnection(private val context: Context, private val c: AppContainer
     fun setMusicAdjustment(speed: Float, pitch: Int, songKey: String) {
         if (!speed.isFinite()) return
         changeAdjustment(songKey) { SongAdjustment(speed.coerceIn(.5f, 2f), pitch.coerceIn(-12, 12)) }
-        songAdjustments.flush()
+        flushMusicAdjustment()
     }
     fun resetMusicAdjustment(songKey: String) = setMusicAdjustment(1f, 0, songKey)
-    fun flushMusicAdjustment() = songAdjustments.flush()
+    fun flushMusicAdjustment() {
+        songAdjustments.flush()
+        service?.flushRate()
+    }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun setOutput(device: AudioDeviceInfo?, reason: String = "picked in the device sheet") {

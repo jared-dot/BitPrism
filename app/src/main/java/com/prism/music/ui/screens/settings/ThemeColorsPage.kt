@@ -186,11 +186,11 @@ fun themeColorsChanges(s: AppSettings, dark: Boolean): List<String> {
     val d = s.asItComes()
     val out = ArrayList<String>()
     fun line(changed: Boolean, title: Int, now: String, default: String) { if (changed) out += resetLine(tr(title), now, default) }
+    fun slider(name: String, now: Float, default: Float, words: (Float) -> String = ::glassSliderText) {
+        if (now != default) out += resetLine(com.prism.music.data.looks.LookLabels.title(name), words(now), words(default))
+    }
     line(s.themeMode != d.themeMode || s.pureBlack != d.pureBlack, R.string.theme, themeToMerged(s.themeMode, s.pureBlack).label, themeToMerged(d.themeMode, d.pureBlack).label)
-    line(LookChoices.screenChange(s) != LookChoices.screenChange(d), R.string.changing_screens, LookChoices.screenChange(s).label, LookChoices.screenChange(d).label)
     line(s.reduceMotion != d.reduceMotion, R.string.reduce_motion, onOff(s.reduceMotion), onOff(d.reduceMotion))
-    line(lightKey(s) != lightKey(d) || s.spectrumStops != d.spectrumStops, R.string.tl_preset, lightLabel(lightKey(s), dark), lightLabel(lightKey(d), dark))
-    line(s.spectrumBands != d.spectrumBands, R.string.smooth_or_bands, bandsLabel(s.spectrumBands), bandsLabel(d.spectrumBands))
     line(s.colorSource != d.colorSource, R.string.accent_from, sourceLabel(s.colorSource), sourceLabel(d.colorSource))
     line(s.accent != d.accent, R.string.accent_color, ColorMath.toHex(s.accent), ColorMath.toHex(d.accent))
     line(s.accentExact != d.accentExact, R.string.how_it_s_used, exactLabel(s.accentExact), exactLabel(d.accentExact))
@@ -198,24 +198,23 @@ fun themeColorsChanges(s: AppSettings, dark: Boolean): List<String> {
     line(s.artworkSwatch != d.artworkSwatch, R.string.which_of_its_colors, s.artworkSwatch.label, d.artworkSwatch.label)
     line(s.artworkVivid != d.artworkVivid, R.string.always_colorful, onOff(s.artworkVivid), onOff(d.artworkVivid))
     line(s.artworkChange != d.artworkChange, R.string.between_songs, s.artworkChange.label, d.artworkChange.label)
-    line(s.surfaceTint != d.surfaceTint, R.string.page_background, tintLabel(s.surfaceTint), tintLabel(d.surfaceTint))
-    line(s.surfaceColor != d.surfaceColor, R.string.background_color, ColorMath.toHex(s.surfaceColor), ColorMath.toHex(d.surfaceColor))
-    line(s.surfaceTintStrength != d.surfaceTintStrength, R.string.tint_strength, strengthText(s.surfaceTintStrength), strengthText(d.surfaceTintStrength))
     line(s.contrast != d.contrast, R.string.text_contrast, s.contrast.label, d.contrast.label)
-    line(s.pageColors != d.pageColors, R.string.tl_page_colors, pageColorsLabel(s.pageColors), pageColorsLabel(d.pageColors))
-    line(s.view.playingInPageColor != d.view.playingInPageColor, R.string.playing_song_in_the_page_s_color, onOff(s.view.playingInPageColor), onOff(d.view.playingInPageColor))
-    // The screen's own settings (how strong the theme's color lies over them, whether they move and fade) go back with it.
-    // The player's own background is Player's (its "Which background" row), not this page's: it stays.
-    line(
-        s.backdrops.screensOnly != d.backdrops.screensOnly || s.backdropDim != d.backdropDim || s.backdropMotion != d.backdropMotion || s.view.backdropFade != d.view.backdropFade,
-        R.string.screen_backgrounds, if (s.backdrops.screensOnly.isEmpty()) tr(R.string.tl_none) else backgroundsText(s), tr(R.string.tl_none),
-    )
     line(LookChoices.glass(s) != LookChoices.glass(d), R.string.glass, LookChoices.glass(s).label, LookChoices.glass(d).label)
-    line(s.view.glass.blur != d.view.glass.blur, R.string.glass_blur, glassPercent(s.view.glass.blur), glassPercent(d.view.glass.blur))
-    line(s.view.glass.frost != d.view.glass.frost, R.string.glass_frost, glassPercent(s.view.glass.frost), glassPercent(d.view.glass.frost))
-    line(s.view.glass.more != d.view.glass.more || s.frostedPages != d.frostedPages, R.string.tl_glass_also_on, glassAlsoText(s), glassAlsoText(d))
+    slider("menu_tint", s.menuTint, d.menuTint)
+    slider("menu_blur", s.menuBlur, d.menuBlur) { tr(R.string.dp, it.roundToInt()) }
+    slider("glass_frost", s.view.glass.frost, d.view.glass.frost)
+    slider("glass_blur", s.view.glass.blur, d.view.glass.blur)
+    slider("glass_wash", s.view.glass.wash, d.view.glass.wash)
+    slider("glass_highlights", s.view.glass.highlights, d.view.glass.highlights)
+    slider("glass_shadow", s.view.glass.shadow, d.view.glass.shadow)
     return out
 }
+
+private val currentThemeKeys = listOf(
+    "theme_mode", "pure_black", "reduce_motion", "color_source", "accent", "accent_light", "accent_exact",
+    "artwork_swatch", "artwork_vivid", "artwork_change", "contrast_level", "liquid_glass", "glass_kind", "frosted_glass",
+    "menu_tint", "menu_blur", "glass_frost", "glass_blur", "glass_wash", "glass_highlights", "glass_shadow",
+)
 
 // ---------------------------------------------------------------------------- The page
 
@@ -246,21 +245,16 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
     val prefs = LocalContainer.current.settings
     val nav = LocalNavigator.current
     val dark = LocalIsDark.current
-    val d = prefs.officialDefaults()
+    val d = s.asItComes()
     val white = s.lightStyle == LightStyle.WHITE
     val widgets = placedWidgets()
     var picking by remember { mutableStateOf<ThemePicking?>(null) }
 
     SettingsPageScaffold(
         page.title, bottomPadding, showBack = showBack, onSearch = onSearch, find = find,
-        reset = PageReset(listOf("Restore appearance colors and glass defaults")) {
-            prefs.setThemeMode(d.themeMode); prefs.setPureBlack(d.pureBlack)
-            com.prism.music.ui.screens.LookChoices.setGlass(prefs, com.prism.music.ui.screens.LookChoices.glass(d))
-            prefs.setAccentPreset(d.accent, d.accentLight); prefs.setAccentExact(d.accentExact)
-            prefs.setGlassFrost(d.view.glass.frost); prefs.setGlassBlur(d.view.glass.blur)
-            prefs.setGlassWash(d.view.glass.wash); prefs.setGlassHighlights(d.view.glass.highlights); prefs.setGlassShadow(d.view.glass.shadow)
-            prefs.setMenuTint(.70f); prefs.setMenuBlur(15f)
-            prefs.setContrast(d.contrast); prefs.setReduceMotion(d.reduceMotion)
+        reset = PageReset(themeColorsChanges(s, dark)) {
+            // One serialized preference edit; clearing the keys restores the Prism Glass defaults.
+            prefs.resetLookKeys(currentThemeKeys)
         },
     ) {
         if (s.performanceMode) item("performance") { PerformanceNote() }
@@ -358,8 +352,8 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
         }
 
         group("Menu glass") {
-            SliderRow("Menu tint", s.menuTint, .1f..1f, { "${(it * 100).toInt()}%" }) { prefs.setMenuTint(it) }
-            SliderRow("Menu blur", s.menuBlur, 0f..30f, { "${it.toInt()} dp" }) { prefs.setMenuBlur(it) }
+            SliderRow("Menu tint", s.menuTint, .1f..1f, ::glassSliderText, changed = s.menuTint != d.menuTint) { prefs.setMenuTint(it) }
+            SliderRow("Menu blur", s.menuBlur, 0f..30f, { tr(R.string.dp, it.roundToInt()) }, changed = s.menuBlur != d.menuBlur) { prefs.setMenuBlur(it) }
         }
         group(tr(R.string.glass)) {
             ChoiceRow(tr(R.string.glass), GlassChoice.entries, com.prism.music.ui.screens.LookChoices.glass(s), { it.label },
@@ -367,18 +361,23 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
                 com.prism.music.ui.screens.LookChoices.setGlass(prefs, it)
             }
             SliderRow("Glass tint", s.view.glass.frost, GlassLook.FROST_RANGE, ::glassSliderText,
+                changed = s.view.glass.frost != d.view.glass.frost,
                 defaultValue = GlassDefaults.TINT,
                 info = "Relative strength of the native glass tint.") { prefs.setGlassFrost(glassSnap(it)) }
             SliderRow("Glass blur", s.view.glass.blur, GlassLook.BLUR_RANGE, ::glassSliderText,
+                changed = s.view.glass.blur != d.view.glass.blur,
                 defaultValue = GlassDefaults.BLUR,
                 info = "0% applies no additional blur; refraction and tint remain active.") { prefs.setGlassBlur(it) }
             SliderRow("Glass color wash", s.view.glass.wash, 0f..1f, ::glassSliderText,
+                changed = s.view.glass.wash != d.view.glass.wash,
                 defaultValue = GlassDefaults.WASH,
                 info = "Adds a soft neutral veil, especially over black backgrounds, without changing artwork colors.") { prefs.setGlassWash(it) }
             SliderRow("Glass highlights", s.view.glass.highlights, 0f..1f, ::glassSliderText,
+                changed = s.view.glass.highlights != d.view.glass.highlights,
                 defaultValue = GlassDefaults.HIGHLIGHTS,
                 info = "Adjusts directional reflections, not a hard perimeter border.") { prefs.setGlassHighlights(it) }
             SliderRow("Glass shadow", s.view.glass.shadow, 0f..1f, ::glassSliderText,
+                changed = s.view.glass.shadow != d.view.glass.shadow,
                 defaultValue = GlassDefaults.SHADOW,
                 info = "Soft external shadow around floating glass. Independent of blur and optical edge lighting.") { prefs.setGlassShadow(it) }
             LinkRow("Reset glass to defaults", action = true) { prefs.resetGlassDefaults() }
@@ -531,7 +530,7 @@ fun themeColorsValue(s: AppSettings, dark: Boolean): String = listOf(
  * Screen backgrounds row leads to. (How screens change isn't a look setting: the page's reset puts it back itself.)
  */
 val themeColorsLookKeys: List<String> = listOf(
-    "menu_tint", "menu_blur",
+    "menu_tint", "menu_blur", "glass_wash", "glass_highlights", "glass_shadow",
     "theme_mode", "pure_black", "reduce_motion",
     "light_style", "spectrum_preset", "spectrum_stops", "spectrum_bands",
     "color_source", "accent", "accent_exact", "accent_light", "artwork_swatch", "artwork_vivid", "artwork_change",

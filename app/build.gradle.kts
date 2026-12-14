@@ -26,8 +26,8 @@ android {
         applicationId = "com.jared.prismglass"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.0.6"
+        versionCode = 8
+        versionName = "1.0.7"
         buildConfigField("int", "UPSTREAM_FEATURE_VERSION", "71")
         vectorDrawables { useSupportLibrary = true }
         // The name under the launcher icon; a side-by-side build (below) is called "Prism Glass Dev" so it can't be mistaken for Prism.
@@ -65,9 +65,11 @@ android {
     signingConfigs {
         if (useReleaseKey) create("release") {
             storeFile = rootProject.file(keyProps.getProperty("storeFile"))
-            storePassword = keyProps.getProperty("storePassword")
+            val store = keyProps.getProperty("storePassword")
+            storePassword = store
             keyAlias = keyProps.getProperty("keyAlias")
-            keyPassword = keyProps.getProperty("keyPassword")
+            val keyPass = keyProps.getProperty("keyPassword")
+            keyPassword = keyPass
         }
     }
 

@@ -1,6 +1,10 @@
 package com.prism.music.playback
 
+import android.content.Context
 import androidx.media3.common.C
+import androidx.media3.exoplayer.audio.AudioOutputProvider
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
+import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 
@@ -17,4 +21,21 @@ object SpeedOutput {
     /** Whether an output track with this [encoding] (C.ENCODING_*) plays the player's speed and pitch. */
     fun plays(encoding: Int, offload: Boolean, tunneling: Boolean): Boolean =
         !offload && !tunneling && Util.isEncodingLinearPcm(encoding) && encoding != C.ENCODING_PCM_FLOAT
+
+    /** Float has a platform-rate path; Sonic is still used for ordinary PCM. */
+    fun supportsRate(encoding: Int, offload: Boolean, tunneling: Boolean): Boolean =
+        plays(encoding, offload, tunneling) || (!offload && !tunneling && encoding == C.ENCODING_PCM_FLOAT)
+}
+
+/** Media3 1.11.1 chooses the processor or AudioOutput path from OutputConfig.usePlaybackParameters.
+ * Only the float PCM path needs AudioTrack PlaybackParams; leave ordinary PCM on Sonic and leave
+ * the high-resolution samples untouched at 1x. A device may decline an unsupported adjustment.
+ */
+@UnstableApi
+internal class FloatRateOutputProvider(context: Context) :
+    ForwardingAudioOutputProvider(AudioTrackAudioOutputProvider.Builder(context).build()) {
+    override fun getOutputConfig(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.OutputConfig {
+        val floatRate = formatConfig.format.pcmEncoding == C.ENCODING_PCM_FLOAT && !formatConfig.enableTunneling
+        return super.getOutputConfig(if (floatRate) formatConfig.buildUpon().setEnablePlaybackParameters(true).build() else formatConfig)
+    }
 }

@@ -322,7 +322,7 @@ internal fun PlayerCoverRows() {
     SwitchRow(
         tr(R.string.animated_covers), kinds.covers, value = animatedCoversHeldWords(s, powerSave),
         info = tr(R.string.motion_artwork_and_video_covers_turn), changed = ch("canvas_covers"),
-    ) { prefs.setCanvasKinds(covers = it, videos = kinds.videos) }
+    ) { prefs.setCanvasKinds(covers = it) }
     SheetRow(
         tr(R.string.canvas), canvasWords(s, powerSave),
         changed = listOf("canvas_use_videos", "canvas_videos_cellular", "canvas_video_first", "canvas_lighter", "canvas_fills_background", "canvas_keep_controls", "canvas_lyrics", "canvas_spotify_first", "canvas_moves_in_saver").any { ch(it) },
@@ -354,7 +354,7 @@ internal fun CanvasOptions() {
     val kinds = CanvasKinds.shown(s)
     SwitchRow(
         tr(R.string.canvas_loops_from_videos), kinds.videos, info = tr(R.string.canvas_use_videos_info), changed = ch("canvas_use_videos"),
-    ) { prefs.setCanvasKinds(covers = kinds.covers, videos = it) }
+    ) { prefs.setCanvasKinds(videos = it) }
     // 1.8.7.6 (owner, 2026-11-16): Spotify's own canvas first, for those signed in to Spotify with the session sign-in
     // (hidden otherwise), whatever Canvas and "Animated covers" say: it works with both off. Its loops follow the
     // mobile-data switch below, which then shows too.

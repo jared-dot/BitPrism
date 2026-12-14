@@ -48,7 +48,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Prism Glass"
-            packageVersion = "1.0.6"
+            packageVersion = "1.0.7"
             vendor = "Jared Alasa-as"
             description = "Prism Glass desktop music player (development port)"
             includeAllModules = true

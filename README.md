@@ -4,6 +4,8 @@
 
 # Prism Glass
 
+**Development revision: v1.0.7** (Android versionCode 8). Future source updates use a distinct incremented application version; GitHub Actions run IDs are traceability only.
+
 **Your music, through a different lens.**
 
 An independent Android music player fork of [Prism](https://github.com/Yigder/Prism),<br />
