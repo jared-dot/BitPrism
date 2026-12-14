@@ -95,6 +95,7 @@ class PlayerEditorTest {
     @Test fun oldSwitchesStillReadAsTheyWere() {
         runBlocking {
             store.editNow {
+                it[booleanPreferencesKey("mix")] = false // explicit legacy playback configuration
                 it[booleanPreferencesKey("player_handle")] = false
                 it[booleanPreferencesKey("show_playing_from")] = false
                 it[booleanPreferencesKey("lyrics_on_player")] = false

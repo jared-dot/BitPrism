@@ -274,7 +274,7 @@ fun MiniPlayer(
                 .padding(start = if (style == MiniPlayerStyle.PILL) 12.dp - 4.dp * morph else if (bar) (if (settings.view.miniLargeCover) 8.dp else 16.dp) else 8.dp, end = if (style == MiniPlayerStyle.PILL) 8.dp - 4.dp * morph else if (bar) 8.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(com.prism.music.data.PlaylistCovers.artOf(s), with(CoverFlight) { Modifier.size(artSize).then(if (tabletDock) Modifier.tabletCapsuleClick("Open player", onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).testTag("miniCover").miniCover(ui.r(if (foldingChrome) 8.dp - 2.dp * morph else if (style == MiniPlayerStyle.SLIM) 9.dp else 10.dp)).graphicsLayer { alpha = if (flying) 0f else 1f } }, artShape, size = 226)
+            Artwork(com.prism.music.data.PlaylistCovers.artOf(s), with(CoverFlight) { Modifier.size(artSize).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.open_player), onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).testTag("miniCover").miniCover(ui.r(if (foldingChrome) 8.dp - 2.dp * morph else if (style == MiniPlayerStyle.SLIM) 9.dp else 10.dp)).graphicsLayer { alpha = if (flying) 0f else 1f } }, artShape, size = 226)
             Spacer(Modifier.width(if (tabletDock) 12.dp - 6.dp * tabletCompression.coerceIn(0f, 1f) else 10.dp - 4.dp * morph))
             AnimatedContent(
                 s,
@@ -282,7 +282,7 @@ fun MiniPlayer(
                     if (settings.reduceMotion) (fadeIn(snap()) togetherWith fadeOut(snap()))
                     else (slideInHorizontally(tween(220)) { it / 4 } + fadeIn(tween(180))) togetherWith (slideOutHorizontally(tween(180)) { -it / 4 } + fadeOut(tween(140)))
                 },
-                modifier = with(CoverFlight) { Modifier.weight(1f).then(if (tabletDock) Modifier.tabletCapsuleClick("Open player", onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).creditBounds(s.id, if (tabletDock) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                modifier = with(CoverFlight) { Modifier.weight(1f).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.open_player), onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).creditBounds(s.id, if (tabletDock) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     MaterialTheme.typography.bodySmall, scheme.onSurface, scheme.onSurfaceVariant, full = false)
                     .graphicsLayer { alpha = if (creditFlying(s.id)) 0f else 1f } },
                 label = "mini",

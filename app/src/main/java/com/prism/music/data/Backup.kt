@@ -175,7 +175,7 @@ class Backup(private val c: AppContainer) {
         while (true) {
             val n = input.read(buffer)
             if (n < 0) break
-            require(out.size() + n <= limit) { "Portable backup entry too large" }
+            require(out.size() + n <= limit) { tr(R.string.portable_backup_entry_too_large) }
             out.write(buffer, 0, n)
         }
         return out.toByteArray()
@@ -193,21 +193,21 @@ class Backup(private val c: AppContainer) {
                 val entry = zip.nextEntry ?: break
                 if (entry.name != MANIFEST) continue
                 val bytes = boundedPortableBytes(zip, 1024 * 1024)
-                if (bytes.size > 1024 * 1024) error("Invalid backup manifest")
+                if (bytes.size > 1024 * 1024) error(tr(R.string.invalid_backup_manifest))
                 manifest = runCatching { InnerTube.json.decodeFromString(BackupManifest.serializer(), bytes.decodeToString()) }.getOrNull()
                 break
             }
         }
         val m = manifest ?: return false
         if (m.desktopPortableSchema == 0) return false
-        require(m.desktopPortableSchema == policy.SCHEMA && m.bring && PrismBackupPolicy.native(m.app, m.format, m.versionCode, m.appearanceSchema)) { "Unsupported desktop portable backup" }
-        val content = (ctx.contentResolver.openInputStream(uri) ?: error("Unable to read backup")).use { readBring(it) } ?: error("Invalid portable library")
-        ZipInputStream((ctx.contentResolver.openInputStream(uri) ?: error("Unable to read backup")).buffered()).use { zip ->
+        require(m.desktopPortableSchema == policy.SCHEMA && m.bring && PrismBackupPolicy.native(m.app, m.format, m.versionCode, m.appearanceSchema)) { tr(R.string.unsupported_desktop_portable_backup) }
+        val content = (ctx.contentResolver.openInputStream(uri) ?: error(tr(R.string.unable_to_read_backup))).use { readBring(it) } ?: error(tr(R.string.invalid_portable_library))
+        ZipInputStream((ctx.contentResolver.openInputStream(uri) ?: error(tr(R.string.unable_to_read_backup))).buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (entry.name !in setOf(SETTINGS_ENTRY, "portable/adjustments.json")) continue
                 val bytes = boundedPortableBytes(zip, 4 * 1024 * 1024)
-                require(bytes.size <= 4 * 1024 * 1024) { "Portable settings too large" }
+                require(bytes.size <= 4 * 1024 * 1024) { tr(R.string.portable_settings_too_large) }
                 val values = InnerTube.json.decodeFromString(SETTINGS_MAP, bytes.decodeToString())
                 if (entry.name == SETTINGS_ENTRY) settings = values.filter { (k,v) -> policy.accepts(k,v,true) }
                 else adjustments = values.filter { (k,v) -> policy.songKey(k) && v == com.prism.music.playback.SongAdjustment.decode(v).encoded() }

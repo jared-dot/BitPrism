@@ -405,7 +405,7 @@ internal fun PlayerOnItRows() {
     val c = LocalContainer.current
     val prefs = c.settings
     var editMenu by remember { mutableStateOf(false) }
-    SwitchRow("Mixing indicator", s.showMixing, info = "Show during active AutoMix transitions.") { prefs.setShowMixing(it) }
+    SwitchRow(tr(R.string.mixing_indicator), s.showMixing, info = tr(R.string.show_during_active_automix_transitions), changed = ch("show_mixing")) { prefs.setShowMixing(it) }
     // The player drawn as it is: every part a tap to hide or show it.
     SheetRow(
         tr(R.string.what_s_on_the_player), hiddenPartsWords(s), info = tr(R.string.tap_a_part_of_the_player_to_hide_or_show_it),
@@ -808,7 +808,7 @@ val playerIndex: List<SettingEntry> by lazy {
                     tr(R.string.codec_bitrate_nerd_stats) + " " + tr(R.string.skip_chorus_hook_highlight_most_replayed) + " " + tr(R.string.bluetooth_speaker_headphones) + " " +
                     tr(R.string.player_handle_keywords) + " " + tr(R.string.nav_band_keywords) + " " + tr(R.string.crossfade_songs) + " " + tr(R.string.lyrics_line),
             ),
-            SettingEntry(page, g.onIt, "Mixing indicator", "AutoMix active transition"),
+            SettingEntry(page, g.onIt, tr(R.string.mixing_indicator), tr(R.string.automix_active_transition)),
             SettingEntry(page, g.onIt, tr(R.string.under_the_title), tr(R.string.order_arrange_rearrange_move_current_lyric)),
             // One line for the row (1.8.4: it was listed twice), with both lines' search words.
             SettingEntry(

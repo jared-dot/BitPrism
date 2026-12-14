@@ -783,7 +783,7 @@ enum class CarLyricsLines(val label: String) { ONE_LINE(tr(R.string.car_lines_on
  * as always, and [ViewLook.albumHeroCover]), so what was stored before 1.8.4 reads as it did: on is [PLAYLISTS].
  */
 enum class FullWidthPictures(val label: String) {
-    OFF(tr(R.string.off)), PLAYLISTS(tr(R.string.playlists)), ALBUMS("Albums"), ALBUMS_AND_PLAYLISTS(tr(R.string.full_width_albums_and_playlists));
+    OFF(tr(R.string.off)), PLAYLISTS(tr(R.string.playlists)), ALBUMS(tr(R.string.albums)), ALBUMS_AND_PLAYLISTS(tr(R.string.full_width_albums_and_playlists));
 
     companion object {
         /** Albums only come with playlists: there's no "albums only". */
@@ -1447,7 +1447,7 @@ enum class LibraryView(val label: String) { GRID(tr(R.string.grid)), LIST(tr(R.s
 /** The top of Home (1.7.6): the greeting as before, only its buttons, or the greeting over a picture. */
 enum class HomeHeader(val label: String, val note: String) {
     GREETING(tr(R.string.greeting), tr(R.string.the_date_and_a_hello_as)),
-    TITLE_ONLY("Home only", "A single Home title, aligned with the top buttons."),
+    TITLE_ONLY(tr(R.string.home_only), tr(R.string.a_single_home_title_aligned_with)),
     NONE(tr(R.string.just_the_buttons), tr(R.string.no_greeting_home_starts_with_its)),
     PICTURE(tr(R.string.a_picture), tr(R.string.your_photo_or_a_design_behind)),
     NOW_PLAYING(tr(R.string.widget_now_playing), tr(R.string.the_playing_cover_frosted_behind_it)),
@@ -3165,6 +3165,9 @@ class SettingsRepository(
                 val present = stored.asMap().keys.mapTo(HashSet()) { it.name }
                 PrismGlassAppearance.values.forEach { (name, tagged) ->
                     if (name !in modelKeyNames || name in present) return@forEach
+                    // An explicitly selected lyrics template owns unset parts. Do not inject
+                    // Prism Glass's initial Prism motion into a different template.
+                    if (name == K.lyricsMotion.name && stored[K.lyricsStyle]?.let { it != LyricsStyle.PRISM.name } == true) return@forEach
                     BackupValue.put(defaults, name, tagged)
                 }
             }
@@ -4259,6 +4262,11 @@ class SettingsRepository(
     fun setShowOutputDevice(v: Boolean) = edit { it[K.showOutputDevice] = v }
     fun setLyricsAlign(v: LyricsAlign) = edit { it[K.lyricsAlign] = v.name }
     fun setLibraryView(v: LibraryView) = edit { it[K.libraryView] = v.name; it.remove(K.libraryViews) }
+    /** Restore the default view and per-tab overrides together, without publishing an intermediate state. */
+    fun resetLibraryViews(defaults: LibraryPrefs) = edit {
+        it[K.libraryView] = defaults.view.name
+        it[K.libraryViews] = defaults.views.entries.joinToString("|") { (tab, view) -> "$tab=${view.name}" }
+    }
     /** One Library tab's view ("PLAYLISTS", "ALBUMS", "ARTISTS"). */
     fun setLibraryTabView(tab: String, v: LibraryView) = edit {
         val views = (it[K.libraryViews]?.let(::parseLibraryViews) ?: emptyMap()) + (tab to v)

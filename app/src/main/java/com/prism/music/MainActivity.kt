@@ -647,11 +647,11 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
             tabletPlayerExpanded && song != null && !tabletPortrait -> "expanded"
             else -> "minimized"
         }
-        val tabletMotion = updateTransition(tabletMode, label = "tablet layout")
+        val tabletMotion = updateTransition(tabletMode, label = "tabletLayout")
         // Retargetable springs for tablet pane geometry only. Clamp the spatial bounds, not the spring velocity.
-        val accountSpring by tabletMotion.animateFloat(transitionSpec = { if (settings.reduceMotion) snap() else spring(dampingRatio = .88f, stiffness = Spring.StiffnessMediumLow) }, label = "account width") { if (it == "account" || it == "account-expanded") 1f else 0f }
-        val rightSpring by tabletMotion.animateFloat(transitionSpec = { if (settings.reduceMotion) snap() else spring(dampingRatio = .86f, stiffness = Spring.StiffnessMediumLow) }, label = "right width") { if (it == "expanded" || it == "account-expanded" || it == "immersive") 1f else 0f }
-        val immersiveSpring by tabletMotion.animateFloat(transitionSpec = { if (settings.reduceMotion) snap() else spring(dampingRatio = .9f, stiffness = Spring.StiffnessMediumLow) }, label = "immersive width") { if (it == "immersive") 1f else 0f }
+        val accountSpring by tabletMotion.animateFloat(transitionSpec = { if (settings.reduceMotion) snap() else spring(dampingRatio = .88f, stiffness = Spring.StiffnessMediumLow) }, label = "accountWidth") { if (it == "account" || it == "account-expanded") 1f else 0f }
+        val rightSpring by tabletMotion.animateFloat(transitionSpec = { if (settings.reduceMotion) snap() else spring(dampingRatio = .86f, stiffness = Spring.StiffnessMediumLow) }, label = "rightWidth") { if (it == "expanded" || it == "account-expanded" || it == "immersive") 1f else 0f }
+        val immersiveSpring by tabletMotion.animateFloat(transitionSpec = { if (settings.reduceMotion) snap() else spring(dampingRatio = .9f, stiffness = Spring.StiffnessMediumLow) }, label = "immersiveWidth") { if (it == "immersive") 1f else 0f }
         val accountProgress = accountSpring.coerceIn(0f, 1f)
         val rightProgress = tabletHandleProgress ?: rightSpring.coerceIn(0f, 1f)
         val immersiveAnimated = immersiveSpring.coerceIn(0f, 1f)
@@ -1060,7 +1060,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                             val visibility = com.prism.music.ui.LocalCollectionVisibility.current
                             if (visibility != null) {
                                 val motion = visibility.transition
-                                val exit = motion.animateFloat(transitionSpec = { if (settings.reduceMotion) snap() else tween(300) }, label = "Search chrome exit") {
+                                val exit = motion.animateFloat(transitionSpec = { if (settings.reduceMotion) snap() else tween(300) }, label = "searchChromeExit") {
                                     if (it == androidx.compose.animation.EnterExitState.PostExit) 0f else 1f
                                 }
                                 val exiting = motion.currentState == androidx.compose.animation.EnterExitState.Visible &&
@@ -1235,7 +1235,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                             .padding(start = cutoutStart + accountWidth * accountProgress + 8.dp,
                                 end = cutoutEnd + if (tabletDockedLogical) 52.dp else 0.dp)
                             .clickable(interactionSource = null, indication = null,
-                                onClickLabel = "Restore browsing", onClick = closeTabletAccount))
+                                onClickLabel = tr(R.string.restore_browsing), onClick = closeTabletAccount))
                     }
                     if (accountProgress > .001f) {
                         // One independently rounded Settings pane, measured at the final width. The NavHost below
@@ -1312,9 +1312,9 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         shape = RoundedCornerShape(0.dp), adaptive = true, refract = false, elevation = 0.dp) {
                         Column(Modifier.fillMaxHeight().width(tabletPanelWidth).statusBarsPadding().navigationBarsPadding().padding(12.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (retainedTabletPanel == "lyrics") "Lyrics" else "Queue", modifier = Modifier.weight(1f),
+                                Text(if (retainedTabletPanel == "lyrics") tr(R.string.lyrics) else tr(R.string.queue), modifier = Modifier.weight(1f),
                                     style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                                androidx.compose.material3.IconButton(onClick = { changeTabletPanel("none") }) { Icon(PrismIcons.Close, "Close panel") }
+                                androidx.compose.material3.IconButton(onClick = { changeTabletPanel("none") }) { Icon(PrismIcons.Close, tr(R.string.close_panel)) }
                             }
                             androidx.compose.animation.Crossfade(retainedTabletPanel, Modifier.weight(1f).fillMaxWidth(),
                                 animationSpec = if (settings.reduceMotion) snap() else tween(com.prism.music.ui.theme.PrismMotionPolicy.PANEL_MS), label = "tabletPanelContent") { kind ->
@@ -1483,7 +1483,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                                     // A peek is a single restoration target; transport underneath cannot take taps.
                                     if (tabletPeek) {
                                         Box(Modifier.matchParentSize().clickable(interactionSource = null, indication = null,
-                                            onClickLabel = "Restore expanded player", onClick = closeTabletAccount))
+                                            onClickLabel = tr(R.string.restore_expanded_player), onClick = closeTabletAccount))
                                     }
                                 }
                             }
@@ -1628,18 +1628,18 @@ private fun NavRail(tabs: List<Tab>, route: String?, settings: AppSettings, onSe
             if (expandable) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.IconButton(onClick = onToggle) {
                     Icon(if (expanded) PrismIcons.ArrowBack else PrismIcons.ArrowForward,
-                        if (expanded) "Collapse sidebar" else "Expand sidebar", tint = scheme.onSurface)
+                        if (expanded) tr(R.string.collapse_sidebar) else tr(R.string.expand_sidebar), tint = scheme.onSurface)
                 }
                 if (fraction > .65f) androidx.compose.material3.IconButton(onClick = onPin, modifier = Modifier.graphicsLayer { alpha = fraction }) {
-                    Icon(if (pinned) PrismIcons.PinFilled else PrismIcons.Pin, if (pinned) "Unpin sidebar" else "Pin sidebar", tint = scheme.onSurface)
+                    Icon(if (pinned) PrismIcons.PinFilled else PrismIcons.Pin, if (pinned) tr(R.string.unpin_sidebar) else tr(R.string.pin_sidebar), tint = scheme.onSurface)
                 }
             }
             // A search affordance invokes the existing Search route; no duplicate search engine.
             Row(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp))
                 .background(scheme.onSurface.copy(alpha = .06f)).clickable { onSelect(Routes.SEARCH) }.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) { Icon(PrismIcons.Search, "Search music") }
-                Text("Search music", Modifier.weight(1f).graphicsLayer { alpha = fraction }, maxLines = 1)
+                Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) { Icon(PrismIcons.Search, tr(R.string.search_music)) }
+                Text(tr(R.string.search_music), Modifier.weight(1f).graphicsLayer { alpha = fraction }, maxLines = 1)
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             tabs.filterNot { it.route == Routes.SEARCH }.forEach { tab ->
@@ -1663,19 +1663,19 @@ private fun NavRail(tabs: List<Tab>, route: String?, settings: AppSettings, onSe
             }
             if (fraction > .6f) {
                 Row(Modifier.fillMaxWidth().height(44.dp).clickable { libraryExpanded = !libraryExpanded }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Library", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                    Icon(if (libraryExpanded) PrismIcons.ArrowBack else PrismIcons.ArrowForward, if (libraryExpanded) "Collapse Library" else "Expand Library", Modifier.size(16.dp))
+                    Text(tr(R.string.library), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    Icon(if (libraryExpanded) PrismIcons.ArrowBack else PrismIcons.ArrowForward, if (libraryExpanded) tr(R.string.collapse_library) else tr(R.string.expand_library), Modifier.size(16.dp))
                 }
                 AnimatedVisibility(libraryExpanded, enter = if (settings.reduceMotion) EnterTransition.None else androidx.compose.animation.expandVertically() + fadeIn(), exit = if (settings.reduceMotion) ExitTransition.None else androidx.compose.animation.shrinkVertically() + fadeOut()) {
                     Column {
-                        listOf("Liked songs" to Routes.liked(), "Downloads" to Routes.DOWNLOADS, "Local music" to Routes.LOCAL).forEach { (label, destination) ->
+                        listOf(tr(R.string.liked_songs) to Routes.liked(), tr(R.string.downloads) to Routes.DOWNLOADS, tr(R.string.local_music) to Routes.LOCAL).forEach { (label, destination) ->
                             Text(label, Modifier.fillMaxWidth().height(44.dp).clickable { onDestination(destination) }.padding(start = 24.dp, top = 12.dp), maxLines = 1)
                         }
                     }
                 }
                 Row(Modifier.fillMaxWidth().height(44.dp).clickable { playlistsExpanded = !playlistsExpanded }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Playlists", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                    Icon(if (playlistsExpanded) PrismIcons.ArrowBack else PrismIcons.ArrowForward, if (playlistsExpanded) "Collapse playlists" else "Expand playlists", Modifier.size(16.dp))
+                    Text(tr(R.string.playlists), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    Icon(if (playlistsExpanded) PrismIcons.ArrowBack else PrismIcons.ArrowForward, if (playlistsExpanded) tr(R.string.collapse_playlists) else tr(R.string.expand_playlists), Modifier.size(16.dp))
                 }
                 AnimatedVisibility(playlistsExpanded, enter = if (settings.reduceMotion) EnterTransition.None else androidx.compose.animation.expandVertically() + fadeIn(), exit = if (settings.reduceMotion) ExitTransition.None else androidx.compose.animation.shrinkVertically() + fadeOut()) {
                     Column {
@@ -1687,7 +1687,7 @@ private fun NavRail(tabs: List<Tab>, route: String?, settings: AppSettings, onSe
             }
             if (panelAvailable) {
                 listOf("queue" to PrismIcons.Queue, "lyrics" to PrismIcons.Lyrics).forEach { (kind, icon) ->
-                    val label = if (kind == "queue") "Queue" else "Lyrics"
+                    val label = if (kind == "queue") tr(R.string.queue) else tr(R.string.lyrics)
                     Row(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(18.dp))
                         .background(if (panel == kind) scheme.primary.copy(alpha = .16f) else Color.Transparent)
                         .clickable(onClickLabel = label) { onPanel(kind) }.padding(horizontal = 12.dp),
@@ -1700,8 +1700,8 @@ private fun NavRail(tabs: List<Tab>, route: String?, settings: AppSettings, onSe
             }
             }
             Row(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(10.dp)).clickable { onDestination(Routes.SETTINGS) }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) { Icon(PrismIcons.Settings, "Settings") }
-                Text("Settings & accounts", Modifier.weight(1f).graphicsLayer { alpha = fraction }, maxLines = 1)
+                Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) { Icon(PrismIcons.Settings, tr(R.string.settings)) }
+                Text(tr(R.string.settings_accounts), Modifier.weight(1f).graphicsLayer { alpha = fraction }, maxLines = 1)
             }
         }
     }

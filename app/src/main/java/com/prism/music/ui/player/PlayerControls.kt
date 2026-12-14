@@ -1798,5 +1798,5 @@ fun QualityLabel(modifier: Modifier = Modifier, selected: Boolean = false, onCli
 @Composable
 internal fun WorkspacePlayerToggle(immersive: Boolean, onToggle: () -> Unit, width: Dp = 48.dp) {
     BottomGlyph(if (immersive) PrismIcons.FullscreenExit else PrismIcons.Fullscreen,
-        if (immersive) "Restore docked player" else "Immersive player", false, onToggle, width = width)
+        if (immersive) tr(R.string.restore_docked_player) else tr(R.string.immersive_player), false, onToggle, width = width)
 }

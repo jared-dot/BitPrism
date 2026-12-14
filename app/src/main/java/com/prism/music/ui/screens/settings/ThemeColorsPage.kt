@@ -532,11 +532,11 @@ fun themeColorsValue(s: AppSettings, dark: Boolean): String = listOf(
 val themeColorsLookKeys: List<String> = listOf(
     "menu_tint", "menu_blur", "glass_wash", "glass_highlights", "glass_shadow",
     "theme_mode", "pure_black", "reduce_motion",
-    "light_style", "spectrum_preset", "spectrum_stops", "spectrum_bands",
+    "spectrum_preset", "spectrum_stops", 
     "color_source", "accent", "accent_exact", "accent_light", "artwork_swatch", "artwork_vivid", "artwork_change",
-    "surface_tint", "surface_color", "surface_tint_strength", "contrast_level", "page_picture_accent", "playing_page_color",
+    "surface_tint", "surface_color", "contrast_level", 
     "backdrops", "backdrop_dim", "backdrop_motion", "backdrop_fade",
-    "liquid_glass", "glass_kind", "frosted_glass", "glass_blur", "glass_frost", "glass_more", "frosted_pages",
+    "liquid_glass", "glass_kind", "frosted_glass", "glass_blur", "glass_frost", 
 )
 
 /** Old group titles → this page's groups (their titles are their keys). */

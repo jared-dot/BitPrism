@@ -140,14 +140,14 @@ internal fun BackupAboutContent(
     var resetOfficial by remember { mutableStateOf(false) }
     if (resetOfficial) com.prism.music.ui.components.PrismAlertDialog(
         onDismissRequest = { resetOfficial = false },
-        title = { Text("Reset to Prism Glass defaults?") },
-        text = { Text("Restores appearance, layout and supported playback settings. Your music, accounts, downloads and listening history stay intact.") },
+        title = { Text(tr(R.string.reset_to_prism_glass_defaults)) },
+        text = { Text(tr(R.string.restores_appearance_layout_and_supported_playbac)) },
         confirmButton = { androidx.compose.material3.TextButton(onClick = {
             resetOfficial = false
             c.settings.resetOfficialDefaults()
             com.prism.music.ui.theme.AppIcons.set(context, com.prism.music.ui.theme.AppIcon.CLASSIC)
-        }) { Text("Reset") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { resetOfficial = false }) { Text("Cancel") } },
+        }) { Text(tr(R.string.reset)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { resetOfficial = false }) { Text(tr(R.string.cancel)) } },
     )
     val backup = rememberBackupFlow()
     val restore = rememberRestoreFlow()
@@ -170,17 +170,17 @@ internal fun BackupAboutContent(
         group(tr(R.string.backup)) {
             LinkRow(tr(R.string.back_up), info = tr(R.string.settings_library_replay_sign_in_you), action = true, onClick = backup)
             LinkRow(tr(R.string.restore_from_a_backup), info = tr(R.string.replaces_what_the_backup_holds_then), action = true, onClick = restore)
-            LinkRow("Reset to Prism Glass defaults", info = "Restore official preferences without deleting music or accounts", action = true) { resetOfficial = true }
+            LinkRow(tr(R.string.reset_to_prism_glass_defaults_2), info = tr(R.string.restore_official_preferences_without_deleting_mu), action = true) { resetOfficial = true }
         }
         group(tr(R.string.about_updates)) {
-            LinkRow("Manual releases", value = BuildConfig.VERSION_NAME, info = "Download updates manually from the Prism Glass repository.", external = true) {
+            LinkRow(tr(R.string.manual_releases), value = BuildConfig.VERSION_NAME, info = tr(R.string.download_updates_manually_from_the_prism), external = true) {
                 uri.openUri("https://github.com/jared-dot/Prism-Glass/releases")
             }
         }
         // "Your data stays here" was a row that did nothing: its words are the group's ⓘ (§2.7).
         group(tr(R.string.about_3), info = tr(R.string.about_data_info)) {
             Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-                com.prism.music.ui.theme.PrismGlassMark(Modifier.size(76.dp).testTag("backupAbout:brand"), "Prism Glass")
+                com.prism.music.ui.theme.PrismGlassMark(Modifier.size(76.dp).testTag("backupAbout:brand"), tr(R.string.app_name))
             }
             // 1.8.7.6 Support Prism (plan-1.8.7.6 §4.1 S1–S3): Ko-fi opens in the browser, Prism never contacts it; the
             // switch is the listener's word (nothing checks it) and turns every ask off; the names are shipped in the app.
@@ -191,7 +191,7 @@ internal fun BackupAboutContent(
             ) { c.settings.setSupported(it) }
             LinkRow(tr(R.string.supporters), value = tr(R.string.supporters_line)) { nav.go(Routes.SUPPORTERS) }
             // The installed version is the Updates row's value line (and the root's); this one is where Prism comes from.
-            LinkRow("Prism Glass", value = "Jared Alasa-as", info = "Based on Prism by Yigder. Design inspired by Apple Music on iOS 27. No affiliation with Apple or the upstream developer.", external = true) { uri.openUri("https://github.com/jared-dot/Prism-Glass") }
+            LinkRow(tr(R.string.app_name), value = tr(R.string.jared_alasa_as), info = tr(R.string.based_on_prism_by_yigder_design), external = true) { uri.openUri("https://github.com/jared-dot/Prism-Glass") }
             LinkRow(tr(R.string.source_code), value = tr(R.string.open_on_github), external = true) { runCatching { uri.openUri(SOURCE_URL) } }
             // 1.8.8 (plan-tour.md D6): the Guide, every tour card by topic, in place of "Take the tour".
             LinkRow(tr(R.string.guide), info = tr(R.string.guide_info)) { nav.go(Routes.GUIDE) }
@@ -319,9 +319,9 @@ val backupAboutIndex: List<SettingEntry> by lazy {
     listOf(
         SettingEntry(page, backup, tr(R.string.back_up), tr(R.string.backup_export_save_move_new_phone)),
         SettingEntry(page, backup, tr(R.string.restore_from_a_backup), tr(R.string.import_move_new_phone)),
-        SettingEntry(page, backup, "Reset to Prism Glass defaults", tr(R.string.reset_look_layout_to_defaults)),
-        SettingEntry(page, updates, "Manual releases", "version update GitHub"),
-        SettingEntry(page, about, "Prism Glass", "Jared Alasa-as Apple Music design"),
+        SettingEntry(page, backup, tr(R.string.reset_to_prism_glass_defaults_2), tr(R.string.reset_look_layout_to_defaults)),
+        SettingEntry(page, updates, tr(R.string.manual_releases), tr(R.string.version_update_github)),
+        SettingEntry(page, about, tr(R.string.app_name), tr(R.string.jared_alasa_as_apple_music_design)),
         SettingEntry(page, about, tr(R.string.support_prism), KOFI + " " + tr(R.string.support_prism_keywords)),
         SettingEntry(page, about, tr(R.string.i_ve_supported_prism), tr(R.string.i_ve_supported_prism_keywords)),
         SettingEntry(page, about, tr(R.string.supporters), tr(R.string.supporters_keywords)),

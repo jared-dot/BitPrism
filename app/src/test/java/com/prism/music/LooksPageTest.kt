@@ -217,17 +217,13 @@ class LooksPageTest : ThemeLooksPageHarness() {
     }
 
     @Test fun oldLinksAndSearchLandOnTheGroups() {
-        val p = SettingsPageId.LOOKS
+        // Looks is no longer a separate entry in Prism Glass. Old links open the current appearance page.
+        val p = SettingsPageId.THEME_COLORS
         assertEquals(SettingsTarget(p), SettingsMap.resolve("looks"))
-        assertEquals(SettingsTarget(p, history), SettingsMap.resolve("looks", tr(R.string.history)))
-        assertEquals(SettingsTarget(p, "Day and night"), SettingsMap.resolve("looks", tr(R.string.day_and_night)))
-        val lines = SettingsIndex.entries.filter { it.page == p && !it.isPage }
-        for (e in lines) assertTrue("${e.title} › ${e.group}", e.group in groupNames)
-        val tapping = lines.single { it.title == "Customize by tapping" }
-        assertEquals(history, tapping.group)
-        assertEquals(Routes.settings("looks", history), tapping.opens)
-        assertTrue(SettingsIndex.search("customize by tapping").first().page == p)
-        assertTrue(SettingsIndex.search("undo").any { it.page == p && it.title == "History" })
+        assertEquals(SettingsTarget(p), SettingsMap.resolve("looks", tr(R.string.history)))
+        assertEquals(SettingsTarget(p), SettingsMap.resolve("looks", tr(R.string.day_and_night)))
+        assertTrue(SettingsIndex.entries.none { it.page == SettingsPageId.LOOKS })
+        assertTrue(SettingsIndex.entries.any { it.page == p && !it.isPage })
     }
 
     // ------------------------------------------------------------------ Drawn for real (PNGs in app/build/settings-pages/looks/)

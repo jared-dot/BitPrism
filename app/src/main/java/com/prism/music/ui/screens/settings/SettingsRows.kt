@@ -310,7 +310,7 @@ fun SliderRow(
                 enabled = enabled,
                 defaultValue = defaultValue, valueRange = range, steps = steps, onValueChangeFinished = { dragging = false; onSave(v); saves++ },
             )
-            if (defaultValue != null) Text("Default ${valueText(defaultValue)}",
+            if (defaultValue != null) Text(tr(R.string.default_text_2, valueText(defaultValue)),
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         },

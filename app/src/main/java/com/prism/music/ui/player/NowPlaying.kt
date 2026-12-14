@@ -1675,7 +1675,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                                         if (settings.showMixing && blendState.value?.automix == true) {
                                             val mixingAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
                                             LaunchedEffect(Unit) { mixingAlpha.animateTo(1f, tween(180)) }
-                                            Text("Mixing", Modifier.align(Alignment.Center).graphicsLayer { alpha = mixingAlpha.value }, style = MaterialTheme.typography.labelSmall)
+                                            Text(tr(R.string.mixing), Modifier.align(Alignment.Center).graphicsLayer { alpha = mixingAlpha.value }, style = MaterialTheme.typography.labelSmall)
                                         }
                                         else if (!SingWord() && !BestPartChip() && settings.showQuality && skippingTo == null) QualityLabel(Modifier.align(Alignment.Center), selected = statsOpen) { toggleStats() }
                                     }

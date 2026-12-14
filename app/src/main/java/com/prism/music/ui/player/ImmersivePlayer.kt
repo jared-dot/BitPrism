@@ -386,7 +386,7 @@ fun ImmersivePlayer(
                     onPressing = { pressing = it },
                     onHeld = { haptics.gestureEnd(); onExit() },
                 )
-                if (workspaceExit != null) ImmersiveGlyph(PrismIcons.FullscreenExit, "Restore docked player", workspaceExit)
+                if (workspaceExit != null) ImmersiveGlyph(PrismIcons.FullscreenExit, tr(R.string.restore_docked_player), workspaceExit)
             }
         }
     }

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -81,6 +82,8 @@ class DownloadKindsTest {
         }
         compose.waitForIdle()
         listOf("Plain Song", "Song With Video", "A Music Video").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithContentDescription(tr(R.string.more)).performClick()
+        compose.onNodeWithText(tr(R.string.pg_search_and_filters)).performClick()
         compose.onNodeWithTag("downloadKind:VIDEOS").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Plain Song").assertDoesNotExist()

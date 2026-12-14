@@ -443,7 +443,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
                 Icon(PrismIcons.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text(if (voice.listening) "Listening…" else "Search music", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (query.isEmpty()) Text(if (voice.listening) tr(R.string.listening_4) else tr(R.string.search_music), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
@@ -467,7 +467,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
                 }
                 IconButton(onClick = { if (!voice.listening) keyboard?.hide(); voice.toggle() }) {
                     Icon(if (voice.listening) PrismIcons.Close else PrismIcons.Mic,
-                        if (voice.listening) "Cancel listening" else voice.message ?: "Voice search",
+                        if (voice.listening) tr(R.string.cancel_listening) else voice.message ?: tr(R.string.voice_search),
                         tint = if (voice.listening) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.graphicsLayer { if (voice.listening) { scaleX = 1f + voice.level * .12f; scaleY = scaleX } })
                 }

@@ -114,20 +114,17 @@ class TabsInfo189Test : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAYER) {
 class CoverInfo189Test : TextTabsPageHarness(SettingsPageId.TEXT_ICONS) {
     @Test fun threeRowsThreeInfos() {
         show()
-        val said = listOf(R.string.songs_covers, R.string.albums_covers, R.string.artists_pictures).map { id ->
-            compose.onNode(hasContentDescription(tr(R.string.more_about, tr(id)))).performClick()
-            compose.waitForIdle()
-            val long = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("text") { n ->
-                n.config.any { it.key.name == "Text" }
-            }, useUnmergedTree = true).fetchSemanticsNodes()
-                .flatMap { n -> n.config[androidx.compose.ui.semantics.SemanticsProperties.Text].map { it.text } }
-                .filter { it.endsWith(".") && it.length > 20 }
-            compose.onNode(hasContentDescription(tr(R.string.hide_details))).performClick()
-            compose.waitForIdle()
-            long
+        val label = tr(R.string.app_text_size)
+        for (id in listOf(R.string.songs_covers, R.string.albums_covers, R.string.artists_pictures)) {
+            compose.onNode(hasContentDescription(tr(R.string.more_about, tr(id)))).assertDoesNotExist()
         }
-        assertEquals("one ⓘ each: $said", listOf(1, 1, 1), said.map { it.size })
-        assertEquals("three different ones: $said", 3, said.flatten().toSet().size)
-        assertTrue(said.flatten().all { it.length < 80 })
+        val info = tr(R.string.on_top_of_your_phone_s)
+        compose.onNode(hasText(info)).assertDoesNotExist()
+        compose.onNode(hasContentDescription(tr(R.string.more_about, label))).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText(info)).assertExists()
+        compose.onNode(hasContentDescription(tr(R.string.hide_details))).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText(info)).assertDoesNotExist()
     }
 }

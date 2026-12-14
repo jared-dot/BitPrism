@@ -73,7 +73,7 @@ class SettingsMapTest {
     @Test fun theMapIsTheApprovedOne() {
         fun names(g: SettingsRootGroup) = SettingsMap.groups.first { it.first == g }.second.map { it.title }
         assertEquals(listOf("Appearance", "Listening", "Your music", "Connections", "App"), SettingsMap.groups.map { it.first.title })
-        assertEquals(listOf("Theme & colors", "Text & icons", "Player", "Lyrics & Sing", "Home & Library", "Tabs & mini player"), names(SettingsRootGroup.MAKE_IT_YOURS))
+        assertEquals(listOf("Theme & colors", "Text & icons", "Player", "Lyrics & Sing", "Home & Library", "Navigation"), names(SettingsRootGroup.MAKE_IT_YOURS))
         assertEquals(listOf("Playback", "Sound & quality", "Gestures & buttons"), names(SettingsRootGroup.LISTENING))
         assertEquals(listOf("Downloads & data", "Recommendations & history"), names(SettingsRootGroup.YOUR_MUSIC))
         assertEquals(listOf("Car", "Speakers, TVs & browser", "Accounts & sharing"), names(SettingsRootGroup.CONNECTIONS))

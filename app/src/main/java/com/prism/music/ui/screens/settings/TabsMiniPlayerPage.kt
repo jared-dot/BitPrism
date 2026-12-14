@@ -284,12 +284,9 @@ fun tabsMiniPlayerValue(s: AppSettings, dark: Boolean): String = tr(R.string.shr
 
 /** The look settings "Reset this page" puts back. */
 val tabsMiniPlayerLookKeys: List<String> = listOf(
-    "adaptive_compact_navigation",
-    // 1.8.0: the tab you're on's tint is with the tab bar now (from Icons & shapes).
-    "tab_icon_tint", "tab_line_hidden",
-    "nav_style", "nav_labels", "nav_hide_on_scroll", "nav_tabs", "start_tab", "mini_player_style", "mini_skip_buttons",
-    "mini_prev_button", "mini_play_button", "mini_progress", "mini_progress_color", "mini_fill_strength", "ui_density", "title_size", "card_size", "hide_status_bar", "hide_status_bar_player",
-    "tab_names", "nav_bar_size", "nav_bar_fill", "mini_player_joined", "mini_cover_color", "mini_large_cover",
+    "nav_hide_on_scroll", "nav_tabs", "start_tab", "mini_skip_buttons",
+    "mini_prev_button", "mini_play_button", "hide_status_bar", "hide_status_bar_player",
+    "tab_names", 
 )
 
 /** Old group titles → this page's group keys (a group's key is its title): the old Screen group's switches are Pages' Status bar. */

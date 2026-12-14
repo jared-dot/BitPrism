@@ -173,7 +173,7 @@ object SettingsMap {
         val page: SettingsPageId
         val at: String?
         when {
-            own == SettingsPageId.LOOKS -> { page = SettingsPageId.THEME_COLORS; at = group }
+            own == SettingsPageId.LOOKS -> { page = SettingsPageId.THEME_COLORS; at = null }
             own != null -> { page = own; at = group }
             alias != null -> {
                 val moved = group?.let { movedGroups[key to it] }

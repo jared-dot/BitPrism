@@ -157,7 +157,14 @@ class SettingsRoundTripTest {
 
     private fun snapshotText(): String {
         val base = readFlat(mutablePreferencesOf())
-        val probes = keys.mapIndexed { i, info -> info to probe(i, info, base) }
+        val referenceOrder = javaClass.getResourceAsStream("/settings-roundtrip-snapshot.txt")
+            ?.bufferedReader()?.use { it.readLines() }?.drop(1)?.takeWhile { !it.startsWith("#") }
+            ?.map { it.substringBefore('|') }?.withIndex()?.associate { it.value to it.index }.orEmpty()
+        // New keys must not perturb the fixture values of every later existing numeric key.
+        val probes = keys.map { info ->
+            val i = referenceOrder[info.key.name] ?: (referenceOrder.size + (info.key.name.hashCode() and 0x7fffffff) % 1000)
+            info to probe(i, info, base)
+        }
         // 1. Each key alone.
         val perKey = probes.map { it.second.line }
         // 2. All of them at once, as the model reads it, and as a backup holds it.

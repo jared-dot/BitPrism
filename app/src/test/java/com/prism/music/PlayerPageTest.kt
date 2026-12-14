@@ -161,7 +161,7 @@ class PlayerPageTest {
         // is named apart from the mini player's.
         assertEquals(SettingsTags.ROW_LINK, rows().getValue("Edit the player's ⋯ menu").config[SemanticsProperties.TestTag])
         assertTrue("Progress bar color" in rows())
-        assertEquals("Time left", rows().getValue("Right-hand time").config[SettingsRowValue])
+        assertEquals("Song length", rows().getValue("Right-hand time").config[SettingsRowValue])
     }
 
     private fun drawsWith(theme: AppSettings, fontScale: Float = 1f, before: () -> Unit = {}) {
@@ -508,7 +508,7 @@ class PlayerPageTest {
         until("keep_controls") { it.behavior.canvas.keepControls }
         tapInSheet("Keep lyrics showing")
         until("lyrics") { it.behavior.canvas.lyrics }
-        assertEquals(CanvasPrefsAll, stored.behavior.canvas)
+        assertEquals(CanvasPrefsAll.copy(spotifyOffered = true), stored.behavior.canvas)
         closeSheet()
         assertEquals("Full screen", rows().getValue("Canvas").config[SettingsRowValue])
 

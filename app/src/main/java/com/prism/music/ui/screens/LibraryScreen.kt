@@ -1205,7 +1205,7 @@ fun LibraryTilesSheet(onDismiss: () -> Unit) {
             val categories = (s.library.categoryOrder.mapNotNull { name -> LibTab.entries.firstOrNull { it.name == name } } + LibTab.entries).distinct()
             Text(tr(R.string.pg_library_categories), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))
             com.prism.music.ui.components.ReorderList(categories, { it }, { order -> prefs.setLibraryCategoryOrder(order.map { it.name }) }) { t, _, _, mod ->
-                Row(mod.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(mod.fillMaxWidth().testTag("libraryCategory:${t.name}").padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (t != LibTab.PLAYLISTS) PrismCheck(t.name !in s.library.hiddenCategories, label = t.label) { visible ->
                         prefs.setLibraryHiddenCategories(if (visible) s.library.hiddenCategories - t.name else s.library.hiddenCategories + t.name)
                     }
@@ -1224,7 +1224,7 @@ fun LibraryTilesSheet(onDismiss: () -> Unit) {
             // The grip moves a shown tile (drag, TalkBack's moves, D-pad / keyboard; 1.8.4: the up / down arrows went).
             fun TileRow(t: LibraryTile, modifier: Modifier, grip: Modifier?) {
                 val on = t in tiles
-                Row(modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier.fillMaxWidth().testTag("libraryTile:${t.name}").padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     PrismCheck(on, label = t.label) { v -> prefs.setLibraryTiles(if (v) tiles + t else tiles - t) }
                     Text(
                         t.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,

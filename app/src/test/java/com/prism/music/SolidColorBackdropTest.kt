@@ -79,7 +79,7 @@ class SolidColorBackdropTest {
         val settings = SettingsRepository(app, scope)
         // The settings store is one per process: cleared after, so later test classes start from nothing.
         try {
-            val picked = mapOf("HOME" to "COLOR|#1A2B3C", "SEARCH" to "COLOR|#FFE066")
+            val picked = mapOf("PLAYER" to "COLOR|#1A2B3C")
             settings.setBackdrops(picked)
             withTimeout(5_000) { settings.stored.first { it.backdrops == picked } }
             withTimeout(5_000) { settings.lookValues.first { Backgrounds.parse(it[Look.BACKDROPS]) == picked } }
@@ -93,9 +93,9 @@ class SolidColorBackdropTest {
 
             // A backup's settings, restored over other backgrounds.
             val backup = settings.forBackup(settings = true, accounts = false)
-            settings.setBackdrops(mapOf("HOME" to "AURORA"))
-            withTimeout(5_000) { settings.stored.first { it.backdrops == mapOf("HOME" to "AURORA") } }
-            settings.fromBackup(backup, settings = true, accounts = false)
+            settings.setBackdrops(mapOf("PLAYER" to "AURORA"))
+            withTimeout(5_000) { settings.stored.first { it.backdrops == mapOf("PLAYER" to "AURORA") } }
+            settings.fromBackup(backup, settings = true, accounts = false, native = true)
             assertEquals(picked, withTimeout(5_000) { settings.stored.first { it.backdrops == picked } }.backdrops)
             looks.delete(mine.id)
         } finally {

@@ -94,9 +94,12 @@ class TabLineTest {
                 PrismTheme(s, artworkColor = null) { CompositionLocalProvider(LocalAppSettings provides s) { TabsMiniPlayerPage(0.dp, showBack = false) } }
             }
         }
-        // The row's own tap (a click at its middle can land on the ⓘ after a short title).
-        compose.onNode(androidx.compose.ui.test.hasText(tr(R.string.hide_the_tab_line)) and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnClick))
-            .performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        // The folding navigation no longer exposes the old docked-bar indicator switch.
+        compose.onNode(androidx.compose.ui.test.hasText(tr(R.string.hide_the_tab_line))).assertDoesNotExist()
+        // Retain the legacy stored preference and the independent docked rendering test.
+        store.setTabLineHidden(false)
+        withTimeout(5_000) { store.stored.first { !it.shapes.tabLineHidden } }
+        store.setTabLineHidden(true)
         val kept = withTimeout(5_000) { store.stored.first { it.shapes.tabLineHidden } }
         assertTrue(kept.shapes.tabLineHidden)
     }

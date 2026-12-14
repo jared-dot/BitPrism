@@ -222,7 +222,7 @@ fun textIconsValue(s: AppSettings, dark: Boolean): String = tr(R.string.app_text
  * player's cover shape is Player's: they left with their rows.
  */
 val textIconsLookKeys: List<String> = listOf(
-    "font_choice", "text_scale", "type_classic", "type_weight", "type_spacing", "title_font",
+    "font_choice", "text_scale", 
     "corners", "corner_scale", "cover_shape_songs", "cover_shape_albums", "cover_shape_artists",
     "button_shape", "play_outlined", "controls_classic",
 )

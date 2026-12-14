@@ -1,5 +1,7 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.R
+import com.prism.music.tr
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -30,7 +32,7 @@ internal fun rememberVoiceSearch(onText: (String) -> Unit): VoiceSearchUi {
     }
     fun start() {
         stop(); message = null
-        if (!SpeechRecognizer.isRecognitionAvailable(context)) { message = "Speech recognition is unavailable"; return }
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) { message = tr(R.string.speech_recognition_is_unavailable); return }
         try {
             val engine = SpeechRecognizer.createSpeechRecognizer(context)
             recognizer[0] = engine
@@ -41,7 +43,7 @@ internal fun rememberVoiceSearch(onText: (String) -> Unit): VoiceSearchUi {
                 override fun onRmsChanged(rmsdB: Float) { if (active()) level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f) }
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 override fun onEndOfSpeech() { if (active()) level = 0f }
-                override fun onError(error: Int) { if (active()) { stop(); message = if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) "No speech recognized. Tap to retry." else "Voice search failed ($error). Tap to retry." } }
+                override fun onError(error: Int) { if (active()) { stop(); message = if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) tr(R.string.no_speech_recognized_tap_to_retry) else tr(R.string.voice_search_failed_tap_to_retry, error) } }
                 override fun onResults(results: Bundle?) { if (active()) { results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let(text); stop() } }
                 override fun onPartialResults(partialResults: Bundle?) { if (active()) partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let(text) }
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
@@ -52,10 +54,10 @@ internal fun rememberVoiceSearch(onText: (String) -> Unit): VoiceSearchUi {
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             })
-        } catch (_: Exception) { stop(); message = "Voice recognition unavailable. Tap to retry." }
+        } catch (_: Exception) { stop(); message = tr(R.string.voice_recognition_unavailable_tap_to_retry) }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) start() else message = "Microphone permission is needed for voice search."
+        if (granted) start() else message = tr(R.string.microphone_permission_is_needed_for_voice)
     }
     DisposableEffect(Unit) { onDispose { stop() } }
     return VoiceSearchUi(listening, level, message) {

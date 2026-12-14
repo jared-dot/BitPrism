@@ -85,8 +85,8 @@ fun SpeedPitchSheet(song: Song, onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text(if (editable) "Saved automatically for this song" else "Adjustments unavailable right now", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                PrismTextButton({ pc.resetMusicAdjustment(songKey) }, enabled = editable && (speed != 1f || pitch != 0)) { Text("Reset") }
+                Text(if (editable) tr(R.string.saved_automatically_for_this_song) else tr(R.string.adjustments_unavailable_right_now), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PrismTextButton({ pc.resetMusicAdjustment(songKey) }, enabled = editable && (speed != 1f || pitch != 0)) { Text(tr(R.string.reset)) }
             }
             Spacer(Modifier.height(16.dp))
         }

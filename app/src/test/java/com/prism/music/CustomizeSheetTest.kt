@@ -103,10 +103,11 @@ class CustomizeSheetTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAYER) 
         // Its one home is Gestures & buttons.
         assertTrue(rowNames().toString(), rowNames().none { it.contains("Swipe") })
         compose.onAllNodes(hasText("Swipe between tabs")).fetchSemanticsNodes().let { assertTrue("Swipe between tabs is back", it.isEmpty()) }
+        val labelsBefore = stored.navLabels
         val before = stored.navHideOnScroll
         tap("Navigation bar", "Compact on scroll")
         stored("nav_hide_on_scroll") { stored.navHideOnScroll != before }
-        stored("nav_labels") { stored.navLabels == com.prism.music.data.prefs.NavLabels.NEVER }
+        assertEquals("compact changes only compact-on-scroll", labelsBefore, stored.navLabels)
     }
 
     @Test fun thePlayersSheetDrawsThePlayerPagesAndTheLyricsRows() {
