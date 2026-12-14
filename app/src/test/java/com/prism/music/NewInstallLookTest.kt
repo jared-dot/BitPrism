@@ -102,10 +102,16 @@ class NewInstallLookTest {
 
     /** Test 5: someone set up before 1.8.6 who signs in later isn't given the new install's defaults unasked. */
     @Test fun aLaterSignInOnAnInstallSetUpBeforeChangesNothing(): Unit = runBlocking {
-        settings.editNow { it[booleanPreferencesKey("onboarded")] = true }
+        // A previously configured listener may have explicitly opted out of today's defaults.
+        settings.editNow { p ->
+            p[booleanPreferencesKey("onboarded")] = true
+            (five + "pause_fade").forEach { p[booleanPreferencesKey(it)] = false }
+        }
         settings.setOnboarded(true)
         settings.editNow { }
-        val s = withTimeout(5_000) { settings.stored.first { it.onboarded } }
+        val s = settings.storedOf(settings.prefsLatest())
+        assertTrue(s.onboarded)
+        assertFalse(s.behavior.newInstallLook)
         assertEquals(listOf(false, false, false, false, false), fiveOf(s))
         assertFalse("music videos are still asked about in the player", settings.canvasVideosAnswered)
         assertFalse(s.sound.pauseFade)
@@ -186,15 +192,25 @@ class NewInstallLookTest {
 
     /** Someone who updated from before 1.8.6 (never given the five) is left as they are. */
     @Test fun theRepairLeavesAnOlderInstallAlone(): Unit = runBlocking {
-        settings.editNow { p -> p[booleanPreferencesKey("onboarded")] = true; p[booleanPreferencesKey("cover_flight")] = true }
-        withTimeout(5_000) { settings.flow.first { it.onboarded && it.view.coverFlight } }
+        val own = listOf(false, false, false, true, false)
+        settings.editNow { p ->
+            p[booleanPreferencesKey("onboarded")] = true
+            five.zip(own).forEach { (name, value) -> p[booleanPreferencesKey(name)] = value }
+        }
+        withTimeout(5_000) { settings.flow.first { it.onboarded && fiveOf(it) == own } }
         val looks = LookStore(app, settings, scope)
         delay(500)
         assertEquals("their own mix stays their own", null, looks.currentId.value)
-        // Paper doesn't turn on what they never had.
+        assertEquals(own, fiveOf(settings.storedOf(settings.prefsLatest())))
+        assertFalse(settings.storedOf(settings.prefsLatest()).behavior.newInstallLook)
+        // Choosing a different Look deliberately applies its values; the previous
+        // explicit opt-outs must survive in the Before Look and restore exactly.
         looks.apply(BuiltInLooks.of("paper")!!)
-        val s = withTimeout(5_000) { settings.stored.first { it.themeMode.name == "LIGHT" } }
-        assertEquals(listOf(false, false, false, false, false), fiveOf(s))
+        withTimeout(5_000) { settings.stored.first { it.themeMode.name == "LIGHT" } }
+        val before = withTimeout(5_000) { looks.mine.first { list -> list.any { it.id == LookStore.BEFORE_ID } } }
+            .single { it.id == LookStore.BEFORE_ID }
+        looks.apply(before)
+        assertEquals(own, fiveOf(settings.storedOf(settings.prefsLatest())))
         looks.delete(LookStore.BEFORE_ID)
     }
 }

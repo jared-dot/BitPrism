@@ -207,4 +207,17 @@ class SettingsIndexTest {
         assertTrue(SettingsIndex.search("eq").any { it.title == "Equalizer" })
         assertTrue(SettingsIndex.search("zzzz").isEmpty())
     }
+    @Test fun prismGlassControlsResolveToTheirActualGroups() {
+        val theme = com.prism.music.ui.screens.settings.SettingsPageId.THEME_COLORS
+        val tabs = com.prism.music.ui.screens.settings.SettingsPageId.TABS_MINI_PLAYER
+        val entries = SettingsIndex.entries
+        val glass = com.prism.music.tr(R.string.glass)
+        val material = entries.single { it.page == theme && it.group == glass && it.title == glass }
+        assertTrue(SettingsIndex.search(com.prism.music.tr(R.string.frosted_glass)).contains(material))
+        for (title in listOf("Glass tint", "Glass blur", "Glass color wash", "Glass highlights", "Glass shadow", "Reset glass to defaults"))
+            assertTrue(title, entries.any { it.page == theme && it.group == glass && it.title == title })
+        assertTrue(entries.any { it.page == tabs && it.title == com.prism.music.tr(R.string.shrink_while_scrolling) })
+        assertTrue(entries.any { it.page == tabs && it.title == com.prism.music.tr(R.string.open_prism_on) })
+    }
+
 }

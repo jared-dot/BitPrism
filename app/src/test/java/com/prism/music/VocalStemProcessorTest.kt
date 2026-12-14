@@ -175,6 +175,22 @@ class VocalStemProcessorTest {
     }
 
     @Test
+    fun completedStemKeepsNeuralSubtractionThroughTheContiguousTail() {
+        val end = rate * 14L
+        val at = end - rate / 4
+        val lag = 37L
+        val remaining = end - at - lag
+        fun ready(available: Long, complete: Boolean, locked: Boolean = true) =
+            com.prism.music.playback.sing.neuralLookaheadSatisfied(available, rate, locked, false,
+                complete, end, at, lag, 1024)
+        assertTrue("complete aligned tail stays on", ready(remaining, true))
+        assertTrue("complete tail can acquire readiness", ready(remaining, true, false))
+        assertTrue("incomplete tail still requires buffering", !ready(remaining, false))
+        assertTrue("missing samples are not mistaken for a complete tail", !ready(remaining - 1, true))
+        assertTrue("ordinary lookahead still works", ready(rate * 2L, false, false))
+    }
+
+    @Test
     fun linesUpThenTakesTheVocalsOut() {
         val seconds = 14
         val n = rate * seconds

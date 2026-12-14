@@ -324,7 +324,8 @@ class VocalStemProcessor(
         val available = if (on) full.reader?.contiguousFrom(position + shift) ?: 0L else 0L
         val before = neuralReady
         neuralReady = on && matched && reaches(realFull) &&
-            (nearEnd || available >= (if (neuralReady) rate * 2L / 5L else rate * 3L / 2L))
+            neuralLookaheadSatisfied(available, rate, neuralReady, nearEnd,
+                full.reader?.meta?.complete == true, periodFrames, position, shift, frames)
         if (before != neuralReady) Log.d(TAG, "neural lookahead ready=$neuralReady bufferedMs=${available * 1000 / rate.coerceAtLeast(1)} alignment=$shift matched=$matched nearEnd=$nearEnd fullFrames=$realFull quickFrames=$realQuick")
         val ownHere = neuralReady
         val target = if (matched && (ownHere || reaches(realQuick))) 1f else 0f
@@ -493,4 +494,21 @@ class VocalStemProcessor(
         /** With Sing off the aligner sleeps this long at a time; switching Sing on wakes it at once. */
         private const val PARK_NS = 30_000_000_000L
     }
+}
+
+/** A complete, contiguous stem cannot accumulate more look-ahead at its natural end.
+ * Require all remaining aligned song frames (and at least the current block) before
+ * relaxing the startup/rebuffer threshold. An incomplete or truncated stem still
+ * needs the ordinary look-ahead, and the caller must have read the current block.
+ */
+internal fun neuralLookaheadSatisfied(
+    available: Long, rate: Int, alreadyReady: Boolean, nearEnd: Boolean, complete: Boolean,
+    periodFrames: Long, position: Long, shift: Long, frames: Int,
+): Boolean {
+    if (nearEnd) return true
+    val required = if (alreadyReady) rate * 2L / 5L else rate * 3L / 2L
+    if (available >= required) return true
+    if (!complete || periodFrames <= 0L || position < 0L) return false
+    val remaining = (periodFrames - position - shift.coerceAtLeast(0L)).coerceAtLeast(frames.toLong())
+    return available >= remaining
 }

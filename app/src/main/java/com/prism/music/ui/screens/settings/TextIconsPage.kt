@@ -103,10 +103,11 @@ fun TextIconsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = t
     val prefs = LocalContainer.current.settings
     val d = prefs.officialDefaults()
     SettingsPageScaffold("Accessibility", bottomPadding, showBack = showBack, onSearch = onSearch, find = find,
-        reset = PageReset(listOf("Restore default text size")) { prefs.setTextScale(d.textScale) }) {
-        group("Text size") {
+        reset = PageReset(if (s.textScale == d.textScale) emptyList() else
+            listOf(resetLine(tr(R.string.app_text_size), percent(s.textScale), percent(d.textScale)))) { prefs.setTextScale(d.textScale) }) {
+        group(tr(R.string.text_size)) {
             SliderRow(tr(R.string.app_text_size), s.textScale, 0.85f..1.25f, ::percent, steps = 7,
-                info = tr(R.string.on_top_of_your_phone_s)) { prefs.setTextScale(it) }
+                info = tr(R.string.on_top_of_your_phone_s), changed = s.textScale != d.textScale) { prefs.setTextScale(it) }
         }
     }
 }

@@ -123,6 +123,16 @@ class AccountsSharingPageTest : ListeningPageHarness(SettingsPageId.ACCOUNTS_SHA
         if (canvasOfferAnswered) {
             container.settings.answerSpotifyCanvasOffer(false)
             until("the offer answered") { it.behavior.canvas.spotifyOffered }
+        } else {
+            // Prism Glass defaults Spotify Canvas on. Exercise a legacy/off, unanswered
+            // store explicitly so the offer tests still verify both answers and dismissal.
+            kotlinx.coroutines.runBlocking {
+                container.settings.editNow { p ->
+                    p[androidx.datastore.preferences.core.booleanPreferencesKey("canvas_spotify_first")] = false
+                    p[androidx.datastore.preferences.core.booleanPreferencesKey("canvas_spotify_offered")] = false
+                }
+            }
+            until("unanswered opt-out") { !it.behavior.canvas.spotifyFirst && !it.behavior.canvas.spotifyOffered }
         }
     }
 
@@ -300,7 +310,7 @@ class AccountsSharingPageTest : ListeningPageHarness(SettingsPageId.ACCOUNTS_SHA
 
     /** Principle 8: both stored settings the ledger gives the page have their control here, and it stores them. */
     @Test fun everyStoredSettingHasItsControl() {
-        val d = AppSettings()
+        val d = container.settings.officialDefaults()
         // discord_presence: the switch shows on only signed in to Discord. It is stored on first, signed out (so Prism
         // doesn't go to Discord), given time to be read, and only then is a made-up sign-in put in place.
         container.settings.setDiscordPresence(true)
@@ -329,11 +339,15 @@ class AccountsSharingPageTest : ListeningPageHarness(SettingsPageId.ACCOUNTS_SHA
         pick(links, t(R.string.youtube))
         until("share_youtube_links") { it.shareYoutubeLinks }
         assertEquals(t(R.string.youtube), value(links))
-        assertEquals(1, changedRows())
+        assertEquals(if (d.discordPresence) 2 else 1, changedRows())
 
-        // Reset this page lists it and puts it back.
+        // Turning Discord off is also a real change from Prism Glass's on default.
         val lines = resetLines(confirm = true)
-        assertEquals(listOf("$links: ${t(R.string.youtube)} → $youtubeMusic"), lines)
+        val expected = buildList {
+            if (d.discordPresence) add(com.prism.music.ui.screens.settings.resetLine(discord, t(R.string.off), t(R.string.on_2)))
+            add(com.prism.music.ui.screens.settings.resetLine(links, t(R.string.youtube), youtubeMusic))
+        }
+        assertEquals(expected, lines)
         until("the reset") { it.shareYoutubeLinks == d.shareYoutubeLinks && it.discordPresence == d.discordPresence }
         assertEquals(0, changedRows())
         assertNoSecretShown()

@@ -3020,12 +3020,19 @@ class SettingsRepository(
     private val accountKeys = setOf("cookie", "visitor_data", "data_sync_id", "auth_user", "account_name", "account_email", "account_avatar", "account_saved_at")
 
     /** Every setting now, as tagged text by name: the settings ([settings]) and/or the sign-in ([accounts]). */
-    suspend fun forBackup(settings: Boolean, accounts: Boolean): Map<String, String> =
-        context.dataStore.data.first().asMap().mapNotNull { (k, v) ->
-            val account = k.name in accountKeys
-            if (if (account) !accounts else !settings || !PrismBackupPolicy.accepts(k.name, true, allKeyNames, lookKinds.keys)) return@mapNotNull null
-            BackupValue.tag(v)?.let { k.name to it }
-        }.toMap()
+    suspend fun forBackup(settings: Boolean, accounts: Boolean): Map<String, String> {
+        // Take the snapshot in the same serialized queue as the preference writes.
+        // Reading data.first() here could export stale values just after a tap.
+        var snapshot = emptyMap<String, String>()
+        editNow { p ->
+            snapshot = p.asMap().mapNotNull { (k, v) ->
+                val account = k.name in accountKeys
+                if (if (account) !accounts else !settings || !PrismBackupPolicy.accepts(k.name, true, allKeyNames, lookKinds.keys)) return@mapNotNull null
+                BackupValue.tag(v)?.let { k.name to it }
+            }.toMap()
+        }
+        return snapshot
+    }
 
     /**
      * Puts a backup's settings in place: those of the parts it holds replace what's here ([settings]: every setting but
@@ -3590,7 +3597,7 @@ class SettingsRepository(
                 showOutputDevice = p[K.showOutputDevice] ?: d.showOutputDevice,
                 vinylTonearm = p[K.vinylTonearm] ?: d.vinylTonearm,
                 // Every part is in the order, a part added later at the end.
-                sessionButtons = p.enumList(K.sessionButtons, d.sessionButtons),
+                sessionButtons = if (p[K.sessionButtons] == "") emptyList() else p.enumList(K.sessionButtons, d.sessionButtons),
                 scrubberColor = p.enum(K.scrubberColor, d.scrubberColor),
                 meshSpeed = p[K.meshSpeed] ?: d.meshSpeed,
                 meshIntensity = p[K.meshIntensity] ?: d.meshIntensity,

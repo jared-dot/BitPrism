@@ -125,23 +125,27 @@ class NewInstallResetsTest {
     // ------------------------------------------------------------ Without the marker: as before
 
     @Test fun withoutTheMarkerEverythingIsAsBefore(): Unit = runBlocking {
-        // Someone who turned the five on by hand (set up before 1.8.6): no marker.
+        // These five are on in the approved Prism Glass default, even without the
+        // marker. Explicitly turn them off to keep the changed-dot/reset coverage.
+        assertEquals(allOn, fiveOf(settings.officialDefaults()))
         settings.editNow { p ->
             p[booleanPreferencesKey("onboarded")] = true
-            five.forEach { p[booleanPreferencesKey(it)] = true }
+            five.forEach { p[booleanPreferencesKey(it)] = false }
         }
-        val s = stored { it.onboarded && fiveOf(it) == allOn }
+        val s = stored { it.onboarded && fiveOf(it) == allOff }
+        assertFalse(s.behavior.newInstallLook)
         for (k in listOf("canvas_fills_background", "cover_flight", "cover_flight_back")) assertTrue("$k counts as changed", playerSetting(k).changed(s))
-        assertTrue("Theme & colors lists the screen backgrounds", themeColorsChanges(s, dark = true).isNotEmpty())
-        // Player's reset puts its three off, as before; the other two stay.
+        // Player's reset restores its three defaults and leaves the other two off.
         resetPlayerPage(settings, s)
-        assertEquals(listOf(true, true, false, false, false), fiveOf(stored { !it.view.coverFlight && !it.behavior.canvas.fillsBackground }))
-        // A page's reset by keys, then Reset look: all off.
+        assertEquals(listOf(false, false, true, true, true), fiveOf(stored { it.view.coverFlight && it.behavior.canvas.fillsBackground }))
+        // Reset by keys then reset the Look, without fabricating a first-run marker.
         settings.resetLookKeys(listOf("backdrop_fade"))
-        stored { !it.view.backdropFade }
+        stored { it.view.backdropFade }
         settings.resetLook()
-        assertEquals(allOff, fiveOf(stored { fiveOf(it) == allOff }))
-        // And with nothing stored, a fresh phone before its first run: Reset look is Prism's Look, all five off.
+        val reset = stored { fiveOf(it) == allOn }
+        assertEquals(allOn, fiveOf(reset))
+        assertFalse(reset.behavior.newInstallLook)
+        // The customized defaults identify Prism's own Look.
         val looks = LookStore(app, settings, scope)
         withTimeout(5_000) { looks.currentId.first { it == "prism" } }
     }

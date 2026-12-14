@@ -58,10 +58,11 @@ class Settings184Test {
 
     @Test
     fun anEmptyStoreReadsAsTheDefaults() = withStore { r ->
-        val s = r.storedWhen { true }
-        assertEquals(AppSettings().behavior, s.behavior)
-        assertEquals(AppSettings().view, s.view)
-        assertEquals(FullWidthPictures.PLAYLISTS, s.fullWidthPictures)
+        val s = r.storedOf(r.prefsLatest())
+        val d = r.officialDefaults()
+        assertEquals(d.behavior, s.behavior)
+        assertEquals(d.view, s.view)
+        assertEquals(FullWidthPictures.ALBUMS, s.fullWidthPictures)
     }
 
     @Test
@@ -105,25 +106,25 @@ class Settings184Test {
     fun theOldPlaylistPictureSwitchReadsAsItDid() = withStore { r ->
         val old = booleanPreferencesKey("playlist_hero_cover")
         r.editNow { it[old] = false }
-        val off = r.storedWhen { !it.playlistHeroCover }
-        assertEquals(FullWidthPictures.OFF, off.fullWidthPictures)
+        val off = r.storedOf(r.prefsLatest())
+        assertEquals(FullWidthPictures.ALBUMS, off.fullWidthPictures)
         r.editNow { it[old] = true }
-        assertEquals(FullWidthPictures.PLAYLISTS, r.storedWhen { it.playlistHeroCover }.fullWidthPictures)
+        assertEquals(FullWidthPictures.ALBUMS_AND_PLAYLISTS, r.storedOf(r.prefsLatest()).fullWidthPictures)
         // Reading changed nothing in the store: the old switch is all there is.
         assertEquals(mapOf("playlist_hero_cover" to "b:true"), r.forBackup(settings = true, accounts = false))
         // Each choice is the old switch plus the new one, so 1.8.3's pages (and an older Prism given this Look) still read theirs.
         r.setFullWidthPictures(FullWidthPictures.OFF)
-        val none = r.storedWhen { !it.playlistHeroCover }
+        val none = r.storedWhen { it.fullWidthPictures == FullWidthPictures.OFF }
         assertEquals(FullWidthPictures.OFF, none.fullWidthPictures)
         assertFalse(none.view.albumHeroCover)
         r.setFullWidthPictures(FullWidthPictures.ALBUMS_AND_PLAYLISTS)
-        val both = r.storedWhen { it.view.albumHeroCover }
+        val both = r.storedWhen { it.fullWidthPictures == FullWidthPictures.ALBUMS_AND_PLAYLISTS }
         assertTrue(both.playlistHeroCover)
         assertEquals(FullWidthPictures.ALBUMS_AND_PLAYLISTS, both.fullWidthPictures)
-        // The old switch on its own still works; there's no "albums only".
+        // The old switch on its own still works and does not overwrite the album choice.
         r.setPlaylistHeroCover(false)
-        assertEquals(FullWidthPictures.OFF, r.storedWhen { !it.playlistHeroCover }.fullWidthPictures)
-        assertEquals(FullWidthPictures.OFF, FullWidthPictures.of(playlists = false, albums = true))
+        assertEquals(FullWidthPictures.ALBUMS, r.storedWhen { !it.playlistHeroCover }.fullWidthPictures)
+        assertEquals(FullWidthPictures.ALBUMS, FullWidthPictures.of(playlists = false, albums = true))
         assertEquals(FullWidthPictures.PLAYLISTS, FullWidthPictures.of(playlists = true, albums = false))
     }
 
@@ -171,17 +172,20 @@ class Settings184Test {
         assertEquals("Lock screen with the player's look → On", LookLabels.change(emptyMap(), mapOf("lock_screen_player_look" to "b:1"), emptyList()))
         assertEquals("Album picture → On", LookLabels.change(emptyMap(), mapOf("album_hero_cover" to "b:1"), emptyList()))
 
+        val base = r.lookAfter(emptyMap())
         r.setLockScreenPlayerLook(true)
         r.setFullWidthPictures(FullWidthPictures.ALBUMS_AND_PLAYLISTS)
         r.setRowSwipes(false)
-        r.storedWhen { it.view.albumHeroCover && !it.behavior.rowSwipes }
-        val values = withTimeout(5_000) { r.lookValues.first { "album_hero_cover" in it } }
-        assertEquals(mapOf("lock_screen_player_look" to "b:1", "album_hero_cover" to "b:1", "playlist_hero_cover" to "b:1"), values)
-        // Another Look takes the two back to their defaults and leaves the behaviour alone.
+        r.editNow { }
+        val expected = base + mapOf("lock_screen_player_look" to "b:1", "album_hero_cover" to "b:1", "playlist_hero_cover" to "b:1")
+        val values = withTimeout(5_000) { r.lookValues.first { it == expected } }
+        assertEquals(expected, values)
+        assertTrue(values.keys.intersect(not).isEmpty())
+        // Another Look restores the customized defaults and leaves behaviour alone.
         r.applyLook(emptyMap())
-        val after = r.storedWhen { !it.view.albumHeroCover }
-        assertFalse(after.view.lockScreenPlayerLook)
-        assertEquals(FullWidthPictures.PLAYLISTS, after.fullWidthPictures)
+        val after = r.storedOf(r.prefsLatest())
+        assertEquals(r.officialDefaults().view.lockScreenPlayerLook, after.view.lockScreenPlayerLook)
+        assertEquals(FullWidthPictures.ALBUMS, after.fullWidthPictures)
         assertFalse(after.behavior.rowSwipes)
     }
 
@@ -196,8 +200,9 @@ class Settings184Test {
         r.setLocatePlaying(true)
         r.setLockScreenPlayerLook(true)
         r.setFullWidthPictures(FullWidthPictures.ALBUMS_AND_PLAYLISTS)
-        val before = r.storedWhen { it.view.albumHeroCover }
+        // No explicit barrier before backup: this also verifies it drains earlier queued writes.
         val backup = r.forBackup(settings = true, accounts = false)
+        val before = r.storedOf(r.prefsLatest())
         assertEquals(
             mapOf(
                 "row_swipes" to "b:false", "lyrics_offset_ms" to "i:80", "keep_shuffle" to "b:true", "shuffle_button" to "s:SHUFFLE_ONLY",
@@ -207,17 +212,30 @@ class Settings184Test {
             backup,
         )
         r.editNow { it.clear() }
-        r.storedWhen { !it.view.albumHeroCover }
-        r.fromBackup(backup, settings = true, accounts = false)
-        val restored = r.storedWhen { it.view.albumHeroCover }
+        r.fromBackup(backup, settings = true, accounts = false, native = true)
+        val restored = r.storedOf(r.prefsLatest())
         assertEquals(before.behavior, restored.behavior)
         assertEquals(before.view, restored.view)
         assertEquals(FullWidthPictures.ALBUMS_AND_PLAYLISTS, restored.fullWidthPictures)
-        // 1.8.3.1's backup knows none of them: what's here goes back to the defaults, its playlist switch is kept.
-        r.fromBackup(mapOf("playlist_hero_cover" to "b:false", "pure_black" to "b:true"), settings = true, accounts = false)
-        val old = r.storedWhen { it.pureBlack }
-        assertEquals(FullWidthPictures.OFF, old.fullWidthPictures)
-        assertEquals(AppSettings().behavior, old.behavior)
-        assertEquals(AppSettings().view, old.view)
+        // Legacy imports are data-only: do not replace native appearance or erase unrelated choices.
+        r.fromBackup(mapOf("playlist_hero_cover" to "b:false", "pure_black" to "b:true", "lyrics_offset_ms" to "i:25"), settings = true, accounts = false)
+        val old = r.storedOf(r.prefsLatest())
+        assertEquals(FullWidthPictures.ALBUMS_AND_PLAYLISTS, old.fullWidthPictures)
+        assertEquals(restored.pureBlack, old.pureBlack)
+        assertEquals(restored.behavior.copy(lyricsOffsetMs = 25), old.behavior)
+        assertEquals(restored.view, old.view)
     }
+    @Test
+    fun explicitlyEmptySessionButtonsStayEmptyAfterBackupAndRestore() = withStore { r ->
+        assertTrue(r.officialDefaults().sessionButtons.isNotEmpty())
+        r.setSessionButtons(emptyList())
+        val backup = r.forBackup(settings = true, accounts = false)
+        assertEquals("s:", backup["session_buttons"])
+        assertTrue(r.storedOf(r.prefsLatest()).sessionButtons.isEmpty())
+        r.editNow { it.clear() }
+        assertEquals(r.officialDefaults().sessionButtons, r.storedOf(r.prefsLatest()).sessionButtons)
+        r.fromBackup(backup, settings = true, accounts = false, native = true)
+        assertTrue(r.storedOf(r.prefsLatest()).sessionButtons.isEmpty())
+    }
+
 }
