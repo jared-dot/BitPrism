@@ -3165,9 +3165,12 @@ class SettingsRepository(
                 val present = stored.asMap().keys.mapTo(HashSet()) { it.name }
                 PrismGlassAppearance.values.forEach { (name, tagged) ->
                     if (name !in modelKeyNames || name in present) return@forEach
-                    // An explicitly selected lyrics template owns unset parts. Do not inject
-                    // Prism Glass's initial Prism motion into a different template.
-                    if (name == K.lyricsMotion.name && stored[K.lyricsStyle]?.let { it != LyricsStyle.PRISM.name } == true) return@forEach
+                    // Explicit template codes from historical Looks/backups retain their original
+                    // unspecified details. Modern template selection materializes the existing details
+                    // before changing style. Fresh installs (no explicit template) get our defaults.
+                    if (stored[K.lyricsStyle] != null && (name == K.lyricsBlur.name || K.lyricsLook.any { it.first.name == name })) return@forEach
+                    // The old blur switch must still determine the amount until an explicit amount exists.
+                    if (name == K.lyricsBlurAmount.name && stored[K.lyricsBlur] != null) return@forEach
                     BackupValue.put(defaults, name, tagged)
                 }
             }
@@ -3303,7 +3306,7 @@ class SettingsRepository(
                     playOutlined = p[K.playOutlined] ?: d.shapes.playOutlined,
                     classicControls = p[K.controlsClassic] ?: d.shapes.classicControls,
                     tabTint = TabTint.ACCENT,
-                    tabLineHidden = true,
+                    tabLineHidden = p[K.tabLineHidden] ?: true,
                 ),
                 type = TypeLook(
                     weight = p.enum(K.typeWeight, d.type.weight),
@@ -3365,7 +3368,7 @@ class SettingsRepository(
                     musicSpeed = (p[K.musicSpeedDefault] ?: d.sound.musicSpeed).coerceIn(0.5f, 2f),
                     musicPitch = (p[K.musicPitchDefault] ?: d.sound.musicPitch).coerceIn(-12, 12),
                     // Skip silence used to be one switch for everything: episodes keep what it was until set apart.
-                    skipSilenceEpisodes = p[K.skipSilenceEpisodes] ?: p[K.skipSilence] ?: d.sound.skipSilenceEpisodes,
+                    skipSilenceEpisodes = stored[K.skipSilenceEpisodes] ?: stored[K.skipSilence] ?: p[K.skipSilenceEpisodes] ?: d.sound.skipSilenceEpisodes,
                     sleepFadeSeconds = (p[K.sleepFade] ?: d.sound.sleepFadeSeconds).coerceIn(0, 60),
                     pauseFade = p[K.pauseFade] ?: d.sound.pauseFade,
                     ownLossyFiles = p[K.ownLossyFiles] ?: d.sound.ownLossyFiles,
@@ -3840,6 +3843,11 @@ class SettingsRepository(
     fun setPremiumStream(v: Boolean) = edit { it[K.premiumStream] = v }
     fun setAutoplay(v: Boolean) = edit { it[K.autoplay] = v }
     fun setAutoplaySource(v: AutoplaySource) = edit { it[K.autoplaySource] = v.name }
+    /** Reset both halves of the queue-end policy, including the source hidden while autoplay is off. */
+    fun setAutoplayPolicy(on: Boolean, source: AutoplaySource) = edit {
+        it[K.autoplay] = on
+        it[K.autoplaySource] = source.name
+    }
     fun setReplayCard(name: String) = edit { it[K.replayCard] = name }
     fun setRadioSongsOnly(v: Boolean) = edit { it[K.radioSongsOnly] = v }
     fun setSongsEverywhere(v: Boolean) = edit { it[K.songsEverywhere] = v }
@@ -3985,7 +3993,15 @@ class SettingsRepository(
     fun setPlayerNavBand(v: Boolean) = edit { it[K.playerNavBand] = v }
     fun setVisualizer(v: VisualizerStyle) = edit { it[K.visualizer] = v.name }
     fun setVisualizerColor(v: ScrubberColor) = edit { it[K.visualizerColor] = v.name }
-    fun setLyricsStyle(v: LyricsStyle) = edit { it[K.lyricsStyle] = v.name }
+    private fun keepLyricsDetailsBeforeTemplate(p: MutablePreferences) {
+        val before = read(p).lyricsLook
+        if (p[K.lyricsBlurAmount] == null) p[K.lyricsBlurAmount] = before.blurAmount
+        if (p[K.lyricsSpacing] == null) p[K.lyricsSpacing] = before.spacing
+        if (p[K.lyricsOthersAlpha] == null) p[K.lyricsOthersAlpha] = before.othersAlpha
+        if (p[K.lyricsWeight] == null) p[K.lyricsWeight] = before.weight.name
+        if (p[K.lyricsPosition] == null) p[K.lyricsPosition] = before.position.name
+    }
+    fun setLyricsStyle(v: LyricsStyle) = edit { keepLyricsDetailsBeforeTemplate(it); it[K.lyricsStyle] = v.name }
     /** The blur's strength; the old switch follows (on above none), so older code paths and Looks agree. */
     fun setLyricsBlurAmount(v: Float) = edit { it[K.lyricsBlurAmount] = v; it[K.lyricsBlur] = v > 0f }
     fun setLyricsSpacing(v: Float) = edit { it[K.lyricsSpacing] = v }
@@ -4013,6 +4029,7 @@ class SettingsRepository(
     // 1.8.0 lyrics look (#253)
     /** "Start from" [v]: as [LyricsLookPrefs.startFrom], every part back to what [v] sets. */
     fun setLyricsStartFrom(v: LyricsStyle) = edit { p ->
+        keepLyricsDetailsBeforeTemplate(p)
         p[K.lyricsStyle] = v.name
         K.lyricsParts.forEach { (k, _) -> @Suppress("UNCHECKED_CAST") p.remove(k as Preferences.Key<Any>) }
         if (v == LyricsStyle.CARD && p[K.lyricsBackground] != LyricsBackground.COVER_COLOR.name) p[K.lyricsBackground] = LyricsBackground.PLAYER.name

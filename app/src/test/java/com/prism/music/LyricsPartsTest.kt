@@ -224,11 +224,15 @@ class LyricsPartsTest {
 
         // A backup from 1.7.9 likewise: Bold card on the player's background, its bold type.
         r.setLyricsMotion(LyricsMotion.NONE)
-        r.fromBackup(mapOf("lyrics_style" to "s:CARD", "lyrics_weight" to "s:LIGHT"), settings = true, accounts = false)
+        val oldValues = mapOf("lyrics_style" to "s:CARD", "lyrics_weight" to "s:LIGHT")
+        r.fromBackup(oldValues, settings = true, accounts = false, native = false)
+        assertEquals("legacy data-only import preserves appearance", LyricsStyle.GLOW, r.current.lyricsLook.style)
+        r.fromBackup(oldValues, settings = true, accounts = false, native = true)
         val card = withTimeout(5_000) { r.flow.first { it.lyricsLook.style == LyricsStyle.CARD && it.lyricsLook.motion == null } }.lyricsLook
         assertTrue(card.onCard)
         assertEquals(LyricsWeight.BOLD, card.weightNow)
         assertEquals(LyricsMotion.SWEEP, card.motionNow)
+        assertEquals(LyricsLookPrefs(style = LyricsStyle.CARD, weight = LyricsWeight.LIGHT), card)
     }
 
     /** 1.7.9's defaults are 1.8.0's: Prism, growing words, no card, no halo. */

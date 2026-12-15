@@ -1442,7 +1442,7 @@ internal fun PlayShufflePills(enabled: Boolean, onPlay: () -> Unit, onShuffle: (
                 Pill(PrismIcons.Play, tr(R.string.widget_play), primary = true, enabled = enabled, modifier = Modifier.width(playWidth).testTag("collectionPlay"), onClick = onPlay)
                 CollectionGlassAction(if (saved == null) PrismIcons.More else if (saved) PrismIcons.LibraryAdded else PrismIcons.LibraryAdd,
                     if (saved == null) tr(R.string.more) else if (saved) tr(R.string.remove_from_library) else tr(R.string.add_to_library),
-                    size = 40.dp, touchSize = 48.dp, onClick = if (saved == null) onMore else onSaved)
+                    size = 40.dp, touchSize = 48.dp, modifier = if (saved == null) Modifier.testTag("collectionPlayMore") else Modifier, onClick = if (saved == null) onMore else onSaved)
             } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 CollectionSideAction(PrismIcons.Shuffle, tr(R.string.shuffle), enabled, onShuffle)
                 Pill(PrismIcons.Play, tr(R.string.widget_play), primary = true, enabled = enabled, modifier = Modifier.width(narrowPlayWidth).testTag("collectionPlay"), onClick = onPlay)

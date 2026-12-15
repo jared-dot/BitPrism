@@ -535,7 +535,6 @@ val themeColorsLookKeys: List<String> = listOf(
     "spectrum_preset", "spectrum_stops", 
     "color_source", "accent", "accent_exact", "accent_light", "artwork_swatch", "artwork_vivid", "artwork_change",
     "surface_tint", "surface_color", "contrast_level", 
-    "backdrops", "backdrop_dim", "backdrop_motion", "backdrop_fade",
     "liquid_glass", "glass_kind", "frosted_glass", "glass_blur", "glass_frost", 
 )
 

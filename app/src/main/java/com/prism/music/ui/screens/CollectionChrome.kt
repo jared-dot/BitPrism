@@ -63,14 +63,14 @@ internal val LocalCollectionControlHaze = androidx.compose.runtime.compositionLo
 
 @Composable
 internal fun CollectionGlassAction(icon: ImageVector, label: String, size: androidx.compose.ui.unit.Dp = 42.dp,
-    glyph: androidx.compose.ui.unit.Dp = 22.dp, enabled: Boolean = true, selectedColor: Color? = null, touchSize: androidx.compose.ui.unit.Dp = size, onClick: () -> Unit) {
+    glyph: androidx.compose.ui.unit.Dp = 22.dp, enabled: Boolean = true, selectedColor: Color? = null, touchSize: androidx.compose.ui.unit.Dp = size, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val heroHaze = LocalCollectionControlHaze.current
     val settings = com.prism.music.ui.theme.LocalAppSettings.current
     val backdrop = com.prism.music.ui.theme.LocalGlassBackdrop.current ?: MaterialTheme.colorScheme.background
     val sample = com.prism.music.ui.theme.glassSamplesThePage(settings, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
     val flatHaze = dev.chrisbanes.haze.rememberHazeState()
     val largerTouch = touchSize > size
-    Box(Modifier.size(touchSize).then(if (largerTouch) Modifier.clickable(enabled = enabled, onClickLabel = label, onClick = onClick) else Modifier), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(touchSize).then(if (largerTouch) modifier.clickable(enabled = enabled, onClickLabel = label, onClick = onClick) else Modifier), contentAlignment = Alignment.Center) {
         Box(Modifier.size(size)) {
         // A flat playlist/collection row has only the known page color under the button.
         if (heroHaze == null && sample) Box(Modifier.matchParentSize().clip(CircleShape).hazeSource(flatHaze).background(backdrop))
@@ -79,7 +79,7 @@ internal fun CollectionGlassAction(icon: ImageVector, label: String, size: andro
                 val ink = MaterialTheme.colorScheme.onSurface
                 val neutral = if (ink == Color.White) Color(0xFF292929) else Color(0xFFF1F1F1)
                 val fg = selectedColor?.let { com.prism.music.ui.theme.readableOn(it, neutral) } ?: ink
-                Box(Modifier.fillMaxSize().then(if (largerTouch) Modifier else Modifier.clickable(enabled = enabled, onClickLabel = label, onClick = onClick)), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().then(if (largerTouch) Modifier else modifier.clickable(enabled = enabled, onClickLabel = label, onClick = onClick)), contentAlignment = Alignment.Center) {
                     Icon(icon, label, Modifier.size(glyph), tint = fg.copy(alpha = if (enabled) 1f else .38f))
                 }
             }
@@ -90,7 +90,7 @@ internal fun CollectionGlassAction(icon: ImageVector, label: String, size: andro
 
 @Composable
 internal fun CollectionSideAction(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
-    CollectionGlassAction(icon, label, enabled = enabled, onClick = onClick)
+    CollectionGlassAction(icon, label, enabled = enabled, modifier = if (icon == com.prism.music.ui.theme.PrismIcons.More) Modifier.testTag("collectionPlayMore") else Modifier, onClick = onClick)
 }
 
 /** Top chrome belongs to the measured browsing pane. It uses the same page-only Haze source as the old header. */

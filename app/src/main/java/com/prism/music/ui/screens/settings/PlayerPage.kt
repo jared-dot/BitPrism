@@ -88,7 +88,7 @@ private val page = SettingsPageId.PLAYER
 fun PlayerPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = true, onSearch: (() -> Unit)? = null) {
     val s = LocalAppSettings.current
     val prefs = LocalContainer.current.settings
-    val changed = playerSettings.filter { it.changed(s) }
+    val changed = (playerSettings + playerBackgroundSettings).filter { it.changed(s) }
     SettingsPageScaffold(
         page.title, bottomPadding, showBack = showBack, onSearch = onSearch,
         reset = PageReset(changed.map { it.line(s) }) { resetPlayerPage(prefs, s) },
@@ -190,6 +190,7 @@ internal fun PlayerLayoutRows() {
                 tr(R.string.which_background),
                 value = if (own == null) tr(R.string.same_as_home_darkened, com.prism.music.ui.theme.Backdrop.parse(s.backdrops[com.prism.music.ui.theme.BackdropScreen.HOME.name]).first.label)
                 else com.prism.music.ui.theme.Backdrop.parse(own).first.label + tr(R.string.darkened_2),
+                changed = playerBackgroundSettings.first { "backdrops" in it.keys }.changed(s),
             ) { nav.go(Routes.BACKGROUNDS + "?player=true") }
             ShowBackgroundRow()
         }
@@ -681,6 +682,7 @@ val playerLookKeys: List<String> = listOf(
     "immersive_background", "lock_screen_player_look",
     // The player's cover shape came from Text & icons, which let go of it.
     "cover_shape_player",
+    "backdrops", "backdrop_dim", "backdrop_motion", "backdrop_fade",
 )
 
 /** Old group titles → this page's groups, so links and tour steps of before the rework land where the setting is now. */

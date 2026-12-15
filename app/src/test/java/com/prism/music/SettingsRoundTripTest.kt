@@ -127,10 +127,22 @@ class SettingsRoundTripTest {
 
     private class Probe(val chosen: Any, val line: String)
 
-    private fun probe(i: Int, info: KeyInfo, base: Map<String, String>): Probe {
+    private fun probe(i: Int, info: KeyInfo, base: Map<String, String>, historical: String?): Probe {
         fun changes(v: Any): Map<String, String> = readFlat(prefs(info, v)).filter { (path, value) -> base[path] != value }
         val name = info.key.name
         fun show(c: Map<String, String>) = c.entries.map { nameOf(it.key) + "=" + it.value }.sorted().joinToString("; ").ifEmpty { "(none)" }
+        // Replay the exact historical input, even when it now equals an official default.
+        // Choosing another enum because the default changed would test a different saved preference.
+        if (historical != null && historical != "(no value changes the model)" && info.type !in setOf("Boolean", "Set")) {
+            val chosen: Any = when (info.type) {
+                "Integer" -> historical.toInt()
+                "Long" -> historical.toLong()
+                "Float" -> historical.toFloat()
+                "String" -> historical
+                else -> error("$name: unsupported historical probe type ${info.type}")
+            }
+            return Probe(chosen, "$name|${info.type}|$chosen: ${show(changes(chosen))}")
+        }
         return when (info.type) {
             "Boolean" -> {
                 val t = changes(true); val f = changes(false)
@@ -157,13 +169,17 @@ class SettingsRoundTripTest {
 
     private fun snapshotText(): String {
         val base = readFlat(mutablePreferencesOf())
-        val referenceOrder = javaClass.getResourceAsStream("/settings-roundtrip-snapshot.txt")
-            ?.bufferedReader()?.use { it.readLines() }?.drop(1)?.takeWhile { !it.startsWith("#") }
-            ?.map { it.substringBefore('|') }?.withIndex()?.associate { it.value to it.index }.orEmpty()
+        val referenceLines = javaClass.getResourceAsStream("/settings-roundtrip-snapshot.txt")
+            ?.bufferedReader()?.use { it.readLines() }?.drop(1)?.takeWhile { !it.startsWith("#") }.orEmpty()
+        val referenceOrder = referenceLines.map { it.substringBefore('|') }.withIndex().associate { it.value to it.index }
+        val historicalInputs = referenceLines.filter { it.contains('|') }.associate { line ->
+            val fields = line.split('|', limit = 3)
+            fields[0] to fields[2].substringBefore(": ")
+        }
         // New keys must not perturb the fixture values of every later existing numeric key.
         val probes = keys.map { info ->
             val i = referenceOrder[info.key.name] ?: (referenceOrder.size + (info.key.name.hashCode() and 0x7fffffff) % 1000)
-            info to probe(i, info, base)
+            info to probe(i, info, base, historicalInputs[info.key.name])
         }
         // 1. Each key alone.
         val perKey = probes.map { it.second.line }

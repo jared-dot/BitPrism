@@ -93,8 +93,12 @@ class SolidColorBackdropTest {
 
             // A backup's settings, restored over other backgrounds.
             val backup = settings.forBackup(settings = true, accounts = false)
+            assertEquals(picked, Backgrounds.parse(backup[Look.BACKDROPS]))
             settings.setBackdrops(mapOf("PLAYER" to "AURORA"))
             withTimeout(5_000) { settings.stored.first { it.backdrops == mapOf("PLAYER" to "AURORA") } }
+            // The same incoming visual values must not overwrite the current appearance on a legacy data-only import.
+            settings.fromBackup(backup, settings = true, accounts = false, native = false)
+            assertEquals(mapOf("PLAYER" to "AURORA"), settings.current.backdrops)
             settings.fromBackup(backup, settings = true, accounts = false, native = true)
             assertEquals(picked, withTimeout(5_000) { settings.stored.first { it.backdrops == picked } }.backdrops)
             looks.delete(mine.id)

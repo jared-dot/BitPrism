@@ -42,6 +42,7 @@ import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismTheme
 import com.prism.music.ui.tour.Tour
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -135,7 +136,9 @@ class SettingsMapTest {
         assertTrue("on two pages' resets: $twice", twice.isEmpty())
         // The old pages' resets are their new pages' (OldTabs still calls it by its old section).
         assertEquals(SettingsPageId.TABS_MINI_PLAYER.lookKeys, SettingsSection.INTERFACE.lookKeys)
-        assertTrue("nav_style" in SettingsSection.INTERFACE.lookKeys)
+        assertTrue("nav_hide_on_scroll" in SettingsSection.INTERFACE.lookKeys)
+        assertTrue("nav_tabs" in SettingsSection.INTERFACE.lookKeys)
+        assertFalse("retired navigation style must not be reset as a visible setting", "nav_style" in SettingsSection.INTERFACE.lookKeys)
         assertTrue("font_choice" in SettingsPageId.TEXT_ICONS.lookKeys && "corners" in SettingsPageId.TEXT_ICONS.lookKeys)
     }
 

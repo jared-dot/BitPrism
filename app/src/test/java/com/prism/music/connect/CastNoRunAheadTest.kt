@@ -61,8 +61,9 @@ class CastNoRunAheadTest {
     private fun waitFor(what: String, timeoutMs: Long = 15_000, ok: () -> Boolean) {
         val until = System.currentTimeMillis() + timeoutMs
         while (!ok()) {
-            assertTrue("timed out waiting for $what (opened=$opened)", System.currentTimeMillis() < until)
-            shadowOf(Looper.getMainLooper()).idle()
+            player?.playerError?.let { throw AssertionError("player failed while waiting for $what (opened=$opened)", it) }
+            assertTrue("timed out waiting for $what (opened=$opened, state=${player?.playbackState})", System.currentTimeMillis() < until)
+            shadowOf(Looper.getMainLooper()).idleFor(20, java.util.concurrent.TimeUnit.MILLISECONDS)
             Thread.sleep(20)
         }
     }

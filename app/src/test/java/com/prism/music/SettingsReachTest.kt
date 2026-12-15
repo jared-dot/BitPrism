@@ -61,7 +61,7 @@ class SettingsReachTest {
         listOf(Home(root, root, null, listOf("$settingsDir/SettingsRoot.kt"))) + pages + listOf(
             // Screens behind a Link row of a page (root → page → the screen: two taps, then the row).
             Home("Customize Home", SettingsPageId.HOME_LIBRARY.title, SettingsPageId.HOME_LIBRARY, listOf("ui/screens/CatalogueScreen.kt"), "$settingsDir/HomeLibraryPage.kt" to "Routes.CATALOGUE"),
-            Home("Screen backgrounds", SettingsPageId.THEME_COLORS.title, SettingsPageId.THEME_COLORS, listOf("ui/screens/BackgroundsScreen.kt"), "$settingsDir/ThemeColorsPage.kt" to "Routes.BACKGROUNDS"),
+            Home("Screen backgrounds", SettingsPageId.PLAYER.title, SettingsPageId.PLAYER, listOf("ui/screens/BackgroundsScreen.kt"), "$settingsDir/PlayerPage.kt" to "Routes.BACKGROUNDS"),
             Home("Equalizer", SettingsPageId.SOUND_QUALITY.title, SettingsPageId.SOUND_QUALITY, listOf("ui/screens/EqualizerScreen.kt"), "$settingsDir/SoundQualityPage.kt" to "Routes.EQ"),
         )
     }
@@ -269,7 +269,7 @@ class SettingsReachTest {
     /** What `Settings.kt` holds: every stored name, and for each setter the names it writes. */
     private class Stored(val keys: Set<String>, val setters: Map<String, Set<String>>, val writtenByAnything: Set<String>)
 
-    private fun isSetter(name: String) = name.startsWith("set") || name == "resetMenu"
+    private fun isSetter(name: String) = name.startsWith("set") || name in setOf("resetMenu", "resetLibraryViews")
 
     private fun parseSettings(text: String): Stored {
         val fields = Regex("""(?m)^\s*val (\w+) = \w*[pP]references[kK]ey(?:<[^>]*>)?\("([a-z0-9_]+)"\)""").findAll(text).associate { it.groupValues[1] to it.groupValues[2] }
@@ -445,7 +445,8 @@ class SettingsReachTest {
     /** Player keeps a list of its settings in the code ([playerSettings]): the reading of its files agrees with it. */
     @Test fun thePlayersOwnListAgrees() {
         val read = claims(stored, homeTexts).filterValues { hs -> hs.any { it.page == SettingsPageId.PLAYER } }.keys
-        assertEquals("Player's keys, read from its files, against playerSettings", playerSettings.flatMap { it.keys }.toSet(), read)
+        val ledger = playerSettings + com.prism.music.ui.screens.settings.playerBackgroundSettings
+        assertEquals("Player's keys, including its linked background editor", ledger.flatMap { it.keys }.toSet(), read)
     }
 
     /**

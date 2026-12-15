@@ -214,7 +214,7 @@ class PlayerPageTest {
         "cover_size", "player_art_corners", "cover_shape_player", "full_bleed_artwork", "video_full_bleed", "bleed_fit", "bleed_roomy", "art_shrink_on_pause",
         "cover_flight", "cover_flight_back", "canvas_enabled", "canvas_fills_background",
         "player_hidden_parts", "player_handle", "show_playing_from", "lyrics_on_player", "show_quality", "best_part_button", "player_shuffle_repeat", "hide_volume_bar",
-        "show_output_device", "player_nav_band", "crossfade_mark", "blend_covers", "player_deck", "player_buttons", "show_video_switch", "volume_control",
+        "show_output_device", "player_nav_band", "crossfade_mark", "blend_covers", "show_mixing", "player_deck", "player_buttons", "show_video_switch", "volume_control",
         "player_menu_hidden", "player_menu_tiles", "panel_player", "scroll_shows_controls", "player_remembers_page", "lyrics_steady",
         "queue_headings", "queue_dj_chip", "queue_lengths", "queue_played_moves", "queue_tidy",
         "visualizer", "visualizer_color", "immersive_player", "immersive_art", "immersive_lyrics", "immersive_controls", "immersive_video", "immersive_background",
@@ -255,7 +255,12 @@ class PlayerPageTest {
         assertFalse("queue_locked" in held)
         // Every key is a real stored one, and Reset's keys are the page's look settings.
         assertTrue(held.all { it in prefs.allKeyNames })
-        val look = held.filter { it in prefs.lookKinds.keys }.toSet()
+        val linked = com.prism.music.ui.screens.settings.playerBackgroundSettings.flatMap { it.keys }
+        assertEquals(setOf("backdrops", "backdrop_dim", "backdrop_motion", "backdrop_fade"), linked.toSet())
+        assertEquals(linked.size, linked.toSet().size)
+        assertTrue(held.intersect(linked.toSet()).isEmpty())
+        assertTrue(linked.all { it in prefs.lookKinds.keys })
+        val look = held.filter { it in prefs.lookKinds.keys }.toSet() + linked
         assertEquals(look, playerLookKeys.toSet())
         assertTrue("immersive_background" in playerLookKeys)
     }
@@ -269,6 +274,7 @@ class PlayerPageTest {
         is Pair<*, *> -> other(v.first) to other(v.second)
         is Set<*> -> if (PlayerPart.HANDLE in v) v - PlayerPart.HANDLE else v + PlayerPart.HANDLE
         is List<*> -> if (v.all { it is Boolean }) v.map { other(it) } else v.reversed()
+        is Map<*, *> -> mapOf("PLAYER" to "COLOR|#1A2B3C")
         else -> error("no other value for $v")
     }
 
@@ -319,7 +325,8 @@ class PlayerPageTest {
             assertTrue(what, cond(stored))
         }
         var checked = 0
-        for (p in playerSettings as List<PlayerSetting<Any?>>) {
+        val all = playerSettings + com.prism.music.ui.screens.settings.playerBackgroundSettings
+        for (p in all as List<PlayerSetting<Any?>>) {
             if ("player_menu_hidden" in p.keys) continue
             assertFalse("${p.keys} starts as Prism comes", p.changed(stored))
             val want = other(p.get(stored))
@@ -328,10 +335,10 @@ class PlayerPageTest {
             assertTrue("${p.keys} counts as changed", p.changed(stored))
             checked++
         }
-        assertEquals(playerSettings.size - 1, checked)
+        assertEquals(all.size - 1, checked)
         // And every one of them goes back with the page's reset.
         com.prism.music.ui.screens.settings.resetPlayerPage(prefs, stored)
-        wait("all back: ${playerSettings.filter { it.changed(stored) }.map { it.keys }}") { s -> playerSettings.none { it.changed(s) } }
+        wait("all back: ${all.filter { it.changed(stored) }.map { it.keys }}") { s -> all.none { it.changed(s) } }
     }
 
     // ------------------------------------------------------------------ Merged controls, on the page

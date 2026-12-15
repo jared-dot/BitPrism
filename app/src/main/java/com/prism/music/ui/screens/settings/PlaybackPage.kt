@@ -76,7 +76,10 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
     val fade: (Int) -> String = { if (it < 1) tr(R.string.off) else seconds(it) }
 
     // What differs from how Prism comes, for the rows' dots and for Reset this page (top to bottom, as the page).
-    val queueEndChanged = reset.add(tr(R.string.when_the_queue_ends), queueEnd, SoundChoices.queueEnd(d), { it.label }) { SoundChoices.setQueueEnd(prefs, it) }
+    val queueEndChanged = reset.add(
+        tr(R.string.when_the_queue_ends), queueEnd to s.autoplaySource, SoundChoices.queueEnd(d) to d.autoplaySource,
+        { (choice, source) -> if (choice == QueueEnd.STOP) "${choice.label} · ${source.label}" else choice.label },
+    ) { prefs.setAutoplayPolicy(d.autoplay, d.autoplaySource) }
     val ownInMixChanged = reset.add(tr(R.string.own_in_mix), s.behavior.ownInMix, d.behavior.ownInMix, { it.label }) { prefs.setOwnInMix(it) }
     val noRepeatsChanged = reset.add(tr(R.string.no_repeats_title), s.behavior.autoplayNoRepeats, d.behavior.autoplayNoRepeats, onOff) { prefs.setAutoplayNoRepeats(it) }
     val longestChanged = reset.add(tr(R.string.longest_song_for_autoplay), s.behavior.autoplayMaxMinutes, d.behavior.autoplayMaxMinutes, minutes) { prefs.setAutoplayMaxMinutes(it) }

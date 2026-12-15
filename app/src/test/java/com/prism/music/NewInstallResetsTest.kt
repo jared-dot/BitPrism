@@ -135,10 +135,12 @@ class NewInstallResetsTest {
         val s = stored { it.onboarded && fiveOf(it) == allOff }
         assertFalse(s.behavior.newInstallLook)
         for (k in listOf("canvas_fills_background", "cover_flight", "cover_flight_back")) assertTrue("$k counts as changed", playerSetting(k).changed(s))
-        // Player's reset restores its three defaults and leaves the other two off.
+        // Player owns its three original defaults and the linked background fade; album artwork is separate.
         resetPlayerPage(settings, s)
-        assertEquals(listOf(false, false, true, true, true), fiveOf(stored { it.view.coverFlight && it.behavior.canvas.fillsBackground }))
-        // Reset by keys then reset the Look, without fabricating a first-run marker.
+        assertEquals(listOf(false, true, true, true, true), fiveOf(stored { it.view.coverFlight && it.behavior.canvas.fillsBackground && it.view.backdropFade }))
+        // Reset by keys independently, then reset the Look without fabricating a first-run marker.
+        settings.setBackdropFade(false)
+        stored { !it.view.backdropFade }
         settings.resetLookKeys(listOf("backdrop_fade"))
         stored { it.view.backdropFade }
         settings.resetLook()

@@ -156,6 +156,29 @@ class LockScreenPlayerLookTest {
         return pa.indices.count { pa[it] != pb[it] }
     }
 
+    private fun assertGolden(message: String, layout: LockLayout, actual: Bitmap) {
+        val expected = golden(layout)
+        val n = differing(expected, actual)
+        if (n == 0) return
+        val width = expected.width
+        val height = expected.height
+        val a = IntArray(width * height).also { expected.getPixels(it, 0, width, 0, 0, width, height) }
+        val b = IntArray(width * height).also { actual.getPixels(it, 0, width, 0, 0, width, height) }
+        var left = width; var top = height; var right = -1; var bottom = -1
+        val examples = ArrayList<String>()
+        val diff = IntArray(a.size)
+        for (i in a.indices) if (a[i] != b[i]) {
+            val x = i % width; val y = i / width
+            left = minOf(left, x); right = maxOf(right, x); top = minOf(top, y); bottom = maxOf(bottom, y)
+            if (examples.size < 12) examples += "($x,$y) ${a[i].toUInt().toString(16)} -> ${b[i].toUInt().toString(16)}"
+            diff[i] = 0xFFFF00FF.toInt()
+        }
+        val dir = File("build/lockscreen/look").apply { mkdirs() }
+        val image = Bitmap.createBitmap(diff, width, height, Bitmap.Config.ARGB_8888)
+        File(dir, "diff-${layout.name.lowercase()}.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertEquals("$message; bounds=[$left,$top..$right,$bottom]; samples=$examples", 0, n)
+    }
+
     private fun golden(layout: LockLayout): Bitmap {
         val file = File("src/test/resources/lockscreen/off-${layout.name.lowercase()}.png")
         assertTrue("no picture of 1.8.3.1's ${layout.name} layout at $file", file.exists())
@@ -182,7 +205,7 @@ class LockScreenPlayerLookTest {
     private fun offIsAsBefore(layout: LockLayout) {
         show { LockScreenLayout(layout, content(layout, showLike = layout != LockLayout.LYRICS), noActions) }
         val now = shot("off-${layout.name.lowercase()}")
-        assertEquals("$layout with the look off: pixels that differ from 1.8.3.1's", 0, differing(golden(layout), now))
+        assertGolden("$layout with the look off: pixels that differ from 1.8.3.1's", layout, now)
     }
 
     // The Lyrics layout is drawn without the heart here (Like not shown): with it, 1.8.4 adds the heart on purpose.
@@ -202,7 +225,7 @@ class LockScreenPlayerLookTest {
             LockScreenLayout(layout, content(layout, look = look), noActions)
         }
         assertNull("no player's look with the setting off", look)
-        assertEquals("pixels that differ from 1.8.3.1's Quiet", 0, differing(golden(LockLayout.QUIET), shot("off-performance")))
+        assertGolden("pixels that differ from 1.8.3.1's Quiet", LockLayout.QUIET, shot("off-performance"))
     }
 
     // ---------------------------------------------------------------- The look on
@@ -251,7 +274,7 @@ class LockScreenPlayerLookTest {
         assertNull("off by default", look)
         assertFalse(AppSettings().view.lockScreenPlayerLook)
         val off = shot("wired-off")
-        assertEquals("off: as 1.8.3.1", 0, differing(golden(LockLayout.COVER), off))
+        assertGolden("off: as 1.8.3.1", LockLayout.COVER, off)
 
         s = dark.copy(
             view = dark.view.copy(lockScreenPlayerLook = true), player = dark.player.copy(background = PlayerBackground.THEME),

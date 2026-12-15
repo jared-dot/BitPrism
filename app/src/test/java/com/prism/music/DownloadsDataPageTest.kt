@@ -258,13 +258,17 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         until("canvas_with_downloads") { !it.behavior.canvas.withDownloads }
         assertTrue("a hidden chip keeps what it holds", stored.behavior.canvas.withDownloadsCellular)
 
-        // Every row with a setting now differs from how Prism comes, says so, and the page still fits.
+        // The root's line is live while Smart Downloads is enabled.
+        val line = downloadsLine()
+        assertTrue(line, formatGb(2f) in line && t(R.string.any_network) in line && dataSaver in line)
+        // The off/on exercise above returned Smart Downloads to its official default.
+        // Change it once more so all eleven resettable rows really differ from their defaults.
+        assertEquals(d.smartDownloads, stored.smartDownloads)
+        tapSmart()
+        until("smart_downloads differs from its default") { it.smartDownloads != d.smartDownloads }
         assertBudgets("everything changed")
         assertEquals(listOf(4, 4, 3, 3, 3), groupSizes())
         assertEquals(11, changedRows())
-        // The root's line is live.
-        val line = downloadsLine()
-        assertTrue(line, formatGb(2f) in line && t(R.string.any_network) in line && dataSaver in line)
 
         // Reset this page lists each of them and puts them all back; the kept playlists are the listener's own list.
         val lines = resetLines(confirm = true)

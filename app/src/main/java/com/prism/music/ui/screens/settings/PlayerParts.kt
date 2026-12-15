@@ -334,6 +334,23 @@ internal fun setTonearm(prefs: SettingsRepository, choice: TonearmChoice) {
     if (choice == TonearmChoice.TURNTABLE) prefs.setVinylTonearmStyle(com.prism.music.data.prefs.TonearmStyle.TURNTABLE)
 }
 
+/** Settings reached through Player's linked background editor, not extra rows on Player itself. */
+internal val playerBackgroundSettings: List<PlayerSetting<*>> by lazy {
+    val group = PlayerGroups.layout
+    val sheet = tr(R.string.which_background)
+    listOf(
+        PlayerSetting(listOf("backdrops"), group, sheet, null, { s: AppSettings -> s.backdrops },
+            { values -> com.prism.music.ui.theme.Backdrop.parse(values["PLAYER"]).first.label },
+            { p, v -> p.setBackdrops(v) }),
+        PlayerSetting(listOf("backdrop_dim"), group, tr(R.string.softness), sheet, { s: AppSettings -> s.backdropDim }, ::percent,
+            { p, v -> p.setBackdropDim(v) }),
+        PlayerSetting(listOf("backdrop_motion"), group, tr(R.string.gentle_motion), sheet, { s: AppSettings -> s.backdropMotion }, ::onOff,
+            { p, v -> p.setBackdropMotion(v) }),
+        PlayerSetting(listOf("backdrop_fade"), group, tr(R.string.now_playing_background_fades), sheet, { s: AppSettings -> s.view.backdropFade }, ::onOff,
+            { p, v -> p.setBackdropFade(v) }),
+    )
+}
+
 /** Every setting of the page, in the page's order. */
 internal val playerSettings: List<PlayerSetting<*>> by lazy {
     val g = PlayerGroups

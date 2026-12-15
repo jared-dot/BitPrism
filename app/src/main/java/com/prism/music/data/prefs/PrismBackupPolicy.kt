@@ -95,7 +95,7 @@ internal object PrismBackupPolicy {
         "web_remote",
     )
     private val blocked = setOf("onboarded", "new_install_look", "new_install_look_repaired_1876", "frosted_pages",
-        "backdrops", "backgrounds", "font_stamp", "performance_offered", "surface_tint", "surface_color", "surface_tint_strength")
+        "backgrounds", "font_stamp", "performance_offered", "surface_tint", "surface_color", "surface_tint_strength")
     fun supported(name: String): Boolean = name !in blocked &&
         !name.startsWith("look_") && !name.startsWith("looks_") && !name.startsWith("pg2_") &&
         !name.contains("migration") && !name.endsWith("_offered") && !name.endsWith("_answered")
