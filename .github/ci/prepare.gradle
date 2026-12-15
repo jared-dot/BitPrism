@@ -1,0 +1,28 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import java.security.MessageDigest
+
+// Resolve external artifacts only. No app compilation, tests or signing in this step.
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.project(':app')
+    app.tasks.register('prepareRegressionDependencies') {
+        doLast {
+            def names = ['debugCompileClasspath', 'debugRuntimeClasspath',
+                         'debugUnitTestCompileClasspath', 'debugUnitTestRuntimeClasspath',
+                         'debugAndroidTestCompileClasspath', 'androidLintTool']
+            def files = names.collectMany { name ->
+                def view = app.configurations.getByName(name).incoming.artifactView {
+                    componentFilter { it instanceof ModuleComponentIdentifier }
+                }
+                view.files.files.toList()
+            }.toSet()
+            def nativeJar = files.find { it.name == 'nativeruntime-dist-compat-1.0.16.jar' }
+            if (!nativeJar) throw new GradleException('Missing Robolectric native runtime 1.0.16')
+            def digest = MessageDigest.getInstance('SHA-256')
+            nativeJar.eachByte(65536) { bytes, count -> digest.update(bytes, 0, count) }
+            if (digest.digest().encodeHex().toString() != '2f4e879b00eed634d0e43353ecff80db4d5ce24b3b213d1e6053cb21b0ced10f') {
+                throw new GradleException("SHA-256 mismatch for ${nativeJar.name}")
+            }
+            logger.lifecycle("Resolved ${files.size()} external files. Verified ${nativeJar.name}")
+        }
+    }
+}

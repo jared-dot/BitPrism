@@ -57,6 +57,32 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          # v4 saves dependency state in its post step even on test failures.
+          cache-read-only: ${{ github.ref != 'refs/heads/mobile-visual-refinement' }}
+          gradle-home-cache-excludes: |
+            caches/build-cache-*
+            caches/configuration-cache
+
+      # Robolectric resolves instrumented SDKs outside Gradle. Never cache all of ~/.m2.
+      - name: Restore Robolectric SDKs
+        id: robo
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robo-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-${{ hashFiles('.github/ci/robolectric.sha256', 'app/build.gradle.kts', 'app/src/test/resources/robolectric.properties') }}
+          restore-keys: |
+            robo-v1-${{ runner.os }}-${{ runner.arch }}-jdk21-
+
+      - name: Prepare and verify Robolectric SDKs
+        run: python3 .github/ci/prepare.py runtimes
+
+      - name: Save verified Robolectric SDKs before validation
+        if: github.ref == 'refs/heads/mobile-visual-refinement' && steps.robo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: ${{ steps.robo.outputs.cache-primary-key }}
 
       - name: Install Android SDK 37.0
         shell: bash
@@ -98,7 +124,7 @@ jobs:
                   raise SystemExit(f'Unexpected compileSdk configuration in {filename}; refusing to change it')
           PYSDK
 
-      - name: Verify exact checkout and discover Gradle tasks
+      - name: Verify checkout, prepare Gradle dependencies and discover tasks
         shell: bash
         run: |
           set -euo pipefail
@@ -106,7 +132,7 @@ jobs:
           case "$SIGNING_MODE" in release|test) ;; *) exit 1 ;; esac
           mkdir -p "$RUNNER_TEMP/prism-regression"
           chmod +x gradlew
-          ./gradlew :app:tasks --all --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/prism-regression/tasks.log"
+          python3 .github/ci/prepare.py gradle
           for task in testDebugUnitTest lintDebug assembleRelease; do
             grep -Eq "^${task}([[:space:]]|$)" "$RUNNER_TEMP/prism-regression/tasks.log" || { echo "::error::Missing required task: $task"; exit 1; }
           done
