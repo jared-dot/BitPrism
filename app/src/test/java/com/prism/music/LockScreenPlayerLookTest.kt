@@ -1,5 +1,6 @@
 package com.prism.music
 
+import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -78,12 +79,17 @@ import java.io.File
  * 1.8.4, D53 (Reddit): the lock screen with the in-app player's look, and a heart on the Lyrics layout.
  *
  * With the look off every layout must draw exactly what 1.8.3.1 drew: the pictures in `src/test/resources/lockscreen/`
- * were made by this test on 1.8.3.1's code. If the lock screen is changed on purpose, look at
- * `build/lockscreen/look/off-*.png` and copy them over those. Pictures with the look on: `build/lockscreen/look/on-*.png`.
+ * come from the historical renderer. See docs/lockscreen-screenshots.md for the native graphics baselines.
+ * Never promote a failing capture from the current renderer to a reference.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h800dp-mdpi")
+// Keep the historical heart. PrismApp loads the modern star preference and PrismIcons
+// caches vectors on first use, so isolate the theme in its own Robolectric sandbox.
+@Config(
+    sdk = [34], qualifiers = "w360dp-h800dp-mdpi", application = Application::class,
+    instrumentedPackages = ["com.prism.music.ui.theme"],
+)
 class LockScreenPlayerLookTest {
     @get:Rule val compose = createComposeRule()
 
@@ -180,7 +186,12 @@ class LockScreenPlayerLookTest {
     }
 
     private fun golden(layout: LockLayout): Bitmap {
-        val file = File("src/test/resources/lockscreen/off-${layout.name.lowercase()}.png")
+        // Select the reference by native host before inspecting any rendered pixels.
+        val root = File("src/test/resources/lockscreen")
+        val linuxX64 = System.getProperty("os.name") == "Linux" &&
+            System.getProperty("os.arch") in setOf("amd64", "x86_64")
+        val directory = if (linuxX64) File(root, "linux-x86_64") else root
+        val file = File(directory, "off-${layout.name.lowercase()}.png")
         assertTrue("no picture of 1.8.3.1's ${layout.name} layout at $file", file.exists())
         return BitmapFactory.decodeFile(file.path)
     }
