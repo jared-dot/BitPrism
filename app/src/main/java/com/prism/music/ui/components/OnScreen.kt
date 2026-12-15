@@ -74,6 +74,9 @@ class PlayerCover {
     /** The player is on its way out (MainActivity); false again, before it has gone, when it's opened again. */
     var leaving by mutableStateOf(false)
     val hides: Boolean get() = settled && !pulled && !leaving
+
+    /** The root's open intent changes before the exit transition publishes its next frame. */
+    fun hidesWhile(open: Boolean): Boolean = open && hides
 }
 
 /** The one [PlayerCover] (provided over the whole app, so the player can say it's being pulled). */

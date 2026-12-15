@@ -509,10 +509,13 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
     val dismiss = remember { Animatable(0f) }
     val screenPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     var closing by remember { mutableStateOf(false) }
+    var gestureFlight by remember { mutableStateOf(false) }
+    val cover = com.prism.music.ui.components.LocalPlayerCover.current
     fun slideClosed() {
         if (adaptivePane) { onCollapse(); return }
         if (closing) return
         closing = true
+        cover.pulled = true // Resume the actual underlay before the first exit frame.
         // #223: the cover flies back from where it is, and the player fades around it, instead of sliding away.
         if (CoverFlight.returnsWith(settings.view.coverFlight, settings.view.coverFlightBack, settings.reduceMotion) && CoverFlight.canReturn()) {
             onCollapse()
@@ -526,21 +529,20 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
         }
     }
     // Pulled down (or sliding closed), the page under the player shows again: its backgrounds move again.
-    val cover = com.prism.music.ui.components.LocalPlayerCover.current
-    LaunchedEffect(cover) { snapshotFlow { dismiss.value > 0f || closing }.collect { cover.pulled = it } }
+    LaunchedEffect(cover) { snapshotFlow { dismiss.value > 0f || closing || gestureFlight }.collect { cover.pulled = it } }
     DisposableEffect(cover) { onDispose { cover.pulled = false } }
     // Opened again before it had gone, this is the same player still, pulled down or slid away: it comes back to its place,
     // and can close again. (While it leaves it stays where it is: the cover flies back from there.)
     LaunchedEffect(cover) {
         snapshotFlow { cover.leaving }.collect { leaving ->
-            if (!leaving && (closing || dismiss.value != 0f)) {
+            if (!leaving && (closing || dismiss.value != 0f || gestureFlight)) {
                 closing = false
+                gestureFlight = false
                 dismiss.animateTo(0f, spring())
             }
         }
     }
     val internalBack = fullscreenVideo || (videoMode && sidewaysFull) || (lyricsOpen && !wide) || queueOpen || statsOpen
-    var gestureFlight by remember { mutableStateOf(false) }
     BackHandler(enabled = internalBack) {
         when {
             fullscreenVideo || (videoMode && sidewaysFull) -> leaveFullscreenVideo()
@@ -556,6 +558,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
     androidx.activity.compose.PredictiveBackHandler(enabled = !adaptivePane && !internalBack && !closing) { events ->
         val useFlight = CoverFlight.returnsWith(settings.view.coverFlight, settings.view.coverFlightBack, settings.reduceMotion) && CoverFlight.beginPredictiveReturn(song.id)
         gestureFlight = useFlight
+        if (useFlight) cover.pulled = true
         try {
             events.collect { event ->
                 val amount = if (settings.reduceMotion) 0f else event.progress.coerceIn(0f, 1f)
@@ -566,6 +569,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                 onCollapse()
             } else {
                 closing = true
+                cover.pulled = true
                 dismiss.animateTo(screenPx, if (settings.reduceMotion) androidx.compose.animation.core.snap() else tween(180, easing = FastOutSlowInEasing))
                 onCollapse()
             }

@@ -5,6 +5,7 @@ import com.prism.music.data.looks.BuiltInLooks
 import com.prism.music.data.looks.LookStore
 import com.prism.music.data.prefs.AppSettings
 import com.prism.music.data.prefs.Corners
+import com.prism.music.data.prefs.HomeHeader
 import com.prism.music.data.prefs.SettingsRepository
 import com.prism.music.data.prefs.asItComes
 import com.prism.music.ui.screens.settings.playerSetting
@@ -66,6 +67,24 @@ class NewInstallResetsTest {
     }
 
     private suspend fun stored(cond: (AppSettings) -> Boolean): AppSettings = withTimeout(5_000) { settings.stored.first(cond) }
+
+    @Test fun homeOnlyIsTheDefaultAndExplicitHeadersSurviveNativeBackup(): Unit = runBlocking {
+        assertEquals(HomeHeader.TITLE_ONLY, AppSettings().home.header)
+        assertEquals(HomeHeader.TITLE_ONLY, settings.officialDefaults().home.header)
+        stored { it.home.header == HomeHeader.TITLE_ONLY }
+        for (choice in HomeHeader.entries.filter { it != HomeHeader.TITLE_ONLY }) {
+            settings.setHomeHeader(choice)
+            stored { it.home.header == choice }
+            val backup = settings.forBackup(settings = true, accounts = false)
+            assertEquals("s:${choice.name}", backup["home_header"])
+            settings.resetOfficialDefaults()
+            stored { it.home.header == HomeHeader.TITLE_ONLY }
+            settings.fromBackup(backup, settings = true, accounts = false, native = true)
+            stored { it.home.header == choice }
+        }
+        settings.resetLookKeys(listOf("home_header"))
+        stored { it.home.header == HomeHeader.TITLE_ONLY }
+    }
 
     // ------------------------------------------------------------ The resets
 

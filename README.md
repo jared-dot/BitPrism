@@ -1,8 +1,10 @@
 <div align="center">
 
-<img src="images/prism-glass.png" width="112" alt="Prism Glass monochrome application icon" />
+<img src="images/prism-glass.png" width="112" alt="BitPrism monochrome application icon" />
 
-# Prism Glass
+# BitPrism
+
+Formerly Prism Glass; the existing Android installation, application ID and signing identity are unchanged.
 
 **Development revision: v1.0.7** (Android versionCode 8). Future source updates use a distinct incremented application version; GitHub Actions run IDs are traceability only.
 
@@ -23,16 +25,16 @@ reimagined through an Apple Music-inspired visual language.
 ---
 
 <div align="center">
-<img src="images/prism-hero.jpg" width="960" alt="Prism Glass visual showcase" />
+<img src="images/prism-hero.jpg" width="960" alt="BitPrism visual showcase" />
 </div>
 
 ## ✦ A different look. A familiar foundation.
 
-Prism Glass is a personal, design-focused fork of Prism, created to bring a cleaner, more immersive Apple Music-inspired listening experience to Android without rebuilding the original music player from scratch.
+BitPrism is a personal, design-focused fork of Prism, created to bring a cleaner, more immersive Apple Music-inspired listening experience to Android without rebuilding the original music player from scratch.
 
 The idea is simple: let artwork lead, keep navigation out of the way, and make everyday interactions feel more connected. Floating glass controls, adaptive artwork environments, restrained typography and fluid transitions define the project's visual direction.
 
-The playback, library, lyrics and other core capabilities are largely inherited from the original Prism project. Prism Glass is primarily an exploration of **how a music player can look and feel**, with full credit to its upstream foundation.
+The playback, library, lyrics and other core capabilities are largely inherited from the original Prism project. BitPrism is primarily an exploration of **how a music player can look and feel**, with full credit to its upstream foundation.
 
 ## ◇ A closer look
 
@@ -86,7 +88,7 @@ These describe the design direction and source-level features, not a guarantee t
 
 ## ♫ Built on Prism
 
-Prism Glass builds on the work of [Yigder and the Prism contributors](https://github.com/Yigder/Prism). The inherited foundation includes:
+BitPrism builds on the work of [Yigder and the Prism contributors](https://github.com/Yigder/Prism). The inherited foundation includes:
 
 - YouTube Music playback, library organization, local files and downloads.
 - Synchronized lyrics, translations and customizable player layouts.
@@ -123,7 +125,7 @@ When an APK is available, it can be downloaded from the [GitHub Releases](https:
 2. Download its APK asset and open it on an Android device (Android 8.0 or newer).
 3. Allow installation from your browser or file manager if Android requests it.
 
-Back up important data before installing experimental builds. Updates over an existing installation require compatible application signing. Prism Glass uses its own application ID, `com.jared.prismglass`.
+Back up important data before installing experimental builds. Updates over an existing installation require compatible application signing. BitPrism uses its own application ID, `com.jared.prismglass`.
 
 ## ⌘ Source & build
 
@@ -139,7 +141,7 @@ The Android Gradle project lives at the repository root. The Windows project is 
 
 ## ⚑ Work in progress
 
-Prism Glass is a personal hobby project developed through AI-assisted coding and experimentation. It is not intended to be a commercial product or a replacement for the original Prism project.
+BitPrism is a personal hobby project developed through AI-assisted coding and experimentation. It is not intended to be a commercial product or a replacement for the original Prism project.
 
 Development happens in my spare time, at my own pace. There is **no fixed release schedule, guaranteed maintenance, support commitment or promise of future updates**.
 
@@ -152,7 +154,7 @@ Feedback and bug reports are welcome, but a fix or immediate response is not gua
 | Project / contributor | Contribution |
 | :--- | :--- |
 | [Yigder / Prism](https://github.com/Yigder/Prism) and its contributors | Original application, core functionality and upstream development. |
-| [Jared Alasa-as](https://github.com/jared-dot) | Prism Glass fork, visual direction and UI experimentation. |
+| [Jared Alasa-as](https://github.com/jared-dot) | BitPrism fork, visual direction and UI experimentation. |
 | [ChatGPT](https://chatgpt.com/) | AI-assisted design and coding. |
 | [Haze](https://github.com/chrisbanes/haze) | Backdrop blur and glass rendering infrastructure. |
 | Apple Music | Visual inspiration only. |
@@ -161,9 +163,9 @@ Full credit for the original application and inherited functionality belongs to 
 
 ## § License & disclaimer
 
-Prism Glass is a derivative of Prism, distributed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**, retaining applicable upstream copyright and license notices. See [LICENSE](LICENSE) and the [upstream license](https://github.com/Yigder/Prism/blob/main/LICENSE).
+BitPrism is a derivative of Prism, distributed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**, retaining applicable upstream copyright and license notices. See [LICENSE](LICENSE) and the [upstream license](https://github.com/Yigder/Prism/blob/main/LICENSE).
 
-Prism Glass is an independent, unofficial project. It is not affiliated with, endorsed by or sponsored by Apple, Google, YouTube, Spotify or any other third-party service. Apple Music is a design reference only; Prism Glass is not an Apple Music client and does not provide access to Apple Music's subscription catalog.
+BitPrism is an independent, unofficial project. It is not affiliated with, endorsed by or sponsored by Apple, Google, YouTube, Spotify or any other third-party service. Apple Music is a design reference only; BitPrism is not an Apple Music client and does not provide access to Apple Music's subscription catalog.
 
 Third-party trademarks, music, artwork, lyrics and other copyrighted materials remain the property of their respective rights holders. The software license does not grant rights to third-party media or trademarks. Users are responsible for complying with applicable laws and service terms.
 
@@ -171,7 +173,7 @@ Third-party trademarks, music, artwork, lyrics and other copyrighted materials r
 
 <div align="center">
 
-**Prism Glass**
+**BitPrism**
 
 *Built on Prism. Reimagined through glass.*
 

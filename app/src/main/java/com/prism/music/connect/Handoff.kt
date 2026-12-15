@@ -487,7 +487,7 @@ class Handoff(private val app: Application, private val c: AppContainer) : Hando
 
     /** A Look sent from a phone: a TV uses it (on a phone, Looks are shared as codes and files instead). */
     override fun useLook(code: String, from: String): String? {
-        return "Standalone Looks are not supported by Prism Glass."
+        return "Standalone Looks are not supported by BitPrism."
     }
 
     // ------------------------------------------------------------ Being available

@@ -685,8 +685,14 @@ private fun OfflineNote() {
 
 @Composable
 private fun HomeTopBar() {
-    val nav = LocalNavigator.current
     val settings = LocalAppSettings.current
+    val header = settings.home.header
+    // No clock, date formatter or minute ticker is needed for either title-only style.
+    if (header == com.prism.music.data.prefs.HomeHeader.TITLE_ONLY || header == com.prism.music.data.prefs.HomeHeader.NONE) {
+        val title = if (header == com.prism.music.data.prefs.HomeHeader.TITLE_ONLY) tr(R.string.home) else ""
+        com.prism.music.ui.components.ScreenHeader(title) { HomeHeaderActions() }
+        return
+    }
     // The hour and the day, looked at again when Prism comes back on screen and each minute while it's shown (1.7.9.3:
     // left open overnight, Home still said "Friday … Good evening" on Saturday morning). Only a change redraws.
     var hour by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
@@ -706,12 +712,6 @@ private fun HomeTopBar() {
     val today = remember(day) {
         val locale = java.util.Locale.getDefault()
         java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, tr(R.string.eeeedmmmm)), locale).format(java.util.Date())
-    }
-    val ui = com.prism.music.ui.theme.LocalUi.current
-    val header = settings.home.header
-    if (header == com.prism.music.data.prefs.HomeHeader.TITLE_ONLY) {
-        com.prism.music.ui.components.ScreenHeader(tr(R.string.home)) { HomeHeaderActions() }
-        return
     }
     // A picture behind the greeting (1.7.6): it runs up under the status bar and fades into the page at its foot.
     if (header == com.prism.music.data.prefs.HomeHeader.PICTURE || header == com.prism.music.data.prefs.HomeHeader.NOW_PLAYING) {
@@ -733,9 +733,7 @@ private fun HomeTopBar() {
         }
         return
     }
-    if (header == com.prism.music.data.prefs.HomeHeader.NONE) {
-        com.prism.music.ui.components.ScreenHeader("") { HomeHeaderActions() }
-    } else HomeTopRow(greeting, today, showGreeting = true)
+    HomeTopRow(greeting, today, showGreeting = true)
 }
 
 /** What's behind a picture header: a background design or your photo, or the playing cover frosted. */

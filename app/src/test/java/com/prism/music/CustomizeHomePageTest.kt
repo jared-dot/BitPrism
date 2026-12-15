@@ -72,13 +72,13 @@ class CustomizeHomePageTest : HomePagesHarness() {
         assertFits("defaults")
         assertEquals(groups, groupTitles())
         // Options: seven, with "Hide from Home" in place of the two "leave off" switches (it was eight).
-        assertEquals(listOf(3, 1, 3, 6), sizes())
+        assertEquals(listOf(1, 1, 3, 6), sizes())
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         assertEquals(1, compose.onAllNodes(hasTestTag(SettingsTags.JUMP_CHIPS)).fetchSemanticsNodes().size)
         assertEquals(SettingsTags.ROW_PICK, typeOf(style))
-        assertEquals(HomeHeader.GREETING.label, valueOf(style))
-        assertEquals(SettingsTags.ROW_LINK, typeOf(headline))
-        assertEquals(container.settings.officialDefaults().greetingText, valueOf(headline))
+        assertEquals(HomeHeader.TITLE_ONLY.label, valueOf(style))
+        assertFalse(hasRow(headline))
+        assertFalse(hasRow(showName))
         assertEquals(SettingsTags.ROW_CHOICE, typeOf(show))
         assertEquals(SettingsTags.ROW_LINK, typeOf(pinned))
         assertEquals(t(R.string.none), valueOf(pinned))
@@ -115,6 +115,9 @@ class CustomizeHomePageTest : HomePagesHarness() {
         showAt(Routes.CATALOGUE)
         val d = container.settings.officialDefaults()
 
+        // The explicit Greeting style retains its headline/name controls.
+        pick(style, HomeHeader.GREETING.label)
+        until("explicit greeting") { it.home.header == HomeHeader.GREETING }
         // greeting_text: the headline, typed in its own sheet.
         tap(headline)
         assertEquals(1, sheets())
@@ -130,7 +133,7 @@ class CustomizeHomePageTest : HomePagesHarness() {
         tap(style)
         assertEquals(HomeHeader.entries.size, compose.onAllNodes(hasTestTag(SettingsTags.SHEET_OPTION)).fetchSemanticsNodes().size)
         swipeSheetAway()
-        assertEquals(d.home.header, stored.home.header)
+        assertEquals(HomeHeader.GREETING, stored.home.header)
         pick(style, HomeHeader.PICTURE.label)
         until("home_header") { it.home.header == HomeHeader.PICTURE }
         // home_header_height
@@ -206,7 +209,7 @@ class CustomizeHomePageTest : HomePagesHarness() {
                 it.speedDialYouTubeOnly == d.speedDialYouTubeOnly && it.home.customizeButton == d.home.customizeButton && it.behavior == d.behavior
         }
         assertEquals(0, changedRows())
-        assertEquals(listOf(3, 1, 3, 6), sizes())
+        assertEquals(listOf(1, 1, 3, 6), sizes())
     }
 
     /** 1.8.4 review: on "Hide from Home" a ticked chip means hidden, and TalkBack says so (it said "Shown"). */

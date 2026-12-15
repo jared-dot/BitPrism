@@ -883,7 +883,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         // "Customize this" (1.7.3): the element tapped and, for a Home section, which one.
         var customizing by remember { mutableStateOf<Pair<com.prism.music.ui.components.CustomizeTarget, String?>?>(null) }
         // What's under the full player holds its purely visual motion still while the player hides it.
-        val hiddenByPlayer = remember(playerCover) { { playerCover.hides } }
+        val hiddenByPlayer = remember(playerCover) { { playerCover.hidesWhile(playerOpen) } }
         // The playing bars stand still while the song is paused (#302); read where they're drawn.
         val musicPlaying = c.player.isPlaying.collectAsState()
         val playingNow = remember(musicPlaying) { { musicPlaying.value } }
@@ -935,8 +935,11 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                                 } finally { scrollDirection.reset() }
                             }
                         }
-                        // The page is copied only when glass will sample it (#343), on the background behind it (1.8.7).
-                        .glassSource(haze, com.prism.music.ui.theme.glassSamplesThePage(settings, hidden = !tabletLayout && playerCover.hides), if (tabletLayout) workspaceGround else rootAppearance.background.value)
+                        // Keep the browsing capture attached while the full player covers/reveals it.
+                        // Reattaching a full-page graphics layer on the exit frame can expose the window
+                        // background before the page has been recorded. Motion underneath is still paused
+                        // by LocalHiddenByPlayer; disabled glass/Performance still avoids the source.
+                        .glassSource(haze, com.prism.music.ui.theme.glassSamplesThePage(settings), if (tabletLayout) workspaceGround else rootAppearance.background.value)
                         .then(if (settings.swipeTabs && !useRail && !searchChrome) swipeBetweenTabs(tabs, route, selectTab) else Modifier),
                 ) {
                   CompositionLocalProvider(com.prism.music.ui.components.LocalHiddenByPlayer provides hiddenByPlayer) {
@@ -1196,7 +1199,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         com.prism.music.ui.theme.ChromeEdgeTint(rootAppearance.background, edgeHeight, Modifier.align(Alignment.BottomCenter).then(edgeModifier).then(edgeBounds))
                     }
                 }
-                if (edgeEnabled && !playerCover.hides && !settings.performanceMode && com.prism.music.ui.theme.glassSamplesThePage(settings)) {
+                if (edgeEnabled && !hiddenByPlayer() && !settings.performanceMode && com.prism.music.ui.theme.glassSamplesThePage(settings)) {
                     val edgeHeight = if (useRail) tabletEdgeHeight else com.prism.music.ui.theme.ChromeEdgeHeight(compactProgress, searchProgress, miniProgress, keyboardProgress, edgeInset, inSession && route != Routes.TOGETHER)
                     com.prism.music.ui.theme.ChromeEdgeBlur(haze, edgeHeight, Modifier.align(Alignment.BottomCenter).then(edgeModifier).then(edgeBounds))
                 }
@@ -1406,19 +1409,27 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                     // #562: over a canvas that is up for this song, no flight: the player fades in as it does over a video.
                     } else if (flight) com.prism.music.ui.player.CoverFlight.open(song?.id)
                 }
-                // #354: what the player shows for this song, ready before it's opened.
-                val artAhead = song?.takeIf { !playerOpen }?.let { c.covers.art(it) }
-                if (artAhead != null) {
+                // #354: warm the current artwork once per artwork/size/background configuration.
+                // Opening/closing the player must not restart a completed decode warm-up.
+                val playerArt = song?.let { c.covers.art(it) }
+                val warmed = remember(playerArt, settings.fullBleedArtwork, settings.player.background,
+                    settings.player.blur, window.widthDp, window.heightDp) { mutableStateOf(false) }
+                if (playerArt != null && !playerOpen) {
                     val warmContext = androidx.compose.ui.platform.LocalContext.current
-                    LaunchedEffect(artAhead, settings.fullBleedArtwork, settings.player.background, settings.player.blur) {
-                        // Not as the song starts, whose own start comes first, nor for a song skipped straight past.
+                    LaunchedEffect(warmed) {
+                        if (warmed.value) return@LaunchedEffect
+                        // Not as the song starts, or for a song skipped straight past.
                         kotlinx.coroutines.delay(1_500)
-                        runCatching {
-                            com.prism.music.ui.player.warmPlayerArt(
-                                warmContext, artAhead, settings.fullBleedArtwork,
+                        try {
+                            warmed.value = com.prism.music.ui.player.warmPlayerArt(
+                                warmContext, playerArt, settings.fullBleedArtwork,
                                 meshToo = settings.player.background != com.prism.music.data.prefs.PlayerBackground.GRADIENT,
                                 blurStrength = settings.player.blur,
                             )
+                        } catch (cancel: kotlinx.coroutines.CancellationException) {
+                            throw cancel
+                        } catch (_: Exception) {
+                            // Normal on-demand artwork loading remains responsible for retries.
                         }
                     }
                 }

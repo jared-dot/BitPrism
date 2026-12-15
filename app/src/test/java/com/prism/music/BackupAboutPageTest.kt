@@ -186,7 +186,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         // Diagnostics is a group like the others: the "More options" fold is gone.
         assertEquals(0, shown(t(R.string.more_options)))
         // Actions and other screens are Link rows; the one setting is a Switch.
-        for (title in listOf(backUp, restore, "Reset to Prism Glass defaults", check, "Prism Glass", source, tour, licenses)) assertEquals(title, SettingsTags.ROW_LINK, typeOf(title))
+        for (title in listOf(backUp, restore, "Reset to BitPrism defaults", check, "BitPrism", source, tour, licenses)) assertEquals(title, SettingsTags.ROW_LINK, typeOf(title))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(diagnostics))
         // What each says of itself.
         assertEquals("manual release version", BuildConfig.VERSION_NAME, valueOf(check))
@@ -486,7 +486,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         assertTrue("search lines in groups the page doesn't have: ${lost.map { it.group + " › " + it.title }}", lost.isEmpty())
         fun line(title: String) = lines.single { it.title == title }
         // Every row of the page with default settings has its line, in the group it is drawn in.
-        for ((group, titles) in listOf(backupGroup to listOf(backUp, restore, "Reset to Prism Glass defaults"), updatesGroup to listOf(check), aboutGroup to listOf(support, supported, supporters, "Prism Glass", source, tour, licenses), diagnosticsGroup to listOf(diagnostics, selfTest))) {
+        for ((group, titles) in listOf(backupGroup to listOf(backUp, restore, "Reset to BitPrism defaults"), updatesGroup to listOf(check), aboutGroup to listOf(support, supported, supporters, "BitPrism", source, tour, licenses), diagnosticsGroup to listOf(diagnostics, selfTest))) {
             for (title in titles) assertEquals(title, group, line(title).group)
         }
         // The rows that follow the log say what to turn on, and stop saying it once that's on.

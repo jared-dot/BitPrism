@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -109,8 +110,14 @@ class LookStoreTest {
         com.prism.music.data.looks.Seasons.clock = java.time.Clock.fixed(java.time.Instant.parse("2026-11-15T12:00:00Z"), java.time.ZoneId.of("UTC"))
         try {
             val settings = SettingsRepository(app, scope)
+            // A season test starts from an isolated, explicitly committed empty store. Do not
+            // compute the target inside a StateFlow predicate from a separate asynchronous raw flow.
+            settings.editNow { it.clear() }
+            java.io.File(app.filesDir, "looks").deleteRecursively()
+            app.getSharedPreferences("looks", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+            val defaults = SettingsRepository.defaultLookValues()
             settings.applyLook(emptyMap())
-            withTimeout(5_000) { settings.lookValues.first { it == settings.lookAfter(emptyMap()) } }
+            withTimeout(5_000) { settings.lookValues.first { it == defaults } }
             val looks = LookStore(app, settings, scope)
             looks.mine.value.forEach { looks.delete(it.id) }
             val harvest = BuiltInLooks.of("harvest")!!
@@ -121,6 +128,7 @@ class LookStoreTest {
             withTimeout(5_000) { looks.currentId.first { it == "paper" } }
             looks.apply(harvest)
             withTimeout(5_000) { looks.currentId.first { it == "harvest" } }
+            withTimeout(5_000) { looks.steps.first { it.firstOrNull()?.label == "Look → Harvest" } }
             // Still November: nothing ends.
             assertEquals(false, looks.endSeasons(java.time.LocalDate.of(2026, 11, 30)))
             assertEquals("harvest", looks.currentId.value)
@@ -137,7 +145,8 @@ class LookStoreTest {
             settings.applyLook(emptyMap())
             settings.setCorners(Corners.EXTRA)
             withTimeout(5_000) { settings.flow.first { it.corners == Corners.EXTRA } }
-            val mix = withTimeout(5_000) { settings.lookValues.first { it == settings.lookAfter(mapOf("corners" to "s:EXTRA")) } }
+            val expectedMix = defaults + ("corners" to "s:EXTRA")
+            val mix = withTimeout(5_000) { settings.lookValues.first { it == expectedMix } }
             delay(300)
             looks.apply(BuiltInLooks.of("holiday")!!)
             withTimeout(5_000) { looks.currentId.first { it == "holiday" } }
@@ -155,7 +164,7 @@ class LookStoreTest {
             assertEquals("s:HOLIDAY", after["spectrum_preset"])
         } finally {
             com.prism.music.data.looks.Seasons.clock = null
-            looks@ run { }
+            scope.cancel()
         }
     }
 

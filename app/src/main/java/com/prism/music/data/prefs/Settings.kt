@@ -587,7 +587,7 @@ data class MixPrefs(
 /** Home: its sections, header, greeting tiles and buttons (1.8.7: moved out of [AppSettings] into a group of their own). */
 data class HomePrefs(
     val layout: List<HomeSectionConfig> = HomeSections.initial,
-    val header: HomeHeader = HomeHeader.GREETING,
+    val header: HomeHeader = HomeHeader.TITLE_ONLY,
     val headerHeight: HomeHeaderHeight = HomeHeaderHeight.MEDIUM,
     /** The picture behind a PICTURE header: a background design's name, or "PHOTO|<file>" (as backgrounds keep theirs). */
     val headerPicture: String = "AURORA",

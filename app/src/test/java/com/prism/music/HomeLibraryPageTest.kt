@@ -229,7 +229,7 @@ class HomeLibraryPageTest : HomePagesHarness() {
     @Test fun resetThisPagePutsEveryRowBack() {
         val p = container.settings
         val d = p.officialDefaults()
-        p.setHomeContinue(!d.home.continueLine); p.setRecentShows(RecentShows.SONGS); p.setHomePodcastsButton(true); p.setHomeHeader(com.prism.music.data.prefs.HomeHeader.TITLE_ONLY)
+        p.setHomeContinue(!d.home.continueLine); p.setRecentShows(RecentShows.SONGS); p.setHomePodcastsButton(true); p.setHomeHeader(com.prism.music.data.prefs.HomeHeader.GREETING)
         p.setSearchKeyboard(!d.searchKeyboard); p.setSearchSections(d.searchSections - SearchSection.MOODS)
         p.setReplayCard(ReplayCardStyle.RING.name); p.setReplayGraph(ReplayGraph.DAYS)
         p.setLibraryTiles(d.library.tiles + LibraryTile.HISTORY); p.setLibraryTabView("ALBUMS", LibraryView.GRID); p.setLibraryColumns(LibraryColumns.THREE)
