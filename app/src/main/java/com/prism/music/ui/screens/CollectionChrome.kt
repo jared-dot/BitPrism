@@ -45,8 +45,13 @@ internal fun CollectionHeaderGlyph(icon: ImageVector, label: String, ink: Color,
 }
 
 @Composable
-private fun CollectionSizedGlyph(icon: ImageVector, label: String, ink: Color, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
-    Box(Modifier.size(size).then(if (icon == com.prism.music.ui.theme.PrismIcons.More) Modifier.testTag("collectionHeaderMore") else Modifier).clip(CircleShape).then(if (com.prism.music.ui.theme.LocalTabletBrowsingChrome.current != null) Modifier.tabletCapsuleClick(label, onClick = onClick) else Modifier.clickable(onClickLabel = label, onClick = onClick)), contentAlignment = Alignment.Center) {
+internal fun CollectionHeaderGlyph(icon: ImageVector, label: String, ink: Color, modifier: Modifier, onClick: () -> Unit) {
+    CollectionSizedGlyph(icon, label, ink, 42.dp, onClick, modifier)
+}
+
+@Composable
+private fun CollectionSizedGlyph(icon: ImageVector, label: String, ink: Color, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.size(size).then(if (icon == com.prism.music.ui.theme.PrismIcons.More) Modifier.testTag("collectionHeaderMore") else Modifier).clip(CircleShape).then(if (com.prism.music.ui.theme.LocalTabletBrowsingChrome.current != null) Modifier.tabletCapsuleClick(label, onClick = onClick) else Modifier.clickable(onClickLabel = label, onClick = onClick)), contentAlignment = Alignment.Center) {
         Icon(icon, label, Modifier.size(22.dp).collectionForegroundMotion(), tint = ink)
     }
 }
@@ -96,7 +101,7 @@ internal fun CollectionSideAction(icon: ImageVector, label: String, enabled: Boo
 /** Top chrome belongs to the measured browsing pane. It uses the same page-only Haze source as the old header. */
 @Composable
 internal fun CollectionTabletHeaderActions(modifier: Modifier = Modifier, onBack: () -> Unit,
-    onShare: (() -> Unit)? = null, onMore: (() -> Unit)? = null) {
+    onShare: (() -> Unit)? = null, onMore: (() -> Unit)? = null, moreModifier: Modifier = Modifier) {
     val background = com.prism.music.ui.components.LocalCollectionBackground.current ?: MaterialTheme.colorScheme.background
     val ink = LocalHeaderInk.current ?: com.prism.music.ui.components.collectionInk(background)
     CompositionLocalProvider(LocalHeaderInk provides ink) {
@@ -108,7 +113,7 @@ internal fun CollectionTabletHeaderActions(modifier: Modifier = Modifier, onBack
             Spacer(Modifier.weight(1f))
             if (onShare != null || onMore != null) CollectionHeaderCapsule(controlSize = 48.dp) { fg ->
                 onShare?.let { CollectionSizedGlyph(com.prism.music.ui.theme.PrismIcons.Share, com.prism.music.tr(com.prism.music.R.string.share), fg, 48.dp, it) }
-                onMore?.let { CollectionSizedGlyph(com.prism.music.ui.theme.PrismIcons.More, com.prism.music.tr(com.prism.music.R.string.more), fg, 48.dp, it) }
+                onMore?.let { CollectionSizedGlyph(com.prism.music.ui.theme.PrismIcons.More, com.prism.music.tr(com.prism.music.R.string.more), fg, 48.dp, it, moreModifier) }
             }
         }
     }

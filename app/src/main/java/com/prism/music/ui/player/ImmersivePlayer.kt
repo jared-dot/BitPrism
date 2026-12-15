@@ -1,5 +1,8 @@
 package com.prism.music.ui.player
 
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
+import androidx.compose.ui.unit.IntRect
 import com.prism.music.R
 import com.prism.music.tr
 import androidx.compose.ui.draw.clip
@@ -178,6 +181,8 @@ fun ImmersivePlayer(
     val haptics = rememberHaptics()
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
+    val menuAnchor = remember { TrackMenuAnchor() }
+    var openedAnchor by remember { mutableStateOf<IntRect?>(null) }
     var button by remember { mutableStateOf(false) }
     // A tap shows the button for a few seconds; another tap (or the time) hides it.
     // Held down, the button stays up however long that takes.
@@ -213,7 +218,7 @@ fun ImmersivePlayer(
             // seconds), and the swipes and the hold have their own entries in its actions menu.
             .semantics {
                 contentDescription = tr(R.string.immersive_player_by, song.title, song.artistText)
-                onClick(tr(R.string.open_immersive_mode_settings)) { menu = true; true }
+                onClick(tr(R.string.open_immersive_mode_settings)) { openedAnchor = menuAnchor.button; menu = true; true }
                 customActions = listOf(
                     CustomAccessibilityAction(tr(R.string.next_song)) { c.player.next(); true },
                     CustomAccessibilityAction(tr(R.string.previous_song)) { c.player.previous(); true },
@@ -382,7 +387,8 @@ fun ImmersivePlayer(
                 ) { PlayPauseMotion(isPlaying, if (isPlaying) tr(R.string.widget_pause) else tr(R.string.widget_play), Modifier.size(26.dp), Color.Black) }
                 ImmersiveGlyph(PrismIcons.Next, tr(R.string.widget_next)) { haptics.tick(); poke++; c.player.next() }
                 HoldToLeaveButton(
-                    onTap = { menu = true },
+                    onTap = { openedAnchor = menuAnchor.button; menu = true },
+                    modifier = Modifier.captureMenuBounds { menuAnchor.button = it },
                     onPressing = { pressing = it },
                     onHeld = { haptics.gestureEnd(); onExit() },
                 )
@@ -391,7 +397,7 @@ fun ImmersivePlayer(
         }
     }
 
-    if (menu) ActionSheet(song.thumbnail, { menu = false; button = false }) { close ->
+    if (menu) ActionSheet(song.thumbnail, { menu = false; button = false }, floating = true, anchor = openedAnchor) { close ->
         ActionHeader(song.thumbnail, song.title, song.artistText)
         ActionGroup(
             tr(R.string.immersive_mode),
@@ -557,7 +563,7 @@ private const val HOLD_TO_LEAVE_MS = 2500
  * and, once it's full, [onHeld] takes you back to the normal player. Letting go early empties the ring again.
  */
 @Composable
-private fun HoldToLeaveButton(onTap: () -> Unit, onPressing: (Boolean) -> Unit, onHeld: () -> Unit) {
+private fun HoldToLeaveButton(onTap: () -> Unit, onPressing: (Boolean) -> Unit, onHeld: () -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val progress = remember { androidx.compose.animation.core.Animatable(0f) }
     var held by remember { mutableStateOf(false) }
@@ -570,7 +576,7 @@ private fun HoldToLeaveButton(onTap: () -> Unit, onPressing: (Boolean) -> Unit, 
             )
         }
         Box(
-            Modifier
+            modifier
                 .size(54.dp)
                 // The hold can't be done with TalkBack, so it's an action of the button's own.
                 .clearAndSetSemantics {

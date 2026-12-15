@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import androidx.compose.ui.unit.IntRect
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
 import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.data.db.mergeUploads
@@ -887,7 +890,8 @@ private fun GreetingSection(cfg: HomeSectionConfig, recent: List<Song>) {
                 })
             }
     }
-    val menu = rememberPlayMenu()
+    val menuAnchor = remember { TrackMenuAnchor() }
+    val menu = rememberPlayMenu { menuAnchor.row }
     if (tiles.isEmpty()) return
     val ui = com.prism.music.ui.theme.LocalUi.current
     val scheme = MaterialTheme.colorScheme
@@ -900,7 +904,7 @@ private fun GreetingSection(cfg: HomeSectionConfig, recent: List<Song>) {
                 "tile:$i:${t.title}", t.title, image = t.image, icon = t.icon,
                 fill = if (t.playable == Playable.Liked) com.prism.music.ui.theme.PrismTokens.spectrumRing() else glass,
                 onFill = t.playable == Playable.Liked,
-                onLongClick = t.playable?.let { p -> { menu(p) } }, onClick = t.onClick,
+                onLongClickAt = t.playable?.let { p -> { bounds: IntRect? -> menuAnchor.row = bounds; menu(p) } }, onClick = t.onClick,
             )
         })
         Spacer(Modifier.height(ui.gap(8.dp)))
@@ -910,9 +914,10 @@ private fun GreetingSection(cfg: HomeSectionConfig, recent: List<Song>) {
         tiles.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { t ->
+                    val anchor = remember(t.title) { TrackMenuAnchor() }
                     Row(
-                        Modifier.weight(1f).height(58.dp).supportingCard(ui.tile)
-                            .combinedClickable(onClick = t.onClick, onLongClick = t.playable?.let { p -> { menu(p) } }),
+                        Modifier.weight(1f).height(58.dp).captureMenuBounds { anchor.row = it }.supportingCard(ui.tile)
+                            .combinedClickable(onClick = t.onClick, onLongClick = t.playable?.let { p -> { menuAnchor.row = anchor.row; menu(p) } }),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Liked songs wears the prism's colors; the other pages a tile of stronger glass.
@@ -1094,12 +1099,14 @@ internal fun SpeedDialPages(items: List<BrowseItem>, open: (BrowseItem) -> Unit,
     val pages = remember(items, keepShortPage) { speedDialPages(items, keepShortPage) }
     val pager = androidx.compose.foundation.pager.rememberPagerState { pages.size }
     val ui = com.prism.music.ui.theme.LocalUi.current
-    val plainMenu = rememberPlayMenu()
+    val menuAnchor = remember { TrackMenuAnchor() }
+    val plainMenu = rememberPlayMenu { menuAnchor.row }
+    var openedBounds by remember { mutableStateOf<IntRect?>(null) }
     // #521: Home's own Speed dial offers "Remove from Speed dial" under the tile's usual actions.
     var held by remember { mutableStateOf<Pair<BrowseItem, com.prism.music.ui.components.Playable>?>(null) }
     held?.let { (item, pl) ->
         com.prism.music.ui.components.PlayActionsSheet(
-            pl, extra = listOf(com.prism.music.ui.components.SheetItem(PrismIcons.Hidden, tr(R.string.remove_from_speed_dial)) { onRemove?.invoke(item) }),
+            pl, anchor = openedBounds, extra = listOf(com.prism.music.ui.components.SheetItem(PrismIcons.Hidden, tr(R.string.remove_from_speed_dial)) { onRemove?.invoke(item) }),
         ) { held = null }
     }
     val menuFor: (BrowseItem, com.prism.music.ui.components.Playable) -> Unit = { item, pl -> if (onRemove != null) held = item to pl else plainMenu(pl) }
@@ -1117,7 +1124,8 @@ internal fun SpeedDialPages(items: List<BrowseItem>, open: (BrowseItem) -> Unit,
                 pages[p].chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { item ->
-                            SpeedDialTile(item, Modifier.weight(1f), ui.shape(14.dp), { open(item) }, item.playable()?.let { pl -> { menuFor(item, pl) } })
+                            val anchor = remember(item.id) { TrackMenuAnchor() }
+                            SpeedDialTile(item, Modifier.weight(1f).captureMenuBounds { anchor.row = it }, ui.shape(14.dp), { open(item) }, item.playable()?.let { pl -> { menuAnchor.row = anchor.row; openedBounds = anchor.row; menuFor(item, pl) } })
                         }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -1167,7 +1175,8 @@ private fun SpeedDialTile(item: BrowseItem, modifier: Modifier, shape: androidx.
 @Composable
 internal fun HeroRow(items: List<BrowseItem>, open: (BrowseItem) -> Unit) {
     val ui = com.prism.music.ui.theme.LocalUi.current
-    val menu = rememberPlayMenu()
+    val menuAnchor = remember { TrackMenuAnchor() }
+    val menu = rememberPlayMenu { menuAnchor.row }
     val c = LocalContainer.current
     val context = androidx.compose.ui.platform.LocalContext.current
     // #507: the circle plays the card straight away, as the long press's Play does (a song's card plays already, and
@@ -1185,9 +1194,10 @@ internal fun HeroRow(items: List<BrowseItem>, open: (BrowseItem) -> Unit) {
         com.prism.music.ui.theme.ShelfDensityPolicy.Kind.WIDE, items.take(10).size, fontScale).width.dp else 300.dp
     LazyRow(contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(items.take(10)) { item ->
+            val anchor = remember(item.id) { TrackMenuAnchor() }
             Box(
-                Modifier.width(cardWidth).aspectRatio(if (tablet) 16f / 9f else 1.25f).clip(ui.shape(24.dp))
-                    .combinedClickable(onClick = { open(item) }, onLongClick = item.playable()?.let { p -> { menu(p) } }),
+                Modifier.width(cardWidth).aspectRatio(if (tablet) 16f / 9f else 1.25f).captureMenuBounds { anchor.row = it }.clip(ui.shape(24.dp))
+                    .combinedClickable(onClick = { open(item) }, onLongClick = item.playable()?.let { p -> { menuAnchor.row = anchor.row; menu(p) } }),
             ) {
                 Artwork(LocalContainer.current.covers.art(item), Modifier.fillMaxSize(), RoundedCornerShape(0.dp), size = 900)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))))

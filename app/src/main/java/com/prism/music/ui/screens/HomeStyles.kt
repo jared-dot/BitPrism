@@ -1,5 +1,9 @@
 package com.prism.music.ui.screens
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.IntRect
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -58,6 +62,7 @@ class HomeEntry(
     val onFill: Boolean = false,
     val art: (@Composable (Modifier) -> Unit)? = null,
     val onLongClick: (() -> Unit)? = null,
+    val onLongClickAt: ((IntRect?) -> Unit)? = null,
     val onClick: () -> Unit,
 )
 
@@ -148,7 +153,9 @@ private fun EntryArt(e: HomeEntry, modifier: Modifier, shape: Shape, iconSize: D
 @Composable
 private fun EntryCard(e: HomeEntry, width: Dp) {
     val ui = LocalUi.current
-    Column(Modifier.width(width).clip(ui.tile).combinedClickable(onClick = e.onClick, onLongClick = e.onLongClick).padding(4.dp)) {
+    val anchor = remember(e.key) { TrackMenuAnchor() }
+    val longPress = e.onLongClickAt?.let { open -> { open(anchor.row) } } ?: e.onLongClick
+    Column(Modifier.width(width).captureMenuBounds { anchor.row = it }.clip(ui.tile).combinedClickable(onClick = e.onClick, onLongClick = longPress).padding(4.dp)) {
         EntryArt(e, Modifier.fillMaxWidth().aspectRatio(1f), ui.art, 40.dp)
         Spacer(Modifier.height(8.dp))
         Text(e.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -160,8 +167,10 @@ private fun EntryCard(e: HomeEntry, width: Dp) {
 @Composable
 private fun EntryRow(e: HomeEntry, modifier: Modifier) {
     val ui = LocalUi.current
+    val anchor = remember(e.key) { TrackMenuAnchor() }
+    val longPress = e.onLongClickAt?.let { open -> { open(anchor.row) } } ?: e.onLongClick
     Row(
-        modifier.height(LIST_ROW).combinedClickable(onClick = e.onClick, onLongClick = e.onLongClick).padding(horizontal = 12.dp, vertical = 6.dp),
+        modifier.height(LIST_ROW).captureMenuBounds { anchor.row = it }.combinedClickable(onClick = e.onClick, onLongClick = longPress).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         EntryArt(e, Modifier.size(50.dp), ui.smallArt, 22.dp)
@@ -177,9 +186,11 @@ private fun EntryRow(e: HomeEntry, modifier: Modifier) {
 @Composable
 private fun EntryHero(e: HomeEntry) {
     val ui = LocalUi.current
+    val anchor = remember(e.key) { TrackMenuAnchor() }
+    val longPress = e.onLongClickAt?.let { open -> { open(anchor.row) } } ?: e.onLongClick
     Box(
-        Modifier.width(300.dp).aspectRatio(1.25f).clip(ui.shape(24.dp))
-            .combinedClickable(onClick = e.onClick, onLongClick = e.onLongClick),
+        Modifier.width(300.dp).aspectRatio(1.25f).captureMenuBounds { anchor.row = it }.clip(ui.shape(24.dp))
+            .combinedClickable(onClick = e.onClick, onLongClick = longPress),
     ) {
         EntryArt(e, Modifier.fillMaxSize(), androidx.compose.foundation.shape.RoundedCornerShape(0.dp), 72.dp)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))))

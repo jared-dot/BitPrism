@@ -443,15 +443,19 @@ internal fun songRowBarColor(lightPage: Boolean, onSurface: Color): Color = if (
 private val STILL_BARS: List<androidx.compose.runtime.State<Float>> = listOf(0.6f, 1f, 0.75f).map { androidx.compose.runtime.mutableFloatStateOf(it) }
 
 @Composable
-fun ItemCard(item: BrowseItem, modifier: Modifier = Modifier, width: Dp = Dp.Unspecified, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+fun ItemCard(item: BrowseItem, modifier: Modifier = Modifier, width: Dp = Dp.Unspecified,
+             onLongClick: (() -> Unit)? = null, onLongClickAt: ((androidx.compose.ui.unit.IntRect?) -> Unit)? = null,
+             onClick: () -> Unit) {
     val round = item is ArtistItem
     val ui = com.prism.music.ui.theme.LocalUi.current
     val w = if (width == Dp.Unspecified) ui.cardWidth else width
     // Without a long press of its own, holding a card offers to play or shuffle it.
-    val menu = rememberPlayMenu()
-    val longPress = onLongClick ?: item.playable()?.let { p -> { menu(p) } }
+    val anchor = remember(item.id) { TrackMenuAnchor() }
+    val menu = rememberPlayMenu { anchor.row }
+    val longPress = if (onLongClickAt != null) ({ onLongClickAt(anchor.row) })
+        else onLongClick ?: item.playable()?.let { p -> { menu(p) } }
     val origin = com.prism.music.ui.rememberArtworkOrigin(item, onClick)
-    Column(modifier.width(w).clip(ui.tile).combinedClickable(onClick = origin.open, onLongClick = longPress).padding(4.dp)) {
+    Column(modifier.width(w).captureMenuBounds { anchor.row = it }.clip(ui.tile).combinedClickable(onClick = origin.open, onLongClick = longPress).padding(4.dp)) {
         when (item) {
             is MoodItem -> MoodTile(item, Modifier.fillMaxWidth().aspectRatio(1.6f), onClick)
             else -> {

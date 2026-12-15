@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
+import androidx.compose.ui.unit.IntRect
 import kotlinx.coroutines.flow.runningFold
 import com.prism.music.ui.collectionForegroundMotion
 import com.prism.music.R
@@ -843,6 +846,9 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     LaunchedEffect(live.page.title) { title = live.page.title }
     var description by remember(page.id) { mutableStateOf(page.description) }
     var pageMenu by remember { mutableStateOf(false) }
+    val headerMenuAnchor = remember { TrackMenuAnchor() }
+    val primaryMenuAnchor = remember { TrackMenuAnchor() }
+    var openedMenuAnchor by remember { mutableStateOf<IntRect?>(null) }
     fun shareTarget(): ShareTarget = when (type) {
         CollectionType.ALBUM -> ShareTarget(title, page.artists.joinToString(", ") { it.name }.ifBlank { page.subtitle }, page.releaseKind ?: tr(R.string.album), art, ShareLinks.album(page.id))
         CollectionType.PLAYLIST -> ShareTarget(
@@ -943,7 +949,8 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                 PlayShufflePills(
                     saved = primarySaved,
                     onSaved = if (localAlbum || localPlaylist) toggleSavedHere else toggleSaved,
-                    onMore = { pageMenu = true },
+                    onMore = { openedMenuAnchor = primaryMenuAnchor.button; pageMenu = true },
+                    moreModifier = Modifier.captureMenuBounds { primaryMenuAnchor.button = it },
                     enabled = playable.isNotEmpty(),
                     onPlay = { c.player.playQueue(playable, 0, source) },
                     onShuffle = { c.player.playQueue(playable, 0, source, shuffle = true) },
@@ -1227,12 +1234,14 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             com.prism.music.ui.theme.StatusBarIcons(lightBar = if (solid < .5f) !topDark else com.prism.music.ui.components.collectionInk(collectionBackground) == Color.Black)
             if (tabletChrome != null) CollectionTabletHeaderActions(
                 Modifier.align(Alignment.TopCenter), onBack = { nav.back() },
-                onShare = { sharing = true }, onMore = { pageMenu = true },
+                onShare = { sharing = true }, onMore = { openedMenuAnchor = headerMenuAnchor.button; pageMenu = true },
+                moreModifier = Modifier.captureMenuBounds { headerMenuAnchor.button = it },
             ) else CollectionTopBar(
                 title, { solid },
                 showMore = hasPrimarySave || emptyDownloads || primaryActionsOffscreen,
                 onShare = { sharing = true },
-                onMore = { pageMenu = true },
+                onMore = { openedMenuAnchor = headerMenuAnchor.button; pageMenu = true },
+                moreModifier = Modifier.captureMenuBounds { headerMenuAnchor.button = it },
             )
             }
         }
@@ -1315,6 +1324,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             ) { queue to source }
             com.prism.music.ui.components.PlayActionsSheet(
                 target, items,
+                anchor = openedMenuAnchor,
                 extraTitle = when (type) { CollectionType.ALBUM -> tr(R.string.this_album); CollectionType.DOWNLOADS -> tr(R.string.downloads); else -> tr(R.string.this_playlist) },
             ) { pageMenu = false }
         }
@@ -1431,7 +1441,7 @@ private fun rememberTellApart(items: List<com.prism.music.data.model.BrowseItem>
 
 /** Play and Shuffle side by side, as wide pills. */
 @Composable
-internal fun PlayShufflePills(enabled: Boolean, onPlay: () -> Unit, onShuffle: () -> Unit, saved: Boolean? = null, onSaved: () -> Unit = {}, onMore: () -> Unit) {
+internal fun PlayShufflePills(enabled: Boolean, onPlay: () -> Unit, onShuffle: () -> Unit, saved: Boolean? = null, onSaved: () -> Unit = {}, moreModifier: Modifier = Modifier, onMore: () -> Unit) {
     if (com.prism.music.ui.theme.LocalTabletBrowsingChrome.current != null) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
             val playWidth = com.prism.music.ui.theme.AdaptivePlayerPolicy.compactCollectionPlay(maxWidth.value).dp
@@ -1442,12 +1452,13 @@ internal fun PlayShufflePills(enabled: Boolean, onPlay: () -> Unit, onShuffle: (
                 Pill(PrismIcons.Play, tr(R.string.widget_play), primary = true, enabled = enabled, modifier = Modifier.width(playWidth).testTag("collectionPlay"), onClick = onPlay)
                 CollectionGlassAction(if (saved == null) PrismIcons.More else if (saved) PrismIcons.LibraryAdded else PrismIcons.LibraryAdd,
                     if (saved == null) tr(R.string.more) else if (saved) tr(R.string.remove_from_library) else tr(R.string.add_to_library),
-                    size = 40.dp, touchSize = 48.dp, modifier = if (saved == null) Modifier.testTag("collectionPlayMore") else Modifier, onClick = if (saved == null) onMore else onSaved)
+                    size = 40.dp, touchSize = 48.dp, modifier = if (saved == null) moreModifier.testTag("collectionPlayMore") else Modifier, onClick = if (saved == null) onMore else onSaved)
             } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 CollectionSideAction(PrismIcons.Shuffle, tr(R.string.shuffle), enabled, onShuffle)
                 Pill(PrismIcons.Play, tr(R.string.widget_play), primary = true, enabled = enabled, modifier = Modifier.width(narrowPlayWidth).testTag("collectionPlay"), onClick = onPlay)
-                CollectionSideAction(if (saved == null) PrismIcons.More else if (saved) PrismIcons.LibraryAdded else PrismIcons.LibraryAdd,
-                    if (saved == null) tr(R.string.more) else if (saved) tr(R.string.remove_from_library) else tr(R.string.add_to_library), onClick = if (saved == null) onMore else onSaved)
+                CollectionGlassAction(if (saved == null) PrismIcons.More else if (saved) PrismIcons.LibraryAdded else PrismIcons.LibraryAdd,
+                    if (saved == null) tr(R.string.more) else if (saved) tr(R.string.remove_from_library) else tr(R.string.add_to_library),
+                    modifier = if (saved == null) moreModifier.testTag("collectionPlayMore") else Modifier, onClick = if (saved == null) onMore else onSaved)
             }
         }
     } else Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1455,7 +1466,7 @@ internal fun PlayShufflePills(enabled: Boolean, onPlay: () -> Unit, onShuffle: (
         Pill(PrismIcons.Play, tr(R.string.widget_play), primary = true, enabled = enabled, modifier = Modifier.weight(1f).testTag("collectionPlay"), onClick = onPlay)
         if (saved != null) CollectionSideAction(if (saved) PrismIcons.LibraryAdded else PrismIcons.LibraryAdd,
             if (saved) tr(R.string.remove_from_library) else tr(R.string.add_to_library), onClick = onSaved)
-        else CollectionSideAction(PrismIcons.More, tr(R.string.more), onClick = onMore)
+        else CollectionGlassAction(PrismIcons.More, tr(R.string.more), modifier = moreModifier.testTag("collectionPlayMore"), onClick = onMore)
     }
 }
 
@@ -1498,6 +1509,7 @@ private fun CollectionTopBar(
     showMore: Boolean,
     onShare: () -> Unit,
     onMore: () -> Unit,
+    moreModifier: Modifier = Modifier,
 ) {
     val nav = LocalNavigator.current
     Box(Modifier.fillMaxWidth()) {
@@ -1509,7 +1521,7 @@ private fun CollectionTopBar(
             )
             CollectionHeaderCapsule { ink ->
                 CollectionHeaderGlyph(PrismIcons.Share, tr(R.string.share), ink, onShare)
-                if (showMore) CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), ink, onMore)
+                if (showMore) CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), ink, moreModifier, onMore)
             }
         }
     }

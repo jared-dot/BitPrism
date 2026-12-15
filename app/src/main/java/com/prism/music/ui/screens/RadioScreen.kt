@@ -1,5 +1,6 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.data.prefs.SectionStyle
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -38,7 +39,7 @@ fun RadioScreen(bottomPadding: Dp, showBack: Boolean = true) {
             when (val state = moods.state) {
                 Load.Loading -> LoadingState()
                 is Load.Err -> ErrorState(state.message) { moods.reload(false) }
-                is Load.Ok -> HomeMoodDiscovery(state.value.picks, state.value.sections.flatMap { it.second }, tr(R.string.bp_find_your_mood)) {
+                is Load.Ok -> HomeMoodDiscovery(state.value.picks, state.value.sections.flatMap { it.second }, tr(R.string.bp_find_your_mood), SectionStyle.CAROUSEL) {
                     nav.open(it) { song -> c.player.playTappedSingle(song.song) }
                 }
             }

@@ -47,6 +47,17 @@ class BitPrismCompletionTest {
         }
         assertEquals(50, TrackMenuPlacement.place(50,100,90,140,390,840,250,300,12,true).x)
     }
+    @Test fun measuredAnchorRejectsViewportAndOffscreenButAcceptsActualControl() {
+        val policy = TrackMenuPlacement
+        assertTrue(policy.isParentAnchor(300, 700, 340, 740, 390, 840))
+        assertFalse(policy.isParentAnchor(0, 0, 390, 840, 390, 840))
+        assertFalse(policy.isParentAnchor(20, 20, 20, 60, 390, 840))
+        assertFalse(policy.isParentAnchor(20, 900, 60, 940, 390, 840))
+        // An explicitly captured full-width row is valid, unlike an implicit viewport.
+        assertTrue(policy.isAnchorVisible(0, 200, 390, 250, 390, 840))
+        assertTrue(policy.isAnchorVisible(300, -10, 340, 30, 390, 840))
+        assertFalse(policy.isAnchorVisible(300, -40, 340, 0, 390, 840))
+    }
     @Test fun fiveTabGeometryUsesTheSameFoldAndSearchPolicy() {
         for (width in listOf(240f, 360f, 412f, 840f)) {
             val expanded = PrismChromeGeometry.bounds(width,0f,0f,1f,tabsCount=5)

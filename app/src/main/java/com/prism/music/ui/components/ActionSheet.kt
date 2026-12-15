@@ -96,7 +96,9 @@ fun ActionSheet(
     val settings = LocalAppSettings.current
     val dark = LocalIsDark.current
     val frosted = settings.frostedPages
-    val palette = rememberArtPalette(art)
+    // Floating menus already have page ink when artwork page colors are disabled.
+    // Avoid decoding a second thumbnail solely for an unused accent.
+    val palette = rememberArtPalette(art.takeUnless { floating && !settings.pageColors })
     val scheme = MaterialTheme.colorScheme
     ArtworkAccent(palette) {
         if (floating) {
@@ -154,7 +156,7 @@ fun ActionHeader(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(art, Modifier.size(56.dp), shape, size = 544, placeholderIcon = placeholderIcon)
+        Artwork(art, Modifier.size(56.dp), shape, size = if (LocalAnchoredActionMenu.current) 226 else 544, placeholderIcon = placeholderIcon)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

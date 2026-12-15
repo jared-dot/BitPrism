@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import androidx.compose.ui.unit.IntRect
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
@@ -231,8 +234,10 @@ private fun MoodItem.descriptionRes(): Int = when(motif()) {
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun LibraryQuickRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(onClickLabel = label, onLongClick = onLongClick, onClick = onClick)
+internal fun LibraryQuickRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onLongClick: (() -> Unit)? = null, onLongClickAt: ((IntRect?) -> Unit)? = null, onClick: () -> Unit) {
+    val anchor = remember(label) { TrackMenuAnchor() }
+    val longPress = onLongClickAt?.let { open -> { open(anchor.row) } } ?: onLongClick
+    Row(Modifier.fillMaxWidth().captureMenuBounds { anchor.row = it }.clip(RoundedCornerShape(12.dp)).combinedClickable(onClickLabel = label, onLongClick = longPress, onClick = onClick)
         .heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.Icon(icon, null, Modifier.size(26.dp))
         Text(label, Modifier.weight(1f).padding(start = 14.dp), style = MaterialTheme.typography.titleMedium)

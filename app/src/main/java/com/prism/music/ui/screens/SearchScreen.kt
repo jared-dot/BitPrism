@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
+import androidx.compose.ui.unit.IntRect
 import com.prism.music.ui.collectionArtworkMotion
 import dev.chrisbanes.haze.hazeSource
 
@@ -678,13 +681,15 @@ private fun TopCard(item: BrowseItem, onClick: () -> Unit, onPlay: () -> Unit) {
     }
     val ui = com.prism.music.ui.theme.LocalUi.current
     // Long-pressed, the same menu as the rows under it: a song's actions, or an album's / playlist's / artist's play menu.
-    val playMenu = rememberPlayMenu()
-    var songMenu by remember { mutableStateOf(false) }
-    if (songMenu && item is SongItem) com.prism.music.ui.components.SongActionsSheet(item.song) { songMenu = false }
-    val longPress: (() -> Unit)? = if (item is SongItem) ({ songMenu = true }) else item.playable()?.let { p -> { playMenu(p) } }
+    val anchor = remember(item.id) { TrackMenuAnchor() }
+    val playMenu = rememberPlayMenu { anchor.row }
+    var songMenu by remember(item.id) { mutableStateOf(false) }
+    var openedAnchor by remember(item.id) { mutableStateOf<IntRect?>(null) }
+    if (songMenu && item is SongItem) com.prism.music.ui.components.SongActionsSheet(item.song, anchor = openedAnchor) { songMenu = false }
+    val longPress: (() -> Unit)? = if (item is SongItem) ({ openedAnchor = anchor.row; songMenu = true }) else item.playable()?.let { p -> { playMenu(p) } }
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
-            .clip(ui.card).background(scheme.surface.copy(alpha = .20f))
+            .captureMenuBounds { anchor.row = it }.clip(ui.card).background(scheme.surface.copy(alpha = .20f))
             .combinedClickable(onClick = onClick, onLongClick = longPress).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -741,7 +746,8 @@ private fun SuggestionRow(
 }
 
 @Composable
-fun ResultRow(item: BrowseItem, onLongClick: (() -> Unit)? = null, swipe: Boolean = false, separator: Boolean = false, onClick: () -> Unit) {
+fun ResultRow(item: BrowseItem, onLongClick: (() -> Unit)? = null, swipe: Boolean = false, separator: Boolean = false,
+              onLongClickAt: ((IntRect?) -> Unit)? = null, onClick: () -> Unit) {
     if (item is SongItem) {
         val row = @Composable {
             SongRow(item.song, separator = separator, trailingInfo = if (item.song.isLive) tr(R.string.live_3) else if (item.song.isEpisode) tr(R.string.episode) else if (item.song.isVideo) tr(R.string.video) else null, onClick = onClick)
@@ -752,11 +758,13 @@ fun ResultRow(item: BrowseItem, onLongClick: (() -> Unit)? = null, swipe: Boolea
         return
     }
     val ui = com.prism.music.ui.theme.LocalUi.current
-    val menu = rememberPlayMenu()
-    val longPress = onLongClick ?: item.playable()?.let { p -> { menu(p) } }
+    val anchor = remember(item.id) { TrackMenuAnchor() }
+    val menu = rememberPlayMenu { anchor.row }
+    val longPress = if (onLongClickAt != null) ({ onLongClickAt(anchor.row) })
+        else onLongClick ?: item.playable()?.let { p -> { menu(p) } }
     val origin = com.prism.music.ui.rememberArtworkOrigin(item, onClick)
     Row(
-        Modifier.fillMaxWidth().insetSeparator(separator, MaterialTheme.colorScheme.background, 86.dp).combinedClickable(onClick = origin.open, onLongClick = longPress).padding(horizontal = 16.dp, vertical = ui.gap(7.dp)),
+        Modifier.fillMaxWidth().captureMenuBounds { anchor.row = it }.insetSeparator(separator, MaterialTheme.colorScheme.background, 86.dp).combinedClickable(onClick = origin.open, onLongClick = longPress).padding(horizontal = 16.dp, vertical = ui.gap(7.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(

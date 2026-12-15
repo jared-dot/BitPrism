@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
+import androidx.compose.ui.unit.IntRect
 import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.trp
@@ -379,6 +382,9 @@ fun BlendScreen(who: String, bottomPadding: Dp) {
     val title = "${me.name} + ${friend.name}"
     val source = QueueSource(QueueKind.PLAYLIST, tr(R.string.blend_2, title), originId = "blend:$who")
     var menu by remember { mutableStateOf(false) }
+    val headerMenuAnchor = remember { TrackMenuAnchor() }
+    val primaryMenuAnchor = remember { TrackMenuAnchor() }
+    var openedMenuAnchor by remember { mutableStateOf<IntRect?>(null) }
     var card by remember { mutableStateOf(false) }
     val discover by produceState(emptyList<com.prism.music.data.model.Song>(), blend) {
         // More you might both like: radios from songs you both play (or each of your top songs).
@@ -425,7 +431,7 @@ fun BlendScreen(who: String, bottomPadding: Dp) {
                 Text(title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(tr(R.string.taste_match, blend.match), Modifier.fillMaxWidth().padding(vertical = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
                 Box {
-                    PlayShufflePills(songs.isNotEmpty(), { c.player.playQueue(songs, 0, source) }, { c.player.playQueue(songs, 0, source, shuffle = true) }, onMore = { menu = true })
+                    PlayShufflePills(songs.isNotEmpty(), { c.player.playQueue(songs, 0, source) }, { c.player.playQueue(songs, 0, source, shuffle = true) }, moreModifier = Modifier.captureMenuBounds { primaryMenuAnchor.button = it }, onMore = { openedMenuAnchor = primaryMenuAnchor.button; menu = true })
 
                 }
                 if (blend.sharedArtists.isNotEmpty()) Text(
@@ -485,7 +491,7 @@ fun BlendScreen(who: String, bottomPadding: Dp) {
             else Spacer(Modifier.weight(1f))
             CollectionHeaderCapsule { ink ->
                 CollectionHeaderGlyph(PrismIcons.Share, tr(R.string.share_as_a_picture), ink) { card = true }
-                if (scrolled) CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), ink) { menu = true }
+                if (scrolled) CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), ink, Modifier.captureMenuBounds { headerMenuAnchor.button = it }) { openedMenuAnchor = headerMenuAnchor.button; menu = true }
             }
         }
     }
@@ -508,7 +514,7 @@ fun BlendScreen(who: String, bottomPadding: Dp) {
             })
             add(com.prism.music.ui.components.ActionItem(PrismIcons.Delete, tr(R.string.remove_this_blend), danger = true) { scope.launch { c.blends.remove(who); nav.back() } })
         }
-        com.prism.music.ui.components.ActionSheet(coverUrl, { menu = false }) { close ->
+        com.prism.music.ui.components.ActionSheet(coverUrl, { menu = false }, floating = true, anchor = openedMenuAnchor) { close ->
             com.prism.music.ui.components.ActionHeader(coverUrl, title, tr(R.string.taste_match, blend.match))
             com.prism.music.ui.components.ActionGroup(null, actions) { action -> close(action.onClick) }
         }

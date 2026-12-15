@@ -1,5 +1,7 @@
 package com.prism.music.ui.components
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -34,13 +36,23 @@ class TrackMenuAnchor {
     var button: IntRect? = null
 }
 internal fun Rect.menuRect(): IntRect? = if (isEmpty || !left.isFinite() || !top.isFinite() || !right.isFinite() || !bottom.isFinite()) null
-    else IntRect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt())
+    else IntRect(left.roundToInt(), top.roundToInt(), right.roundToInt(), bottom.roundToInt()).takeIf { it.width > 0 && it.height > 0 }
+/** Capture layout bounds without making scrolling/repositioning a Compose state update. */
+internal fun Modifier.captureMenuBounds(record: (IntRect?) -> Unit): Modifier =
+    onGloballyPositioned { record(it.boundsInWindow().menuRect()) }
+
 internal val LocalAnchoredActionMenu = compositionLocalOf { false }
 
 /** Shared placement calculation in window pixels. Prefer below an anchor, then above, then clamp.
  * Long menus stay within the visible window; they never force the content outside the scrollable viewport. */
 internal object TrackMenuPlacement {
     data class Placement(val x: Int, val y: Int, val pivotX: Float, val pivotY: Float)
+    fun isAnchorVisible(left: Int, top: Int, right: Int, bottom: Int, width: Int, height: Int): Boolean =
+        right > left && bottom > top && right > 0 && bottom > 0 && left < width && top < height
+
+    fun isParentAnchor(left: Int, top: Int, right: Int, bottom: Int, width: Int, height: Int): Boolean =
+        isAnchorVisible(left, top, right, bottom, width, height) && right - left < width && bottom - top < height / 2
+
     fun place(left: Int, top: Int, right: Int, bottom: Int, width: Int, height: Int,
               popupWidth: Int, popupHeight: Int, inset: Int, rtl: Boolean): Placement {
         val maxX = (width - popupWidth - inset).coerceAtLeast(inset)
@@ -87,8 +99,15 @@ internal fun AnchoredActionMenu(anchor: IntRect?, onDismiss: () -> Unit, surface
     val position = remember(anchor, inset) {
         object : PopupPositionProvider {
             override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-                // Gesture/keyboard-opened menus may have no measurable trigger. Use an explicit safe trailing anchor.
-                val rect = anchor ?: IntRect(windowSize.width-inset*2,windowSize.height-inset*2,windowSize.width-inset,windowSize.height-inset)
+                // Use the caller's measured control; for inline popup callers use Compose's own
+                // measured parent if it is a real, bounded anchor rather than the whole viewport.
+                val measured = anchorBounds.takeIf {
+                    TrackMenuPlacement.isParentAnchor(it.left,it.top,it.right,it.bottom,windowSize.width,windowSize.height)
+                }
+                val explicit = anchor?.takeIf {
+                    TrackMenuPlacement.isAnchorVisible(it.left,it.top,it.right,it.bottom,windowSize.width,windowSize.height)
+                }
+                val rect = explicit ?: measured ?: IntRect(windowSize.width-inset*2,windowSize.height-inset*2,windowSize.width-inset,windowSize.height-inset)
                 val p = TrackMenuPlacement.place(rect.left,rect.top,rect.right,rect.bottom,windowSize.width,windowSize.height,popupContentSize.width,popupContentSize.height,inset,layoutDirection == LayoutDirection.Rtl)
                 val next = TransformOrigin(p.pivotX,p.pivotY)
                 if (pivot.value != next) pivot.value = next
@@ -100,10 +119,14 @@ internal fun AnchoredActionMenu(anchor: IntRect?, onDismiss: () -> Unit, surface
         AnimatedVisibility(visibleState = state,
             enter = if (reduce) EnterTransition.None else fadeIn(tween(150)) + scaleIn(tween(210,easing=FastOutSlowInEasing), initialScale=.88f,transformOrigin=pivot.value),
             exit = if (reduce) ExitTransition.None else fadeOut(tween(135)) + scaleOut(tween(170,easing=FastOutSlowInEasing), targetScale=.88f,transformOrigin=pivot.value)) {
-            Box(Modifier.padding(4.dp)) {
-                PrismMenuSurface(RoundedCornerShape(28.dp), surface, Modifier.width(width), elevation = 10.dp) {
+            BoxWithConstraints(Modifier.padding(4.dp)) {
+                // Popup constraints reflect the current available window (including resized panes).
+                // Keep both dimensions inside those constraints before placing the glass surface.
+                val availableWidth = minOf(width, (maxWidth - 24.dp).coerceAtLeast(1.dp))
+                val availableHeight = minOf(safeHeight, (maxHeight - 24.dp).coerceAtLeast(1.dp))
+                PrismMenuSurface(RoundedCornerShape(28.dp), surface, Modifier.width(availableWidth), elevation = 10.dp) {
                     CompositionLocalProvider(LocalAnchoredActionMenu provides true) {
-                        Column(Modifier.fillMaxWidth().heightIn(max=safeHeight).verticalScroll(rememberScrollState()).padding(vertical=10.dp)) {
+                        Column(Modifier.fillMaxWidth().heightIn(max=availableHeight).verticalScroll(rememberScrollState()).padding(vertical=10.dp)) {
                             content(close)
                         }
                     }

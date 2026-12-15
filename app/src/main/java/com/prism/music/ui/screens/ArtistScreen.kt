@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
+import androidx.compose.ui.unit.IntRect
 import com.prism.music.ui.collectionArtworkMotion
 import com.prism.music.ui.components.supportingCard
 
@@ -606,6 +609,8 @@ internal fun ArtistTopBar(
     // Shared with the solid pages' asks: Home's solid page closing after this one came in leaves these icons be.
     com.prism.music.ui.theme.StatusBarIcons(lightBar = !lightIcons)
     var menu by remember { mutableStateOf(false) }
+    val headerMenuAnchor = remember { TrackMenuAnchor() }
+    var openedMenuAnchor by remember { mutableStateOf<IntRect?>(null) }
     val c = com.prism.music.ui.theme.LocalContainer.current
     // A photo of your own for the artist (1.7.6), on their page and in Library. The picker lives here, not in the ⋯
     // menu: the menu closes as the gallery opens, and a picker inside it was gone when the photo came back (#615).
@@ -619,7 +624,8 @@ internal fun ArtistTopBar(
         }
     }
     if (com.prism.music.ui.theme.LocalTabletBrowsingChrome.current != null) {
-        CollectionTabletHeaderActions(modifier, onBack = { nav.back() }, onShare = onShare.takeIf { shareable }, onMore = { menu = true })
+        CollectionTabletHeaderActions(modifier, onBack = { nav.back() }, onShare = onShare.takeIf { shareable }, onMore = { openedMenuAnchor = headerMenuAnchor.button; menu = true },
+            moreModifier = Modifier.captureMenuBounds { headerMenuAnchor.button = it })
     } else Box(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().statusBarsPadding().height(60.dp)) {
             Text(
@@ -630,7 +636,7 @@ internal fun ArtistTopBar(
             Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) {
                 CollectionHeaderCapsule { ink ->
                     if (shareable) CollectionHeaderGlyph(PrismIcons.Share, tr(R.string.share_artist), ink, onShare)
-                    CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), ink) { menu = true }
+                    CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), ink, Modifier.captureMenuBounds { headerMenuAnchor.button = it }) { openedMenuAnchor = headerMenuAnchor.button; menu = true }
                 }
 
             }
@@ -653,7 +659,7 @@ internal fun ArtistTopBar(
                 c.exclusions.setArtist(com.prism.music.data.foryou.Excluded(page.id, page.name, page.thumbnail), !out)
             })
         }
-        com.prism.music.ui.components.ActionSheet(page.thumbnail, { menu = false }) { close ->
+        com.prism.music.ui.components.ActionSheet(page.thumbnail, { menu = false }, floating = true, anchor = openedMenuAnchor) { close ->
             com.prism.music.ui.components.ActionHeader(page.thumbnail, page.name, page.subscribers, shape = LocalUi.current.artistArt, placeholderIcon = PrismIcons.Person)
             com.prism.music.ui.components.ActionGroup(null, actions) { action -> close(action.onClick) }
         }
@@ -744,6 +750,7 @@ private fun TopSongsGrid(songs: List<Song>, title: String, ready: Set<String>? =
     val columns = remember(songs, perColumn) { songs.chunked(perColumn) }
     val state = rememberLazyListState()
     var menuFor by remember { mutableStateOf<Song?>(null) }
+    var openedSongAnchor by remember { mutableStateOf<IntRect?>(null) }
     androidx.compose.foundation.layout.BoxWithConstraints {
     // A column nearly the page's width, the next peeking in; on a wide window several fit side by side.
     val width = if (large) com.prism.music.ui.theme.ShelfDensityPolicy.shelf((maxWidth - inset * 2).value,
@@ -761,8 +768,9 @@ private fun TopSongsGrid(songs: List<Song>, title: String, ready: Set<String>? =
                     val index = col * perColumn + i
                     // Offline: only what's on the phone plays, and only that goes in the queue; the rest is dimmed.
                     val out = ready != null && s.id !in ready
+                    val anchor = remember(s.id) { TrackMenuAnchor() }
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(if (out) Modifier.alpha(0.4f) else Modifier)
+                        Modifier.fillMaxWidth().captureMenuBounds { anchor.row = it }.clip(RoundedCornerShape(8.dp)).then(if (out) Modifier.alpha(0.4f) else Modifier)
                             .combinedClickable(
                                 onClick = {
                                     if (ready == null) c.player.playTapped(songs, index, QueueSource(QueueKind.OTHER, title))
@@ -770,7 +778,7 @@ private fun TopSongsGrid(songs: List<Song>, title: String, ready: Set<String>? =
                                     else songs.filter { it.id in ready }.let { q -> c.player.playTapped(q, q.indexOfFirst { it.id == s.id }.coerceAtLeast(0), QueueSource(QueueKind.OTHER, title)) }
                                 },
                                 // Held, a top song offers the same menu as a song anywhere else.
-                                onLongClick = { menuFor = s },
+                                onLongClick = { openedSongAnchor = anchor.row; menuFor = s },
                             )
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -787,7 +795,7 @@ private fun TopSongsGrid(songs: List<Song>, title: String, ready: Set<String>? =
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        IconButton(onClick = { menuFor = s }, Modifier.size(36.dp)) {
+                        IconButton(onClick = { openedSongAnchor = anchor.button; menuFor = s }, Modifier.size(36.dp).captureMenuBounds { anchor.button = it }) {
                             Icon(PrismIcons.More, tr(R.string.more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -797,14 +805,15 @@ private fun TopSongsGrid(songs: List<Song>, title: String, ready: Set<String>? =
         }
     }
     }
-    menuFor?.let { s -> SongActionsSheet(s) { menuFor = null } }
+    menuFor?.let { s -> SongActionsSheet(s, anchor = openedSongAnchor) { menuFor = null } }
 }
 
 /** A row of Apple-style cards: artwork, then a title and a quiet second line (the year for releases). */
 @Composable
 private fun CardRow(items: List<BrowseItem>, width: Dp, aspect: Float = 1f, round: Boolean = false, open: (BrowseItem) -> Unit, dim: (BrowseItem) -> Boolean = { false }) {
     val ui = LocalUi.current
-    val menu = rememberPlayMenu()
+    val menuAnchor = remember { TrackMenuAnchor() }
+    val menu = rememberPlayMenu { menuAnchor.row }
     val tablet = com.prism.music.ui.theme.LocalTabletBrowsingChrome.current != null
     val inset = com.prism.music.ui.theme.tabletContentInset(20.dp)
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
@@ -815,9 +824,10 @@ private fun CardRow(items: List<BrowseItem>, width: Dp, aspect: Float = 1f, roun
     LazyRow(contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(if (tablet) 12.dp else 14.dp)) {
         items(distinct, key = { it.id + it.title }) { item ->
             val origin = com.prism.music.ui.rememberArtworkOrigin(item) { open(item) }
+            val anchor = remember(item.id) { TrackMenuAnchor() }
             Column(
-                Modifier.width(cardWidth).clip(ui.shape(10.dp)).then(if (dim(item)) Modifier.alpha(0.4f) else Modifier)
-                    .combinedClickable(onClick = origin.open, onLongClick = item.playable()?.let { p -> { menu(p) } }),
+                Modifier.width(cardWidth).captureMenuBounds { anchor.row = it }.clip(ui.shape(10.dp)).then(if (dim(item)) Modifier.alpha(0.4f) else Modifier)
+                    .combinedClickable(onClick = origin.open, onLongClick = item.playable()?.let { p -> { menuAnchor.row = anchor.row; menu(p) } }),
                 horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start,
             ) {
                 Artwork(
@@ -1160,9 +1170,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.cardGrid(shelf: Shelf
 private fun ReleaseCard(item: BrowseItem, modifier: Modifier, open: (BrowseItem) -> Unit, showArtist: Boolean = false) {
     val origin = com.prism.music.ui.rememberArtworkOrigin(item) { open(item) }
     val ui = LocalUi.current
-    val menu = rememberPlayMenu()
+    val anchor = remember(item.id) { TrackMenuAnchor() }
+    val menu = rememberPlayMenu { anchor.row }
     Column(
-        modifier.clip(ui.shape(10.dp))
+        modifier.captureMenuBounds { anchor.row = it }.clip(ui.shape(10.dp))
             .combinedClickable(onClick = origin.open, onLongClick = item.playable()?.let { p -> { menu(p) } }),
     ) {
         Artwork(

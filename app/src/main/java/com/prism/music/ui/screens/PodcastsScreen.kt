@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import androidx.compose.ui.unit.IntRect
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
 import com.prism.music.R
 import com.prism.music.tr
 import androidx.compose.ui.graphics.Color
@@ -616,9 +619,11 @@ fun EpisodeRow(
     var menu by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
     val song = e.song
+    val anchor = remember(song.id) { TrackMenuAnchor() }
+    var openedAnchor by remember(song.id) { mutableStateOf<IntRect?>(null) }
     val dim = e.played && !playing
     Row(
-        Modifier.fillMaxWidth().insetSeparator(separator, scheme.background, (if (song.isRss) 86 else 132).dp).combinedClickable(onClick = onClick, onLongClick = { menu = true })
+        Modifier.fillMaxWidth().captureMenuBounds { anchor.row = it }.insetSeparator(separator, scheme.background, (if (song.isRss) 86 else 132).dp).combinedClickable(onClick = onClick, onLongClick = { openedAnchor = anchor.row; menu = true })
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -661,9 +666,9 @@ fun EpisodeRow(
                 )
             }
         }
-        IconButton(onClick = { menu = true }) { Icon(PrismIcons.More, tr(R.string.more), tint = scheme.onSurfaceVariant.copy(alpha = 0.8f)) }
+        IconButton(onClick = { openedAnchor = anchor.button; menu = true }, modifier = Modifier.captureMenuBounds { anchor.button = it }) { Icon(PrismIcons.More, tr(R.string.more), tint = scheme.onSurfaceVariant.copy(alpha = 0.8f)) }
     }
-    if (menu) SongActionsSheet(song, extra = listOf(com.prism.music.ui.components.SheetItem(PrismIcons.Info, tr(R.string.episode_details)) { details = true })) { menu = false }
+    if (menu) SongActionsSheet(song, anchor = openedAnchor, extra = listOf(com.prism.music.ui.components.SheetItem(PrismIcons.Info, tr(R.string.episode_details)) { details = true })) { menu = false }
     if (details) EpisodeDetailsSheet(e, about, leftMs) { details = false }
 }
 

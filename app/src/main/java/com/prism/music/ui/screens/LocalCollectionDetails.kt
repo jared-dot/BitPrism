@@ -1,5 +1,6 @@
 package com.prism.music.ui.screens
 
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -55,6 +56,9 @@ internal fun LocalCollectionDetails(
     val kind = if (artist) tr(R.string.artist) else tr(R.string.album)
     val share = ShareTarget(title, subtitle, kind, art, null, round = artist, songs = songs)
     var menu by remember(title, artist) { mutableStateOf(false) }
+    val headerMenuAnchor = remember { TrackMenuAnchor() }
+    val primaryMenuAnchor = remember { TrackMenuAnchor() }
+    var openedMenuAnchor by remember { mutableStateOf<IntRect?>(null) }
     var sharing by remember(title, artist) { mutableStateOf(false) }
     val play: () -> Unit = { if (songs.isNotEmpty()) c.player.playQueue(songs, 0, queue) }
     val shuffle: () -> Unit = { if (songs.isNotEmpty()) c.player.playQueue(songs, 0, queue, shuffle = true) }
@@ -74,7 +78,7 @@ internal fun LocalCollectionDetails(
                     Column(Modifier.weight(1f)) {
                         Text(title, style = MaterialTheme.typography.headlineMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        PlayShufflePills(songs.isNotEmpty(), play, shuffle, onMore = { menu = true })
+                        PlayShufflePills(songs.isNotEmpty(), play, shuffle, moreModifier = Modifier.captureMenuBounds { primaryMenuAnchor.button = it }, onMore = { openedMenuAnchor = primaryMenuAnchor.button; menu = true })
                     }
                 }
             } else {
@@ -93,7 +97,7 @@ internal fun LocalCollectionDetails(
                         HeroButton(if (favorite) PrismIcons.StarFilled else PrismIcons.Star,
                             if (favorite) tr(R.string.remove_from_favorites) else tr(R.string.add_to_favorites),
                             tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, onClick = onFavorite)
-                    } else PlayShufflePills(songs.isNotEmpty(), play, shuffle, onMore = { menu = true })
+                    } else PlayShufflePills(songs.isNotEmpty(), play, shuffle, moreModifier = Modifier.captureMenuBounds { primaryMenuAnchor.button = it }, onMore = { openedMenuAnchor = primaryMenuAnchor.button; menu = true })
                 }
             }
             }
@@ -104,19 +108,20 @@ internal fun LocalCollectionDetails(
         CompositionLocalProvider(LocalHeaderHaze provides haze.takeIf { sample }, LocalHeaderInk provides ink) {
             StatusBarIcons(lightBar = if (scrolled) collectionInk(bg) == Color.Black else !(transition?.darkTop ?: dark))
             if (tabletChrome != null) CollectionTabletHeaderActions(Modifier.align(Alignment.TopCenter), onBack = onBack,
-                onShare = { sharing = true }, onMore = { menu = true })
+                onShare = { sharing = true }, moreModifier = Modifier.captureMenuBounds { headerMenuAnchor.button = it }, onMore = { openedMenuAnchor = headerMenuAnchor.button; menu = true })
             else Row(Modifier.fillMaxWidth().statusBarsPadding().height(60.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 CollectionBack(label = tr(R.string.back), onClick = onBack)
                 Text(title, Modifier.weight(1f).padding(horizontal = 12.dp).graphicsLayer { alpha = solid }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 CollectionHeaderCapsule { fg ->
                     CollectionHeaderGlyph(PrismIcons.Share, tr(R.string.share), fg) { sharing = true }
-                    if (artist || scrolled) CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), fg) { menu = true }
+                    if (artist || scrolled) CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), fg, Modifier.captureMenuBounds { headerMenuAnchor.button = it }) { openedMenuAnchor = headerMenuAnchor.button; menu = true }
                 }
             }
         }
     }
     if (menu) PlayActionsSheet(
         Playable.Page(title, subtitle, art, album = !artist, share = share) { songs to queue },
+        anchor = openedMenuAnchor,
         extra = buildList {
             locate?.go?.let { go -> add(SheetItem(PrismIcons.Song, tr(R.string.go_to_the_playing_song)) { go() }) }
             if (artist) add(SheetItem(if (favorite) PrismIcons.StarFilled else PrismIcons.Star, if (favorite) tr(R.string.remove_from_favorites) else tr(R.string.add_to_favorites), onClick = onFavorite))

@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import androidx.compose.ui.unit.IntRect
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -70,20 +73,22 @@ fun HolidaySection(cfg: HomeSectionConfig) {
     // Once the row is on screen (on Wi-Fi only: makeAhead checks), the first card first; it carries on behind Home.
     LaunchedEffect(mixes) { c.seasonal.makeAhead(mixes) }
     var menu by remember { mutableStateOf<HolidayMix?>(null) }
-    menu?.let { m -> HolidayMixSheet(m) { menu = null } }
+    var openedAnchor by remember { mutableStateOf<IntRect?>(null) }
+    menu?.let { m -> HolidayMixSheet(m, openedAnchor) { menu = null } }
     SectionHeader(cfg.titled(tr(holiday.section)), Modifier.testTag("holidaySection"), strapline = tr(R.string.holiday_mixes_strapline))
     if (cfg.style != SectionStyle.CAROUSEL) {
         StyledEntries(cfg.style, mixes.map { m ->
-            HomeEntry(m.id, tr(m.name), tr(m.blurb), art = { mod -> HolidayCover(m, mod, showTitle = false) }, onLongClick = { menu = m }) { nav.go(Routes.mix(m.id)) }
+            HomeEntry(m.id, tr(m.name), tr(m.blurb), art = { mod -> HolidayCover(m, mod, showTitle = false) }, onLongClickAt = { openedAnchor = it; menu = m }) { nav.go(Routes.mix(m.id)) }
         })
         return
     }
     val w = LocalUi.current.cardWidth
     LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(mixes, key = { it.id }) { m ->
+            val anchor = remember(m.id) { TrackMenuAnchor() }
             Column(
-                Modifier.width(w).clip(LocalUi.current.tile)
-                    .combinedClickable(onClick = { nav.go(Routes.mix(m.id)) }, onLongClick = { menu = m })
+                Modifier.width(w).captureMenuBounds { anchor.row = it }.clip(LocalUi.current.tile)
+                    .combinedClickable(onClick = { nav.go(Routes.mix(m.id)) }, onLongClick = { openedAnchor = anchor.row; menu = m })
                     .padding(4.dp),
             ) {
                 HolidayCover(m, Modifier.fillMaxWidth().aspectRatio(1f).clip(LocalUi.current.art))
@@ -96,7 +101,7 @@ fun HolidaySection(cfg: HomeSectionConfig) {
 
 /** A holiday mix's long-press menu: play, shuffle, queue, a DJ set… and pin it to Home or keep a copy of it. */
 @Composable
-private fun HolidayMixSheet(mix: HolidayMix, onDismiss: () -> Unit) {
+private fun HolidayMixSheet(mix: HolidayMix, anchor: IntRect?, onDismiss: () -> Unit) {
     val c = LocalContainer.current
     val context = LocalContext.current
     // Drawn into its file the first time, off the main thread (the sheet opens at once and takes it when it's there).
@@ -109,7 +114,7 @@ private fun HolidayMixSheet(mix: HolidayMix, onDismiss: () -> Unit) {
         val songs = c.seasonal.mix(mix.id)?.songs.orEmpty()
         songs to QueueSource(QueueKind.PLAYLIST, name, originId = mix.id)
     }
-    PlayActionsSheet(target, holidayActions(c, context, mix), extraTitle = tr(R.string.this_playlist), onDismiss = onDismiss)
+    PlayActionsSheet(target, holidayActions(c, context, mix), extraTitle = tr(R.string.this_playlist), anchor = anchor, onDismiss = onDismiss)
 }
 
 /**
