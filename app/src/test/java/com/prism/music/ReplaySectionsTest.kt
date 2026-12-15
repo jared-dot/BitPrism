@@ -316,8 +316,15 @@ class ReplaySectionsTest {
     }
 
     @Test fun noHistoryShowsTheEmptyPageOnly() {
+        // Confirm the counted history really is empty before composing the empty-state fixture.
+        assertEquals(0, runBlocking { container.imports.replay().count(0L, Long.MAX_VALUE) })
         show()
-        until("the empty page") { compose.onAllNodes(androidx.compose.ui.test.hasText("Nothing to replay yet", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        until("the empty page") {
+            // Same list remeasurement as loaded(): Robolectric may retain the loading slot's old layout.
+            runCatching { compose.onAllNodes(hasScrollToIndexAction(), useUnmergedTree = true)[0].performScrollToIndex(0) }
+            compose.onAllNodes(androidx.compose.ui.test.hasText("Nothing to replay yet", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(0, count(ReplayTags.HERO_LABEL))
         assertFalse(count(ReplayTags.CLOCK) + count(ReplayTags.CALENDAR) + count(ReplayTags.MILESTONES) > 0)
     }
 }
