@@ -60,7 +60,7 @@ private const val SONG_ROWS = 6
  * charts and the rest load apart, so one failing leaves the other, and only shelves YouTube really sent are drawn.
  */
 @Composable
-fun ExploreScreen(bottomPadding: Dp) {
+fun ExploreScreen(bottomPadding: Dp, showBack: Boolean = true) {
     val c = LocalContainer.current
     // For this visit: which country's charts to look at is no setting. Null: the one YouTube picks for the listener.
     var country by rememberSaveable { mutableStateOf<String?>(null) }
@@ -71,10 +71,16 @@ fun ExploreScreen(bottomPadding: Dp) {
     val open: (BrowseItem) -> Unit = { item -> nav.open(item) { c.player.playTappedSingle(it.song) } }
     val failedBoth = explore.state is Load.Err && charts.state is Load.Err
 
-    SubPage(tr(R.string.explore), bottomPadding, Modifier.testTag("explore")) {
+    SubPage(tr(R.string.explore), bottomPadding, Modifier.testTag("explore"), showBack = showBack,
+        actions = { com.prism.music.ui.components.RoundAction(PrismIcons.Person, tr(R.string.account), glass = true) { nav.go(Routes.SETTINGS) } }) {
         if (failedBoth) {
             item("failed") { ErrorState((charts.state as Load.Err).message) { charts.reload(false); explore.reload(false) } }
             return@SubPage
+        }
+        when (val s = explore.state) {
+            Load.Loading -> item("exploreLoading") { LoadingState() }
+            is Load.Err -> item("exploreFailed") { ErrorState(s.message) { explore.reload(false) } }
+            is Load.Ok -> exploreShelves(s.value, "explore", open)
         }
         when (val s = charts.state) {
             Load.Loading -> item("chartsLoading") { LoadingState() }
@@ -96,11 +102,7 @@ fun ExploreScreen(bottomPadding: Dp) {
                 }
             }
         }
-        when (val s = explore.state) {
-            Load.Loading -> item("exploreLoading") { LoadingState() }
-            is Load.Err -> item("exploreFailed") { ErrorState(s.message) { explore.reload(false) } }
-            is Load.Ok -> exploreShelves(s.value, "explore", open)
-        }
+
     }
 
     if (picking) {
@@ -122,7 +124,7 @@ private fun LazyListScope.exploreShelves(shelves: List<Shelf>, name: String, ope
             tiles.take(MOOD_TILES).chunked(2).forEachIndexed { r, pair ->
                 item(key = "$name:$place:$r") {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { mood -> PrismMoodTile(mood, Modifier.weight(1f)) { open(mood) } }
+                        pair.forEach { mood -> DiscoveryCategoryCard(mood, Modifier.weight(1f)) { open(mood) } }
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }

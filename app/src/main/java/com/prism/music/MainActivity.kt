@@ -408,6 +408,8 @@ private fun NavTab.tab(name: String? = null): Tab {
         NavTab.DOWNLOADS -> Tab(Routes.DOWNLOADS, label, PrismIcons.Download, PrismIcons.DownloadDone)
         NavTab.LIKED -> Tab(Routes.liked(), label, PrismIcons.Heart, PrismIcons.HeartFilled)
         NavTab.PODCASTS -> Tab(Routes.PODCASTS, label, PrismIcons.Podcasts, PrismIcons.Podcasts)
+        NavTab.EXPLORE -> Tab(Routes.EXPLORE, label, PrismIcons.Globe, PrismIcons.Globe)
+        NavTab.RADIO -> Tab(Routes.RADIO, label, PrismIcons.Radio, PrismIcons.Radio)
     }
 }
 
@@ -578,7 +580,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
             androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
         val tabletLayout = showChrome && (com.prism.music.ui.theme.AdaptivePlayerPolicy.tablet(window.widthDp, window.heightDp) || portraitTablet) && !window.tabletop && window.hinge == null
         val tabletPortrait = tabletLayout && !window.landscape
-        val tabs = (listOf(NavTab.HOME, NavTab.LIBRARY, if (tabletLayout) NavTab.PODCASTS else settings.navTabs.firstOrNull { it !in listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.SEARCH) } ?: NavTab.REPLAY, NavTab.SEARCH)).map { it.tab(settings.tabNames[it]) }
+        val tabs = settings.navTabs.map { it.tab(settings.tabNames[it]) }
 
         val together by c.together.state.collectAsState()
         val inSession = together is com.prism.music.playback.together.TogetherState.Hosting || together is com.prism.music.playback.together.TogetherState.Guest
@@ -1102,7 +1104,8 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         collectionComposable(Routes.EQ) { ScreenBackdrop(BackdropScreen.SETTINGS) { EqualizerScreen(bottomPadding) } }
                         collectionComposable(Routes.CATALOGUE + "?find={find}", listOf(navArgument("find") { type = NavType.StringType; nullable = true; defaultValue = null })) { ScreenBackdrop(BackdropScreen.HOME) { CatalogueScreen(bottomPadding) } }
                         collectionComposable(Routes.MOODS) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.MoodsScreen(bottomPadding) } }
-                        collectionComposable(Routes.EXPLORE) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.ExploreScreen(bottomPadding) } }
+                        collectionComposable(Routes.EXPLORE) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.ExploreScreen(bottomPadding, showBack = NavTab.EXPLORE !in settings.navTabs) } }
+                        collectionComposable(Routes.RADIO) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.RadioScreen(bottomPadding, showBack = NavTab.RADIO !in settings.navTabs) } }
                         collectionComposable(Routes.IMPORT) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.ImportScreen(bottomPadding) } }
                         collectionComposable(Routes.DESIGN_GALLERY) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.components.DesignGallery(bottomPadding) } }
                         collectionComposable(Routes.SUPPORTERS) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.settings.SupportersScreen(bottomPadding) } }
@@ -1836,7 +1839,7 @@ internal fun navFill(fill: com.prism.music.data.prefs.NavBarFill): Color {
 internal fun TabItem(tab: Tab, selected: Boolean, labels: NavLabels, compact: Float, modifier: Modifier, line: Boolean = false, externalIndicator: Boolean = false, enabled: Boolean = true, clickLabel: String = tab.label, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val adaptive = com.prism.music.ui.theme.LocalAdaptiveGlassDark.current != null
-    val fg = if (selected && adaptive) scheme.primary else if (selected || adaptive) scheme.onSurface else scheme.ink3
+    val fg = if (selected) scheme.onSurface else if (adaptive) scheme.onSurface.copy(alpha = .64f) else scheme.ink3
     // Aura × Spectrum: the current tab is lifted on the glass, with a short line of split light under it.
     val lifted = com.prism.music.ui.components.frostFill(2.6f)
     val indicator by animateColorAsState(if (selected && !line && !externalIndicator) lifted else Color.Transparent, label = "tab")

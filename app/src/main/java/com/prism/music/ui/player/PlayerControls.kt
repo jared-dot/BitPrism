@@ -750,9 +750,7 @@ private fun PlayDisc(isPlaying: Boolean, isLoading: Boolean, filled: Boolean, si
         ) {
             val tint = if (filled) Color.Black else Color.White
             if (isLoading) CircularProgressIndicator(color = tint, strokeWidth = 1.5.dp, modifier = Modifier.size(size * 0.42f))
-            else Crossfade(isPlaying, animationSpec = tween(160), label = "playDisc") { p ->
-                Icon(if (p) PrismIcons.Pause else PrismIcons.Play, if (p) tr(R.string.widget_pause) else tr(R.string.widget_play), tint = tint, modifier = Modifier.size(size * (if (filled) 0.56f else 0.46f)))
-            }
+            else PlayPauseMotion(isPlaying, if (isPlaying) tr(R.string.widget_pause) else tr(R.string.widget_play), Modifier.size(size * (if (filled) 0.56f else 0.46f)), tint)
         }
     }
 }
@@ -795,7 +793,8 @@ private fun TransportGlyph(
 ) {
     val alpha by animateFloatAsState(if (enabled) 1f else 0.3f, label = "transportAlpha")
     val haptics = rememberHaptics()
-    val tap by rememberUpdatedState(onClick)
+    var pulse by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val tap by rememberUpdatedState<() -> Unit>({ pulse++; onClick() })
     val tapEnabled by rememberUpdatedState(enabled)
     val step by rememberUpdatedState(onHold)
     Box(
@@ -803,8 +802,8 @@ private fun TransportGlyph(
             if (onHold == null && onLongPress != null) Modifier.combinedClickable(
                 remember { MutableInteractionSource() }, indication = null, enabled = enabled,
                 onLongClickLabel = longPressLabel, onLongClick = { haptics.click(); onLongPress() },
-            ) { haptics.click(); onClick() }
-            else if (onHold == null) Modifier.clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) { haptics.click(); onClick() }
+            ) { haptics.click(); tap() }
+            else if (onHold == null) Modifier.clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) { haptics.click(); tap() }
             // A tap changes songs; holding seeks, one step at once and then again every moment it's held.
             // Holding works even when the tap can't (forward on the queue's last song).
             else Modifier
@@ -829,7 +828,9 @@ private fun TransportGlyph(
         ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, tint = Color.White.copy(alpha = alpha), modifier = Modifier.size(size).graphicsLayer { scaleY = heightScale })
+        val glyphModifier = Modifier.size(size).graphicsLayer { scaleY = heightScale }
+        if (icon == PrismIcons.Play || icon == PrismIcons.Pause) PlayPauseMotion(icon == PrismIcons.Pause, description, glyphModifier, Color.White.copy(alpha = alpha))
+        else SkipMotion(icon, description, pulse, glyphModifier, Color.White.copy(alpha = alpha))
     }
 }
 

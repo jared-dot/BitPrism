@@ -1201,11 +1201,21 @@ class YouTubeMusic(
         libraryItems("FEmusic_liked_albums").filterIsInstance<com.prism.music.data.model.AlbumItem>()
 
     /** Artists of songs in the library, then artists the account subscribes to. */
-    suspend fun libraryArtists(): List<BrowseItem> {
+    suspend fun libraryArtists(): List<BrowseItem> = libraryArtistCollections().first
+
+    /** Keep the actual subscribed artists separate, without a second sync request. */
+    suspend fun libraryArtistCollections(): Pair<List<BrowseItem>, List<BrowseItem>> {
         val tracks = runCatching { libraryItems("FEmusic_library_corpus_track_artists") }.getOrDefault(emptyList())
         val subs = runCatching { libraryItems("FEmusic_library_corpus_artists") }.getOrDefault(emptyList())
-        return (tracks + subs).filterIsInstance<com.prism.music.data.model.ArtistItem>().distinctBy { it.id }
+            .filterIsInstance<com.prism.music.data.model.ArtistItem>().distinctBy { it.id }
+        return (tracks + subs).filterIsInstance<com.prism.music.data.model.ArtistItem>().distinctBy { it.id } to subs
     }
+
+    /** First page only: a category preview must not fetch its entire song collection. */
+    suspend fun categoryArtwork(id: String, params: String?): String? =
+        Parser.shelves(browse(id, params)).asSequence().flatMap { it.items.asSequence() }
+            .filterIsInstance<com.prism.music.data.model.PlaylistItem>().firstNotNullOfOrNull { it.thumbnail }
+
 
     // ---------------------------------------------------------------- The listener's uploads (#332, #101)
     //

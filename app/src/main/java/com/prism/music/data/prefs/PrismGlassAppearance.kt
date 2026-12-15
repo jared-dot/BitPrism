@@ -129,7 +129,7 @@ internal object PrismGlassAppearance {
         "nav_hide_on_scroll" to "b:true",
         "nav_labels" to "s:ALWAYS",
         "nav_style" to "s:FLOATING",
-        "nav_tabs" to "s:HOME,LIBRARY,PODCASTS,SEARCH",
+        "nav_tabs" to "s:HOME,EXPLORE,RADIO,LIBRARY,SEARCH",
         "normalize" to "b:true",
         "normalize_target" to "i:-16",
         "own_in_mix" to "s:LITTLE",

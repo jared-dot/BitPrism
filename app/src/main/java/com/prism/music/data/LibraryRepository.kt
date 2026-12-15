@@ -79,6 +79,7 @@ class LibraryRepository(private val c: AppContainer) {
     val playlists = MutableStateFlow<List<BrowseItem>>(emptyList())
     val albums = MutableStateFlow<List<BrowseItem>>(emptyList())
     val artists = MutableStateFlow<List<BrowseItem>>(emptyList())
+    val subscriptions = MutableStateFlow<List<BrowseItem>>(emptyList())
     val syncState = MutableStateFlow(SyncState.IDLE)
     val lastError = MutableStateFlow<String?>(null)
 
@@ -114,7 +115,7 @@ class LibraryRepository(private val c: AppContainer) {
         synchronized(pending) { pending.clear(); followUps?.cancel() }
         // Likes waiting to land were the last account's: never sent to, or kept against, the next one.
         changeWaiting { emptyMap() }
-        playlists.value = emptyList(); albums.value = emptyList(); artists.value = emptyList()
+        playlists.value = emptyList(); albums.value = emptyList(); artists.value = emptyList(); subscriptions.value = emptyList()
         c.scope.launch(Dispatchers.IO) { c.offline.clear(); c.homeCache.clear() }
     }
 
@@ -285,7 +286,11 @@ class LibraryRepository(private val c: AppContainer) {
             }
             reloadPlaylists()
             runCatching { albums.value = c.ytm.libraryAlbums() }
-            runCatching { artists.value = c.ytm.libraryArtists() }
+            runCatching {
+                val (all, subscribed) = c.ytm.libraryArtistCollections()
+                artists.value = all
+                subscriptions.value = subscribed
+            }
             runCatching {
                 c.ytm.accountInfo()?.let { c.settings.saveAccountInfo(it.name, it.email, it.avatar) }
             }
@@ -507,7 +512,10 @@ class LibraryRepository(private val c: AppContainer) {
             artists.value = listOf(ArtistItem(artist.id, artist.name, "Artist", artist.thumbnail)) + artists.value
         }
         if (c.settings.current.isLoggedIn && channelId != null) c.scope.launch(Dispatchers.IO) {
-            runCatching { c.ytm.subscribe(channelId, on) }.onFailure { lastError.value = tr(R.string.couldn_t_update_on_youtube_music, artist.name, it.friendlyMessage()) }
+            runCatching { c.ytm.subscribe(channelId, on) }.onSuccess {
+                subscriptions.value = if (on) (listOf(ArtistItem(artist.id, artist.name, tr(R.string.favorite), artist.thumbnail)) + subscriptions.value).distinctBy { it.id }
+                else subscriptions.value.filterNot { it.id == artist.id }
+            }.onFailure { lastError.value = tr(R.string.couldn_t_update_on_youtube_music, artist.name, it.friendlyMessage()) }
         }
     }
 

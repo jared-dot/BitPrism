@@ -96,6 +96,9 @@ fun MiniPlayer(
     val pc = LocalContainer.current.player
     val song by pc.currentSong.collectAsState()
     val playing by pc.isPlaying.collectAsState()
+    val buffering by pc.buffering.collectAsState()
+    var previousPulse by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var nextPulse by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val s = song ?: return
     val settings = LocalAppSettings.current
     val ui = LocalUi.current
@@ -312,7 +315,7 @@ fun MiniPlayer(
                 }
             }
             if (!tabletDock && settings.miniPrevButton && morph < 1f) {
-                MiniMorphButton(morph, { haptics.click(); pc.previous() }) { Icon(PrismIcons.Previous, tr(R.string.widget_previous)) }
+                MiniMorphButton(morph, { haptics.click(); previousPulse++; pc.previous() }) { SkipMotion(PrismIcons.Previous, tr(R.string.widget_previous), previousPulse, Modifier.size(24.dp), scheme.onSurface) }
             }
             // Play / pause can be left off (Reddit, 1.8.1): a tap still opens the player.
             if (!tabletDock && !settings.view.miniPlayButton) {
@@ -322,23 +325,23 @@ fun MiniPlayer(
                     Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.play_pause)) { haptics.click(); pc.togglePlay() } else Modifier.clickable(onClickLabel = tr(R.string.play_pause)) { haptics.click(); pc.togglePlay() }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Crossfade(playing, animationSpec = if (settings.reduceMotion) snap() else tween(140), label = "miniTransport") { active ->
-                        Icon(if (active) PrismIcons.Pause else PrismIcons.Play, null, Modifier.size(if (tabletDock) 24.dp else if (foldingChrome) 32.dp - 8.dp * morph else 30.dp), tint = scheme.onSurface)
-                    }
+                    if (buffering) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), color = scheme.onSurface, strokeWidth = 2.dp)
+                    else PlayPauseMotion(playing, null, Modifier.size(if (tabletDock) 24.dp else if (foldingChrome) 32.dp - 8.dp * morph else 30.dp), scheme.onSurface)
                 }
             } else {
                 IconButton(onClick = { haptics.click(); pc.togglePlay() }, modifier = Modifier.size(44.dp)) {
-                    Icon(if (playing) PrismIcons.Pause else PrismIcons.Play, tr(R.string.play_pause), Modifier.size(if (style == MiniPlayerStyle.SLIM) 26.dp else 28.dp))
+                    if (buffering) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), color = scheme.onSurface, strokeWidth = 2.dp)
+                    else PlayPauseMotion(playing, tr(R.string.play_pause), Modifier.size(if (style == MiniPlayerStyle.SLIM) 26.dp else 28.dp), scheme.onSurface)
                 }
             }
             if (tabletDock) {
                 val nextWidth = 48.dp * (1f - tabletCompression.coerceIn(0f, 1f))
                 if (nextWidth > 0.dp) Box(Modifier.width(nextWidth).height(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                    .tabletCapsuleClick(tr(R.string.widget_next), enabled = tabletCompression < .05f) { haptics.click(); pc.next() }, contentAlignment = Alignment.Center) {
-                    if (nextWidth >= 24.dp) Icon(PrismIcons.Next, tr(R.string.widget_next), Modifier.size(24.dp), tint = scheme.onSurface)
+                    .tabletCapsuleClick(tr(R.string.widget_next), enabled = tabletCompression < .05f) { haptics.click(); nextPulse++; pc.next() }, contentAlignment = Alignment.Center) {
+                    if (nextWidth >= 24.dp) SkipMotion(PrismIcons.Next, tr(R.string.widget_next), nextPulse, Modifier.size(24.dp), scheme.onSurface)
                 }
             } else if (settings.miniSkipButtons && morph < 1f) {
-                MiniMorphButton(morph, { haptics.click(); pc.next() }) { Icon(PrismIcons.Next, tr(R.string.widget_next)) }
+                MiniMorphButton(morph, { haptics.click(); nextPulse++; pc.next() }) { SkipMotion(PrismIcons.Next, tr(R.string.widget_next), nextPulse, Modifier.size(24.dp), scheme.onSurface) }
             }
         }
         if (settings.miniProgress == MiniProgress.LINE) {

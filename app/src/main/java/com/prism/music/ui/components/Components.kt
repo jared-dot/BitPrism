@@ -892,23 +892,23 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
 
     val songArt = c.covers.art(song)
     ActionSheet(songArt, onDismiss) { close ->
-        ActionHeader(
-            songArt, shown.title,
+        ActionHeader(songArt, shown.title,
             listOfNotNull(shown.artistText, formatDuration(shown.durationSec).takeIf { it.isNotEmpty() }).joinToString(" · "),
-            placeholderIcon = PrismIcons.Song,
-        ) {
-            if (!rss) SheetIconButton(if (isLiked) PrismIcons.HeartFilled else PrismIcons.Heart, if (isLiked) tr(R.string.remove_from_liked_songs) else tr(R.string.add_to_liked_songs), active = isLiked) {
-                c.library.toggleLike(song)
-            }
-            if (!local && !rss) SheetIconButton(PrismIcons.Share, tr(R.string.share)) { sharing = true }
-        }
-        if (guest != null) Text(
-            tr(R.string.adding_to_s_session, guest.hostName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 24.dp, bottom = 8.dp),
-        )
-        QuickActions(quick) { runAction(it, close) }
-        ActionGroup(null, go) { runAction(it, close) }
-        ActionGroup(null, more) { runAction(it, close) }
+            placeholderIcon = PrismIcons.Song)
+        val dislike = more.firstOrNull { it.label == tr(R.string.not_for_me) }
+        QuickActions(listOfNotNull(
+            if (!rss) ActionItem(if (isLiked) PrismIcons.HeartFilled else PrismIcons.Heart,
+                if (isLiked) tr(R.string.remove_from_liked_songs) else tr(R.string.add_to_liked_songs), value = tr(if (isLiked) R.string.unlike else R.string.like), active = isLiked, keepOpen = true) { c.library.toggleLike(song) } else null,
+            dislike,
+            if (!local && !rss) ActionItem(PrismIcons.Share, tr(R.string.share), keepOpen = true) { sharing = true } else null,
+        ), flat = true) { runAction(it, close) }
+        if (guest != null) Text(tr(R.string.adding_to_s_session, guest.hostName), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
+        val add = go.firstOrNull { it.label == tr(R.string.add_to_playlist) }
+        ActionGroup(null, listOfNotNull(add)) { runAction(it, close) }
+        ActionGroup(null, quick) { runAction(it, close) }
+        ActionGroup(null, go.filterNot { it === add }) { runAction(it, close) }
+        ActionGroup(null, more.filterNot { it === dislike }) { runAction(it, close) }
     }
 }
 

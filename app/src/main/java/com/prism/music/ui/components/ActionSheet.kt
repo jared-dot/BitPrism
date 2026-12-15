@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -177,7 +178,7 @@ fun SheetIconButton(icon: ImageVector, description: String, active: Boolean = fa
  * violet for four), its label under it.
  */
 @Composable
-fun QuickActions(items: List<ActionItem>, onPick: (ActionItem) -> Unit) {
+fun QuickActions(items: List<ActionItem>, flat: Boolean = false, onPick: (ActionItem) -> Unit) {
     if (items.isEmpty()) return
     val scheme = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
@@ -186,17 +187,17 @@ fun QuickActions(items: List<ActionItem>, onPick: (ActionItem) -> Unit) {
             val tile = hue.copy(alpha = if (a.active) 0.18f else 0.10f)
             val tileInk = com.prism.music.ui.theme.readableOn(hue, tile.compositeOver(scheme.surface))
             Column(
-                Modifier.weight(1f).clip(LocalUi.current.tile).actionTap(a) { onPick(a) }
+                Modifier.weight(1f).clip(LocalUi.current.tile).then(if (flat) Modifier.semantics { contentDescription = a.label } else Modifier).actionTap(a) { onPick(a) }
                     .padding(horizontal = 4.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 Box(
-                    Modifier.size(46.dp).clip(CircleShape).background(tile)
-                        .then(if (a.active) Modifier.spectrumRing(CircleShape) else Modifier),
+                    Modifier.size(if (flat) 32.dp else 46.dp).clip(CircleShape).background(if (flat) Color.Transparent else tile)
+                        .then(if (a.active && !flat) Modifier.spectrumRing(CircleShape) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) { Icon(a.icon, null, Modifier.size(23.dp), tint = tileInk) }
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(if (flat) 4.dp else 7.dp))
                 Text(
                     a.value ?: a.label, style = MaterialTheme.typography.labelMedium, color = if (a.danger) scheme.error else if (a.active) scheme.primary else scheme.onSurface,
                     // Two lines: "Remove download" (#471) and longer words in other languages weren't cut short.
@@ -214,7 +215,7 @@ fun ActionGroup(title: String?, items: List<ActionItem>, onPick: (ActionItem) ->
     val ui = LocalUi.current
     Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp)) {
         if (title != null) Eyebrow(title, Modifier.padding(start = 8.dp, bottom = 8.dp))
-        Column(Modifier.fillMaxWidth().clip(ui.card).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .26f))) {
+        Column(Modifier.fillMaxWidth().clip(ui.card).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .12f))) {
             items.forEachIndexed { i, a ->
                 if (i > 0) HorizontalDivider(Modifier.padding(start = 54.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
                 ActionRow(a) { onPick(a) }

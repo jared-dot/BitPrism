@@ -298,7 +298,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
     val lastHome by produceState(homeShelfCache.collectAsState().value.ifEmpty { null }) {
         if (value == null) value = c.homeCache.read()?.also { if (homeShelfCache.value.isEmpty()) homeShelfCache.value = it }
     }
-    val moods = rememberLoad(c.ytm.moodsLoadKey()) { c.taste.rank(runCatching { c.ytm.moodsAndGenres() }.getOrDefault(emptyList())) }
+    val moods = rememberLoad(c.ytm.moodsLoadKey()) { c.taste.rank(c.ytm.moodsAndGenres()) }
     LaunchedEffect(signIn) { if (signInChanged) home.reload(false) }
     val recent by c.library.recent.collectAsState()
     val liked by c.library.likedShown.collectAsState()
@@ -521,21 +521,18 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                         HomeSections.ON_THIS_DAY -> OnThisDaySection(cfg, online)
                         HomeSections.REPLAY -> ReplaySection(cfg, recap)
                         HomeSections.GENRES -> TopGenresSection(cfg)
-                        HomeSections.MOODS -> if (online) {
-                            val m = (moods.state as? Load.Ok)?.value?.picks?.take(12)
-                            if (!m.isNullOrEmpty()) {
-                                SectionHeader(cfg.titled(), strapline = tr(R.string.picked_for_you), onMore = { nav.go(Routes.MOODS) })
-                                if (cfg.style != SectionStyle.GRID) StyledEntries(cfg.style, m.map { mood ->
-                                    val col = Color(mood.color or 0xFF000000).lit()
-                                    HomeEntry(mood.id + mood.params, mood.title, fill = Brush.linearGradient(listOf(col, col.copy(alpha = 0.6f).compositeOver(Color.Black))), onFill = true, icon = PrismIcons.Mood) { openItem(mood) }
-                                }) else LazyHorizontalGrid(
-                                    GridCells.Fixed(2), Modifier.height(150.dp),
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    items(m) { mood -> MoodTile(mood, Modifier.width(150.dp).height(68.dp)) { openItem(mood) } }
+                        HomeSections.MOODS -> {
+                            val ranked = (moods.state as? Load.Ok)?.value
+                            if (ranked != null && ranked.picks.isNotEmpty()) {
+                                if (!online) Text(tr(R.string.you_re_offline), Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                                HomeMoodDiscovery(ranked.picks, ranked.sections.flatMap { it.second }, cfg.titled(tr(R.string.bp_find_your_mood))) { openItem(it) }
+                            } else if (online) {
+                                when (val state = moods.state) {
+                                    Load.Loading -> com.prism.music.ui.components.LoadingState()
+                                    is Load.Err -> com.prism.music.ui.components.ErrorState(state.message) { moods.reload(false) }
+                                    else -> Text(tr(R.string.no_results), Modifier.padding(20.dp))
                                 }
-                            }
+                            } else Text(tr(R.string.nothing_here_yet), Modifier.padding(20.dp))
                         }
                         // Your own (1.7.6): a pinned album, playlist, artist or mix, or a rule over your listening.
                         else -> if (cfg.tile && OwnSections.canTile(cfg.key)) {

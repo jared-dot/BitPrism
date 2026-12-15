@@ -382,16 +382,19 @@ fun PlayerOptionsSheet(
     val layout = settings.view.parts.menuLayout(items.keys, settings.menuFolds())
     var moreOpen by remember { mutableStateOf(false) }
     ActionSheet(com.prism.music.data.PlaylistCovers.artOf(song), onDismiss) { close ->
-        ActionHeader(com.prism.music.data.PlaylistCovers.artOf(song), song.shown.title, song.shown.artistText) {
-            SheetIconButton(if (isLiked) PrismIcons.HeartFilled else PrismIcons.Heart, if (isLiked) tr(R.string.remove_from_liked) else tr(R.string.widget_like), active = isLiked) {
-                c.library.toggleLike(song)
-            }
-            if (!local) SheetIconButton(PrismIcons.Share, tr(R.string.share)) { sharing = true }
-        }
-        QuickActions(layout.tiles.mapNotNull { a -> items[a]?.firstOrNull()?.tile(a) }) { runAction(it, close) }
+        ActionHeader(com.prism.music.data.PlaylistCovers.artOf(song), song.shown.title, song.shown.artistText)
+        // Retain the user's custom menu layout; when Not for me is visible it belongs in the quick row.
+        val showDislike = MenuAction.NOT_FOR_ME !in layout.more
+        QuickActions(listOfNotNull(
+            ActionItem(if (isLiked) PrismIcons.HeartFilled else PrismIcons.Heart,
+                if (isLiked) tr(R.string.remove_from_liked) else tr(R.string.widget_like), value = tr(if (isLiked) R.string.unlike else R.string.like), active = isLiked, keepOpen = true) { c.library.toggleLike(song) },
+            items[MenuAction.NOT_FOR_ME]?.firstOrNull()?.takeIf { showDislike },
+            if (!local) ActionItem(PrismIcons.Share, tr(R.string.share), keepOpen = true) { sharing = true } else null,
+        ), flat = true) { runAction(it, close) }
+        QuickActions(layout.tiles.filterNot { showDislike && it == MenuAction.NOT_FOR_ME }.mapNotNull { a -> items[a]?.firstOrNull()?.tile(a) }) { runAction(it, close) }
         val extraTranslateOff = if (MenuAction.TRANSLATE in layout.tiles) items[MenuAction.TRANSLATE]?.drop(1).orEmpty() else emptyList()
         layout.groups.forEach { (group, actions) ->
-            val groupItems = actions.flatMap { items[it].orEmpty() } + if (group == MenuGroup.LYRICS) extraTranslateOff else emptyList()
+            val groupItems = actions.filterNot { showDislike && it == MenuAction.NOT_FOR_ME }.flatMap { items[it].orEmpty() } + if (group == MenuGroup.LYRICS) extraTranslateOff else emptyList()
             ActionGroup(group.label, groupItems) { runAction(it, close) }
         }
         // Hidden with Edit this menu: folded here, a tap away.

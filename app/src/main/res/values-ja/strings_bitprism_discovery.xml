@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_top_picks">あなたへのおすすめ</string>
+    <string name="bp_find_your_mood">気分に合う音楽を見つける</string>
+    <string name="bp_subscriptions">登録チャンネル</string>
+</resources>

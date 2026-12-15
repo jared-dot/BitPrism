@@ -1,0 +1,19 @@
+BITPRISM — AUTHORITATIVE REFERENCE INDEX
+All originals are unmodified user-supplied files. Eight screenshots and two recordings. The additional contact sheets are derived visual aids, not new requirements. Screenshots depict BitChord as the requested visual reference, except 19028.mp4 which depicts the reported Prism player defect. Do not copy account identifiers, music titles or sample recommendations as permanent app data.
+
+19034.jpg — Floating navigation bar: Home, Explore, Radio, Library, Search, selected pill, icon/label proportions and geometry.
+19035.jpg — Explore: title/profile, two-column tinted artwork category grid, nav placement.
+19042.jpg — Library: history/profile, Downloads, Local Music, horizontal collection carousels and Show all; mini-player and nav relationship.
+19044.jpg — Song context menu: grouped actions, icon column, top Like/Dislike/Share, floating rounded material.
+19043.jpg — Expanded Now Playing menu: same menu structure, backdrop blending, additional player actions.
+19046.jpg — Settings: circular back, title/search, grouped inset cards, leading icons, separators, row hierarchy, switches and chevrons.
+19039.jpg — Home Top Picks for You: portrait yellow-orange card, large outlined sparkle, collection glyph and lower-left category/title/description.
+19037.jpg — Home Find Your Mood: horizontal square artwork cards with color/symbol combinations, collection glyph, labels below and Show all.
+19040.mp4 — Playback icon animation reference (approximately 7.55 seconds). IMPORTANT: the circular touch indicator is the screen recorder's Show touches indicator, NOT an app animation. Ignore it. Inspect next, previous and play/pause icon movement and distinguish actual loading state.
+19028.mp4 — Player minimization defect recording (approximately 5.84 seconds). Large white underlay flash around 1.6–2.2 seconds. Reproduce and verify without masking; preserve existing underlay fix.
+
+analysis/19040-contact.jpg — Playback recording contact sheet.
+analysis/controls-detail.jpg — Cropped transport control sequence with timestamps. The touch circle must NOT be replicated.
+analysis/19028-contact.jpg — Player minimization recording contact sheet.
+
+No full Radio-page reference was supplied; adapt existing functionality consistently. No separate light-mode reference was supplied; respect current theme and accessible contrast rather than inventing an approved exact light design. No physical-device verification of the prior 49-file fix was supplied.

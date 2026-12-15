@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_top_picks">Top-Empfehlungen für dich</string>
+    <string name="bp_find_your_mood">Finde deine Stimmung</string>
+    <string name="bp_subscriptions">Abonnements</string>
+</resources>

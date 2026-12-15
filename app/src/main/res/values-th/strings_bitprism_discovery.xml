@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_top_picks">เพลงแนะนำยอดนิยมสำหรับคุณ</string>
+    <string name="bp_find_your_mood">ค้นหาเพลงตามอารมณ์</string>
+    <string name="bp_subscriptions">การติดตาม</string>
+</resources>

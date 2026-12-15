@@ -1262,7 +1262,7 @@ enum class LocalSection(val label: String) {
 enum class NavTab(val label: String) {
     HOME(tr(R.string.home)), SEARCH(tr(R.string.search)), LIBRARY(tr(R.string.library)), REPLAY(tr(R.string.replay_2)), SETTINGS(tr(R.string.settings)), LOCAL(tr(R.string.local_files)),
     // 1.7.6: any of these pages as a tab too.
-    DOWNLOADS(tr(R.string.downloads)), LIKED(tr(R.string.liked_songs)), PODCASTS(tr(R.string.podcasts));
+    DOWNLOADS(tr(R.string.downloads)), LIKED(tr(R.string.liked_songs)), PODCASTS(tr(R.string.podcasts)), EXPLORE(tr(R.string.explore)), RADIO(tr(R.string.radio_2));
 
     companion object {
         /** The most tabs the bar holds (labels still fit on a phone). */
@@ -1962,7 +1962,7 @@ data class AppSettings(
     val navStyle: NavBarStyle = NavBarStyle.FLOATING,
     val navLabels: NavLabels = NavLabels.ALWAYS,
     val navHideOnScroll: Boolean = true,
-    val navTabs: List<NavTab> = listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.SEARCH, NavTab.REPLAY),
+    val navTabs: List<NavTab> = NavTabOrder.defaults,
     /** Tabs given their own names (1.7.6); the rest keep theirs. */
     val tabNames: Map<NavTab, String> = emptyMap(),
     val navBarSize: NavBarSize = NavBarSize.STANDARD,
@@ -3583,7 +3583,7 @@ class SettingsRepository(
                 navStyle = NavBarStyle.FLOATING,
                 navLabels = NavLabels.ALWAYS,
                 navHideOnScroll = compactOnScroll(stored),
-                navTabs = listOf(NavTab.HOME, NavTab.LIBRARY, p[K.navTabs]?.split(",")?.mapNotNull { n -> NavTab.entries.firstOrNull { it.name == n } }?.firstOrNull { it !in listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.SEARCH) } ?: NavTab.REPLAY, NavTab.SEARCH),
+                navTabs = NavTabOrder.read(stored[K.navTabs] ?: p[K.navTabs]),
                 tabNames = p[K.tabNames]?.let(::parseTabNames) ?: d.tabNames,
                 navBarSize = NavBarSize.STANDARD,
                 navBarFill = NavBarFill.GLASS,
@@ -3938,7 +3938,12 @@ class SettingsRepository(
     fun setNavStyle(v: NavBarStyle) = edit { it[K.navStyle] = v.name }
     fun setNavLabels(v: NavLabels) = edit { it[K.navLabels] = v.name }
     fun setNavHideOnScroll(v: Boolean) = edit { it[K.navHideOnScroll] = v }
-    fun setNavTabs(v: List<NavTab>) = edit { it[K.navTabs] = v.joinToString(",") { t -> t.name } }
+    fun setNavTabs(v: List<NavTab>) = edit { p ->
+        val order = NavTabOrder.normalize(v)
+        p[K.navTabs] = order.joinToString(",") { t -> t.name }
+        val start = p[K.startTab]
+        if (start != null && order.none { it.name == start && it != NavTab.SEARCH }) p[K.startTab] = NavTab.HOME.name
+    }
     /** A tab's own name; blank gives it back its own. */
     fun setTabName(tab: NavTab, name: String) = edit {
         val names = (it[K.tabNames]?.let(::parseTabNames) ?: emptyMap()).toMutableMap()

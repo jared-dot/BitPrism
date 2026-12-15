@@ -49,6 +49,7 @@ object Routes {
     const val UPLOADS = "uploads"
     const val SAVED = "saved_while_playing"
     const val EXPLORE = "explore"
+    const val RADIO = "radio"
     /** Release Radar's page: new albums, singles and EPs from the listener's artists. */
     const val NEW_RELEASES = "new_releases"
     /** "Pick artists you like" (after the welcome screen, or Settings → Home screen → Your artists). */

@@ -1,7 +1,6 @@
 package com.prism.music.ui.screens.settings
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -240,19 +239,33 @@ private fun TabsList() {
     val tabs = s.navTabs
     var renaming by remember { mutableStateOf<NavTab?>(null) }
     renaming?.let { t -> RenameTabDialog(t, s.tabNames[t] ?: t.label, { renaming = null }) { prefs.setTabName(t, it); renaming = null } }
-    val third = tabs.firstOrNull { it !in listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.SEARCH) } ?: NavTab.REPLAY
-    Column(Modifier.fillMaxWidth().testTag(SETTINGS_LIST_TAG)) {
-        listOf(NavTab.HOME, NavTab.LIBRARY).forEach { t ->
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(s.tabNames[t] ?: t.label, Modifier.weight(1f))
-                IconButton(onClick = { renaming = t }) { Icon(PrismIcons.Edit, tr(R.string.rename_2, t.label)) }
-            }
+    val required = com.prism.music.data.prefs.NavTabOrder.required
+    val primary = tabs.filterNot { it == NavTab.SEARCH }
+    fun move(t: NavTab, delta: Int) {
+        val next = primary.toMutableList()
+        val from = next.indexOf(t)
+        val to = from + delta
+        if (from >= 0 && to in next.indices) {
+            next.add(to, next.removeAt(from))
+            prefs.setNavTabs(next + NavTab.SEARCH)
         }
-        NavTab.entries.filter { it !in listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.SEARCH) }.forEach { t ->
-            Row(Modifier.fillMaxWidth().selectable(selected = t == third, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { prefs.setNavTabs(listOf(NavTab.HOME, NavTab.LIBRARY, t, NavTab.SEARCH)); if (s.startTab !in listOf(NavTab.HOME, NavTab.LIBRARY, t, NavTab.SEARCH)) prefs.setStartTab(NavTab.HOME) }).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    }
+    Column(Modifier.fillMaxWidth().testTag(SETTINGS_LIST_TAG)) {
+        (primary + NavTab.entries.filter { it !in tabs } + NavTab.SEARCH).distinct().forEach { t ->
+            val enabled = t in tabs
+            val index = primary.indexOf(t)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Checkbox(checked = enabled, modifier = Modifier.testTag("nav-choice:${t.name}"),
+                    enabled = t !in required && (enabled || tabs.size < NavTab.MAX),
+                    onCheckedChange = { on -> prefs.setNavTabs(if (on) primary + t + NavTab.SEARCH else tabs - t) })
                 Text(s.tabNames[t] ?: t.label, Modifier.weight(1f))
-                if (t == third) IconButton(onClick = { renaming = t }) { Icon(PrismIcons.Edit, tr(R.string.rename_2, t.label)) }
-                androidx.compose.material3.RadioButton(selected = t == third, onClick = null)
+                if (enabled) {
+                    IconButton(onClick = { renaming = t }) { Icon(PrismIcons.Edit, tr(R.string.rename_2, t.label)) }
+                    if (t != NavTab.SEARCH) {
+                        IconButton(modifier = Modifier.testTag("nav-up:${t.name}"), enabled = index > 0, onClick = { move(t, -1) }) { Icon(PrismIcons.ChevronUp, tr(R.string.move_up)) }
+                        IconButton(modifier = Modifier.testTag("nav-down:${t.name}"), enabled = index < primary.lastIndex, onClick = { move(t, 1) }) { Icon(PrismIcons.ChevronDown, tr(R.string.move_down)) }
+                    }
+                }
             }
         }
     }

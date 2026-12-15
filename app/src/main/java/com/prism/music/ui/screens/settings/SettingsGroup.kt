@@ -88,7 +88,7 @@ fun SettingsGroup(
     }
     Column(modifier.fillMaxWidth().testTag(SettingsTags.GROUP)) {
         if (!title.isNullOrBlank()) Row(Modifier.padding(start = 16.dp, end = 8.dp, bottom = if (info != null) 2.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+            Text(title, Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
             if (info != null) InfoMark(open, title) { open = !open }
         }
         Column(

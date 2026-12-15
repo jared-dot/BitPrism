@@ -259,8 +259,8 @@ internal fun RootRow(pageKey: String, icon: ImageVector, tile: Color, title: Str
             .heightIn(min = ui.gap(60.dp).coerceAtLeast(48.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(TILE).clip(RoundedCornerShape(10.dp)).background(tile), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = Color.White)
+        Box(Modifier.size(TILE).clip(RoundedCornerShape(10.dp)).background(scheme.onSurface.copy(alpha = .07f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = scheme.onSurface)
         }
         Spacer(Modifier.width(TILE_GAP))
         Column(Modifier.weight(1f)) {
