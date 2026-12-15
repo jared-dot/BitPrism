@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Mood para sa iyo</string>
+    <string name="bp_mood_energy_desc">Mga kantang puno ng enerhiya.</string>
+    <string name="bp_mood_relax_desc">Mga himig na pampakalma.</string>
+    <string name="bp_mood_blue_desc">Malulungkot na kanta kapag kailangan mo.</string>
+    <string name="bp_mood_focus_desc">Musika para manatiling nakatuon.</string>
+    <string name="bp_mood_love_desc">Mga romantikong kanta para sa sandali.</string>
+    <string name="bp_mood_good_desc">Masasayang kanta na nagpapasigla ng araw.</string>
+    <string name="bp_mood_discover_desc">Tuklasin ang musika para sa mood na ito.</string>
+</resources>

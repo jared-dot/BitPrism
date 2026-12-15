@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">आपके लिए मूड</string>
+    <string name="bp_mood_energy_desc">जोश भरे गाने जो आपको सक्रिय रखें।</string>
+    <string name="bp_mood_relax_desc">आराम देने वाली शांत धुनें।</string>
+    <string name="bp_mood_blue_desc">जब ज़रूरत हो तब उदास गाने।</string>
+    <string name="bp_mood_focus_desc">ध्यान बनाए रखने के लिए संगीत।</string>
+    <string name="bp_mood_love_desc">इस पल के लिए रोमांटिक गाने।</string>
+    <string name="bp_mood_good_desc">दिन को खुशनुमा बनाने वाले गाने।</string>
+    <string name="bp_mood_discover_desc">इस मूड के लिए संगीत खोजें।</string>
+</resources>

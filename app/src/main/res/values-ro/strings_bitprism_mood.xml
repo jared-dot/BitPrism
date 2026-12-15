@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">O dispoziție pentru tine</string>
+    <string name="bp_mood_energy_desc">Melodii pline de energie care te țin în mișcare.</string>
+    <string name="bp_mood_relax_desc">Sunete liniștitoare pentru relaxare.</string>
+    <string name="bp_mood_blue_desc">Cântece triste când ai nevoie de ele.</string>
+    <string name="bp_mood_focus_desc">Muzică pentru concentrare.</string>
+    <string name="bp_mood_love_desc">Cântece romantice pentru moment.</string>
+    <string name="bp_mood_good_desc">Cântece vesele care îți luminează ziua.</string>
+    <string name="bp_mood_discover_desc">Explorează muzica pentru această dispoziție.</string>
+</resources>

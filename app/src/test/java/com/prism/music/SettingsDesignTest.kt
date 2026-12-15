@@ -31,6 +31,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.prism.music.data.prefs.AppSettings
+import com.prism.music.data.prefs.NavTab
 import com.prism.music.ui.LocalNavigator
 import com.prism.music.ui.Navigator
 import com.prism.music.ui.Routes
@@ -131,6 +132,13 @@ class SettingsDesignTest {
      */
     private val ownTags: Map<String, Map<String, String>> by lazy {
         mapOf(
+            // The Navigation editor is a listed list, not additional settings rows.
+            // Register exact enum-backed control tags, never a broad navigation prefix.
+            SettingsPageId.TABS_MINI_PLAYER.title to (
+                NavTab.entries.associate { "nav-choice:${it.name}" to "a tab's enabled checkbox inside the navigation list" } +
+                    NavTab.entries.filterNot { it == NavTab.SEARCH }.associate { "nav-up:${it.name}" to "move a selected primary tab earlier" } +
+                    NavTab.entries.filterNot { it == NavTab.SEARCH }.associate { "nav-down:${it.name}" to "move a selected primary tab later" }
+                ),
             SettingsPageId.PLAYER.title to mapOf(
                 "settings:player:preview:live" to "the live small player in the pinned preview",
                 "previewVolume" to "the live player preview volume control",

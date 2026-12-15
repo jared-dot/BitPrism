@@ -1,5 +1,9 @@
 package com.prism.music.ui.player
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import com.prism.music.ui.components.menuRect
+
 import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.ui.theme.PrismIcons
@@ -112,7 +116,9 @@ fun MiniPlayer(
     val haptics = com.prism.music.ui.theme.rememberHaptics()
     val style = if (foldingChrome || tabletDock) MiniPlayerStyle.PILL else settings.miniPlayerStyle
     var menu by remember { mutableStateOf(false) }
-    if (menu) com.prism.music.ui.components.SongActionsSheet(s) { menu = false }
+    val menuAnchor = remember { com.prism.music.ui.components.TrackMenuAnchor() }
+    var openedMenuAnchor by remember { mutableStateOf<androidx.compose.ui.unit.IntRect?>(null) }
+    if (menu) com.prism.music.ui.components.SongActionsSheet(s, anchor = openedMenuAnchor) { menu = false }
     val container = LocalContainer.current
     var sleep by remember { mutableStateOf(false) }
     if (sleep) SleepTimerDialog { sleep = false }
@@ -126,7 +132,7 @@ fun MiniPlayer(
             PlayerGesture.PLAY_PAUSE -> pc.togglePlay()
             PlayerGesture.LIKE -> container.library.toggleLike(s)
             PlayerGesture.SLEEP -> sleep = true
-            PlayerGesture.MENU -> menu = true
+            PlayerGesture.MENU -> { openedMenuAnchor = menuAnchor.row; menu = true }
             PlayerGesture.STOP -> pc.stop()
             // The ones about the full player open it.
             PlayerGesture.OPEN, PlayerGesture.QUEUE, PlayerGesture.LYRICS, PlayerGesture.VIDEO, PlayerGesture.SING -> onOpen()
@@ -167,7 +173,7 @@ fun MiniPlayer(
         modifier
             .fillMaxWidth()
             .height(height)
-            .testTag("miniPlayer")
+            .testTag("miniPlayer").onGloballyPositioned { menuAnchor.row = it.boundsInWindow().menuRect() }
             .tourAnchor(TourAnchor.MINI_PLAYER)
             .offset { IntOffset(drag.value.roundToInt(), pull.value.roundToInt()) }
             .then(if (tabletDock) Modifier else Modifier.pointerInput(Unit) {
@@ -277,7 +283,7 @@ fun MiniPlayer(
                 .padding(start = if (style == MiniPlayerStyle.PILL) 12.dp - 4.dp * morph else if (bar) (if (settings.view.miniLargeCover) 8.dp else 16.dp) else 8.dp, end = if (style == MiniPlayerStyle.PILL) 8.dp - 4.dp * morph else if (bar) 8.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(com.prism.music.data.PlaylistCovers.artOf(s), with(CoverFlight) { Modifier.size(artSize).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.open_player), onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).testTag("miniCover").miniCover(ui.r(if (foldingChrome) 8.dp - 2.dp * morph else if (style == MiniPlayerStyle.SLIM) 9.dp else 10.dp)).graphicsLayer { alpha = if (flying) 0f else 1f } }, artShape, size = 226)
+            Artwork(com.prism.music.data.PlaylistCovers.artOf(s), with(CoverFlight) { Modifier.size(artSize).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.open_player), onLongClick = { haptics.click(); openedMenuAnchor = menuAnchor.row; menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); openedMenuAnchor = menuAnchor.row; menu = true })).testTag("miniCover").miniCover(ui.r(if (foldingChrome) 8.dp - 2.dp * morph else if (style == MiniPlayerStyle.SLIM) 9.dp else 10.dp)).graphicsLayer { alpha = if (flying) 0f else 1f } }, artShape, size = 226)
             Spacer(Modifier.width(if (tabletDock) 12.dp - 6.dp * tabletCompression.coerceIn(0f, 1f) else 10.dp - 4.dp * morph))
             AnimatedContent(
                 s,
@@ -285,7 +291,7 @@ fun MiniPlayer(
                     if (settings.reduceMotion) (fadeIn(snap()) togetherWith fadeOut(snap()))
                     else (slideInHorizontally(tween(220)) { it / 4 } + fadeIn(tween(180))) togetherWith (slideOutHorizontally(tween(180)) { -it / 4 } + fadeOut(tween(140)))
                 },
-                modifier = with(CoverFlight) { Modifier.weight(1f).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.open_player), onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).creditBounds(s.id, if (tabletDock) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                modifier = with(CoverFlight) { Modifier.weight(1f).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.open_player), onLongClick = { haptics.click(); openedMenuAnchor = menuAnchor.row; menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); openedMenuAnchor = menuAnchor.row; menu = true })).creditBounds(s.id, if (tabletDock) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     MaterialTheme.typography.bodySmall, scheme.onSurface, scheme.onSurfaceVariant, full = false)
                     .graphicsLayer { alpha = if (creditFlying(s.id)) 0f else 1f } },
                 label = "mini",
@@ -315,7 +321,7 @@ fun MiniPlayer(
                 }
             }
             if (!tabletDock && settings.miniPrevButton && morph < 1f) {
-                MiniMorphButton(morph, { haptics.click(); previousPulse++; pc.previous() }) { SkipMotion(PrismIcons.Previous, tr(R.string.widget_previous), previousPulse, Modifier.size(24.dp), scheme.onSurface) }
+                MiniMorphButton(morph, { haptics.click(); previousPulse++; pc.previous() }) { SkipMotion(PrismIcons.Backward, tr(R.string.widget_previous), previousPulse, Modifier.size(24.dp), scheme.onSurface) }
             }
             // Play / pause can be left off (Reddit, 1.8.1): a tap still opens the player.
             if (!tabletDock && !settings.view.miniPlayButton) {
@@ -338,10 +344,10 @@ fun MiniPlayer(
                 val nextWidth = 48.dp * (1f - tabletCompression.coerceIn(0f, 1f))
                 if (nextWidth > 0.dp) Box(Modifier.width(nextWidth).height(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
                     .tabletCapsuleClick(tr(R.string.widget_next), enabled = tabletCompression < .05f) { haptics.click(); nextPulse++; pc.next() }, contentAlignment = Alignment.Center) {
-                    if (nextWidth >= 24.dp) SkipMotion(PrismIcons.Next, tr(R.string.widget_next), nextPulse, Modifier.size(24.dp), scheme.onSurface)
+                    if (nextWidth >= 24.dp) SkipMotion(PrismIcons.Forward, tr(R.string.widget_next), nextPulse, Modifier.size(24.dp), scheme.onSurface)
                 }
             } else if (settings.miniSkipButtons && morph < 1f) {
-                MiniMorphButton(morph, { haptics.click(); nextPulse++; pc.next() }) { SkipMotion(PrismIcons.Next, tr(R.string.widget_next), nextPulse, Modifier.size(24.dp), scheme.onSurface) }
+                MiniMorphButton(morph, { haptics.click(); nextPulse++; pc.next() }) { SkipMotion(PrismIcons.Forward, tr(R.string.widget_next), nextPulse, Modifier.size(24.dp), scheme.onSurface) }
             }
         }
         if (settings.miniProgress == MiniProgress.LINE) {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Stämning för dig</string>
+    <string name="bp_mood_energy_desc">Energiska låtar som håller dig i rörelse.</string>
+    <string name="bp_mood_relax_desc">Lugna ljud för avkoppling.</string>
+    <string name="bp_mood_blue_desc">Sorgliga låtar när du behöver dem.</string>
+    <string name="bp_mood_focus_desc">Musik för att hålla fokus.</string>
+    <string name="bp_mood_love_desc">Romantiska låtar för stunden.</string>
+    <string name="bp_mood_good_desc">Glada låtar som lyser upp dagen.</string>
+    <string name="bp_mood_discover_desc">Upptäck musik för den här stämningen.</string>
+</resources>

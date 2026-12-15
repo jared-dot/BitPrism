@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Um clima para você</string>
+    <string name="bp_mood_energy_desc">Músicas cheias de energia para continuar em movimento.</string>
+    <string name="bp_mood_relax_desc">Sons tranquilos para relaxar.</string>
+    <string name="bp_mood_blue_desc">Músicas tristes para quando precisar.</string>
+    <string name="bp_mood_focus_desc">Música para manter o foco.</string>
+    <string name="bp_mood_love_desc">Canções românticas para o momento.</string>
+    <string name="bp_mood_good_desc">Músicas alegres para iluminar o dia.</string>
+    <string name="bp_mood_discover_desc">Explore músicas para esse clima.</string>
+</resources>

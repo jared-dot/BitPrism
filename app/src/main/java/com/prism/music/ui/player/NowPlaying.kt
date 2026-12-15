@@ -103,6 +103,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import com.prism.music.ui.components.menuRect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrain
@@ -364,6 +367,8 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
     var showProviders by remember { mutableStateOf(false) }
     var statsOpen by rememberSaveable { mutableStateOf(false) }
     var showActions by remember { mutableStateOf(false) }
+    val optionsAnchor = remember { com.prism.music.ui.components.TrackMenuAnchor() }
+    var openedOptionsAnchor by remember { mutableStateOf<androidx.compose.ui.unit.IntRect?>(null) }
     var showSleep by remember { mutableStateOf(false) }
     var showTiming by remember { mutableStateOf(false) }
     var showSyncLyrics by remember { mutableStateOf(false) }
@@ -885,6 +890,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
             onSing = { showSing = true },
             translateFailed = lyricsState.translateFailed,
             onRetryTranslate = { lyricsState.retryTranslation() },
+            anchor = openedOptionsAnchor,
         ) { showActions = false }
         if (showSleep) SleepTimerDialog { showSleep = false }
         if (showTiming) LyricsTimingSheet { showTiming = false }
@@ -952,7 +958,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
             onSyncLyrics = { syncStartOnAdjust = false; showSyncLyrics = true },
             onShareLrclib = { showShareLrclib = true },
             onReportWrongLyrics = { syncStartOnAdjust = true; showSyncLyrics = true },
-            onSongOptions = { showActions = true },
+            onSongOptions = { openedOptionsAnchor = null; showActions = true },
             onCollapse = onCollapse,
         )
         playerSheets()
@@ -1147,7 +1153,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                 com.prism.music.data.prefs.PlayerGesture.SLEEP -> showSleep = true
                 com.prism.music.data.prefs.PlayerGesture.VIDEO -> if (videoAvailable || videoMode) pc.setVideoMode(!videoMode)
                 com.prism.music.data.prefs.PlayerGesture.SING -> onButton(com.prism.music.data.prefs.PlayerButton.SING)
-                com.prism.music.data.prefs.PlayerGesture.MENU -> showActions = true
+                com.prism.music.data.prefs.PlayerGesture.MENU -> { openedOptionsAnchor = null; showActions = true }
                 com.prism.music.data.prefs.PlayerGesture.STOP -> { pc.stop(); slideClosed() }
                 // OPEN is the mini player's; the player is open already.
                 com.prism.music.data.prefs.PlayerGesture.SEEK_SIDES, com.prism.music.data.prefs.PlayerGesture.OPEN,
@@ -1234,7 +1240,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                 statsOpen = p == PlayerPane.STATS
             },
             dismissGesture = dismissGesture,
-            onMore = { showActions = true },
+            onMore = { openedOptionsAnchor = null; showActions = true },
             onLyricsSource = { showProviders = true },
             onCollapse = onCollapse,
             onSing = { showSing = true },
@@ -1493,7 +1499,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                             },
                         ) {
                             // With the ⋯ button hidden (1.8.0), a long press on the title or the artist opens the menu.
-                            val menuHeld: (() -> Unit)? = if (settings.shows(PlayerPart.MENU)) null else ({ showActions = true })
+                            val menuHeld: (() -> Unit)? = if (settings.shows(PlayerPart.MENU)) null else ({ openedOptionsAnchor = null; showActions = true })
                             // #328: the title, artists and album of the version picked to play in its place, if any.
                             @Suppress("NAME_SHADOWING") val song = com.prism.music.data.SongVersions.shownOf(song)
                             if (inHeader(PlayerPart.TITLE)) PlayerMarquee(
@@ -1543,7 +1549,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                             }
                             Spacer(Modifier.width(8.dp))
                         }
-                        if (settings.showsMenuButton() || collapsePastHalf) CircleGlyph(PrismIcons.More, tr(R.string.song_options)) { showActions = true }
+                        if (settings.showsMenuButton() || collapsePastHalf) CircleGlyph(PrismIcons.More, tr(R.string.song_options), modifier = Modifier.onGloballyPositioned { optionsAnchor.button = it.boundsInWindow().menuRect() }) { openedOptionsAnchor = optionsAnchor.button; showActions = true }
                         }
                     }
                     // The thin progress line kept under the title while the controls are away.
@@ -1899,7 +1905,7 @@ private fun FullscreenVideo(song: Song, forceLandscape: Boolean, pip: Boolean = 
                     Modifier.align(Alignment.Center).size(72.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.4f))
                         .clickable(remember { MutableInteractionSource() }, indication = null) { pc.togglePlay() },
                     contentAlignment = Alignment.Center,
-                ) { Icon(if (isPlaying) PrismIcons.Pause else PrismIcons.Play, tr(R.string.play_pause), tint = Color.White, modifier = Modifier.size(44.dp)) }
+                ) { PlayPauseMotion(isPlaying, tr(R.string.play_pause), Modifier.size(44.dp), Color.White) }
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 32.dp, vertical = 16.dp)) {
                     PlayheadScrubber(position, pc.shownDuration)
                 }

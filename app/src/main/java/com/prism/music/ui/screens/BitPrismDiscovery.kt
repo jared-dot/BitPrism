@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -47,16 +48,20 @@ private object CategoryArt {
 
 private fun MoodItem.identity() = "$id:${params.orEmpty()}"
 private fun MoodItem.motif(): Int = when {
-    title.contains("energ", true) || title.contains("workout", true) -> 1
+    title.contains("energ", true) || title.contains("workout", true) || title.contains("motivation", true) -> 1
     title.contains("relax", true) || title.contains("chill", true) || title.contains("sleep", true) -> 2
-    title.contains("sad", true) || title.contains("blue", true) -> 3
+    title.contains("sad", true) || title.contains("blue", true) || title.contains("heartbreak", true) -> 3
+    title.contains("focus", true) -> 4
+    title.contains("romance", true) || title.contains("love", true) -> 5
     else -> 0
 }
 private fun MoodItem.tileColor(): Color = when (motif()) {
-    1 -> Color(0xFF168650)
-    2 -> Color(0xFF007FA4)
-    3 -> Color(0xFF3249B5)
-    else -> if (title.contains("feel good", true)) Color(0xFFD18800) else Color(color or 0xFF000000).let {
+    1 -> Color(0xFF59B747)
+    2 -> Color(0xFF59ADE6)
+    3 -> Color(0xFF3043AC)
+    4 -> Color(0xFFF28400)
+    5 -> Color(0xFFE54F91)
+    else -> if (title.contains("feel good", true)) Color(0xFFE9AC40) else Color(color or 0xFF000000).let {
         // Darken bright provider colors to preserve white title contrast.
         androidx.compose.ui.graphics.lerp(it, Color.Black, .35f)
     }
@@ -70,7 +75,8 @@ internal fun DiscoveryCategoryCard(mood: MoodItem, modifier: Modifier = Modifier
     val online by c.network.online.collectAsState()
     val cacheKey = "${c.ytm.moodsLoadKey()}:${settings.dataSyncId}:${mood.identity()}"
     val art by produceState(CategoryArt.urls.get(cacheKey)?.takeIf { it.isNotEmpty() }, cacheKey, online, loadArtwork) {
-        if (!loadArtwork || !online || CategoryArt.urls.get(cacheKey) != null) return@produceState
+        CategoryArt.urls.get(cacheKey)?.let { value = it.takeIf(String::isNotEmpty); return@produceState }
+        if (!loadArtwork || !online) return@produceState
         try {
             val found = CategoryArt.slots.withPermit {
                 CategoryArt.urls.get(cacheKey) ?: withTimeoutOrNull(6000) {
@@ -81,14 +87,28 @@ internal fun DiscoveryCategoryCard(mood: MoodItem, modifier: Modifier = Modifier
         } catch (cancel: CancellationException) { throw cancel }
         catch (_: Exception) { /* The real category remains available even if preview artwork fails. */ }
     }
-    val tint = mood.tileColor()
-    Box(modifier.aspectRatio(1.7f).clip(RoundedCornerShape(14.dp)).background(tint).clickable(onClickLabel = mood.title, onClick = onClick)) {
+    val tint = remember(mood.color) { Color(mood.color or 0xFF000000).let { androidx.compose.ui.graphics.lerp(it, Color.Black, .22f) } }
+    // Reference-style luminance-to-color ramp; a real photo, not an opaque color overlay.
+    val filter = remember(tint) {
+        val low = androidx.compose.ui.graphics.lerp(tint, Color.Black, .52f)
+        val high = androidx.compose.ui.graphics.lerp(tint, Color.White, .60f)
+        val matrix = FloatArray(20)
+        listOf(low.red to high.red, low.green to high.green, low.blue to high.blue).forEachIndexed { i, (a,b) ->
+            val d = b-a
+            matrix[i*5] = .2126f*d; matrix[i*5+1] = .7152f*d; matrix[i*5+2] = .0722f*d; matrix[i*5+4] = a*255f
+        }
+        matrix[18] = 1f
+        androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(matrix))
+    }
+    Box(modifier.aspectRatio(1.7f).clip(RoundedCornerShape(16.dp)).background(tint).clickable(onClickLabel = mood.title, onClick = onClick)) {
         if (art != null) {
-            Artwork(art, Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.62f), RoundedCornerShape(0.dp), size = 226, contentScale = ContentScale.Crop)
-            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(tint, tint.copy(alpha = .96f), tint.copy(alpha = .08f)))))
+            Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.73f)) {
+                Artwork(art, Modifier.matchParentSize(), RoundedCornerShape(0.dp), size = 226, contentScale = ContentScale.Crop, colorFilter = filter)
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .25f), Color.Transparent))))
+            }
         } else MoodSymbol(mood.motif(), Modifier.align(Alignment.CenterEnd).fillMaxHeight(.72f).fillMaxWidth(.42f))
-        Text(mood.title, Modifier.align(Alignment.TopStart).fillMaxWidth(.76f).padding(12.dp), color = Color.White,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(mood.title, Modifier.align(Alignment.TopStart).fillMaxWidth(.88f).padding(horizontal = 13.dp, vertical = 12.dp), color = Color.White,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -101,21 +121,29 @@ internal fun DiscoveryHeading(title: String, onMore: (() -> Unit)? = null) {
 }
 
 @Composable
-internal fun HomeMoodDiscovery(picks: List<MoodItem>, all: List<MoodItem>, title: String, onOpen: (MoodItem) -> Unit) {
+internal fun HomeMoodDiscovery(picks: List<MoodItem>, all: List<MoodItem>, title: String, style: com.prism.music.data.prefs.SectionStyle, onOpen: (MoodItem) -> Unit) {
     val nav = LocalNavigator.current
     val featured = remember(picks) { picks.distinctBy { it.identity() }.take(5) }
-    val tiles = remember(picks, all) { (picks + all).distinctBy { it.identity() }.take(16) }
+    // The reference leads with Energy, Relax and Feeling Blue when the provider supplies them.
+    val tiles = remember(picks, all) {
+        val available = (picks + all).distinctBy { it.identity() }
+        (listOf(1, 2, 3).mapNotNull { kind -> available.firstOrNull { it.motif() == kind } } + available)
+            .distinctBy { it.identity() }.take(16)
+    }
     if (featured.isNotEmpty()) {
         DiscoveryHeading(tr(R.string.bp_top_picks)) { nav.go(Routes.MOODS) }
-        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(featured, key = { it.identity() }) { mood ->
-                Box(Modifier.width(168.dp).aspectRatio(.75f).clip(RoundedCornerShape(16.dp)).background(mood.tileColor()).clickable(onClickLabel = mood.title) { onOpen(mood) }) {
-                    MoodSymbol(0, Modifier.align(Alignment.Center).offset(y = (-20).dp).size(108.dp))
-                    CollectionMark(Modifier.align(Alignment.TopEnd).padding(12.dp).size(24.dp))
-                    Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-                        Text(tr(R.string.moods_genres), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .82f))
-                        Text(mood.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(tr(R.string.explore), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .86f), maxLines = 2)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cardWidth = (maxWidth * .60f).coerceAtMost(280.dp)
+            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(featured, key = { it.identity() }) { mood ->
+                    Box(Modifier.width(cardWidth).aspectRatio(.75f).clip(RoundedCornerShape(12.dp)).background(mood.tileColor()).clickable(onClickLabel = mood.title) { onOpen(mood) }) {
+                        MoodSymbol(mood.motif(), Modifier.align(Alignment.TopCenter).offset(y = cardWidth * .08f).size(cardWidth * .84f))
+                        CollectionMark(Modifier.align(Alignment.TopEnd).padding(12.dp).size(21.dp, 14.dp))
+                        Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+                            Text(tr(R.string.bp_mood_for_you), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .90f))
+                            Text(mood.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(tr(mood.descriptionRes()), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .90f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
@@ -123,12 +151,18 @@ internal fun HomeMoodDiscovery(picks: List<MoodItem>, all: List<MoodItem>, title
     }
     if (tiles.isNotEmpty()) {
         DiscoveryHeading(title) { nav.go(Routes.MOODS) }
+        // GRID is the historical default for this section; the new default treatment is a
+        // reference-style strip of square cards. Explicit list, spotlight and dial modes remain available.
+        if (style != com.prism.music.data.prefs.SectionStyle.GRID && style != com.prism.music.data.prefs.SectionStyle.CAROUSEL) {
+            StyledItems(style, tiles) { if (it is MoodItem) onOpen(it) }
+            return
+        }
         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(tiles, key = { it.identity() }) { mood ->
-                Column(Modifier.width(118.dp).clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = mood.title) { onOpen(mood) }) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(mood.tileColor())) {
-                        MoodSymbol(mood.motif(), Modifier.align(Alignment.Center).fillMaxSize(.67f))
-                        CollectionMark(Modifier.align(Alignment.TopEnd).padding(8.dp).size(19.dp))
+                Column(Modifier.width(140.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = mood.title) { onOpen(mood) }) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(mood.tileColor())) {
+                        MoodSymbol(mood.motif(), Modifier.align(Alignment.Center).fillMaxSize(.70f))
+                        CollectionMark(Modifier.align(Alignment.TopEnd).padding(8.dp).size(17.dp, 11.dp))
                     }
                     Text(mood.title, Modifier.padding(top = 7.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -139,40 +173,60 @@ internal fun HomeMoodDiscovery(picks: List<MoodItem>, all: List<MoodItem>, title
 
 @Composable
 private fun CollectionMark(modifier: Modifier) = Canvas(modifier) {
+    // Three shallow stacked collection arcs, in the original mark's 730:484 proportions.
     repeat(3) { i ->
-        drawArc(Color.White.copy(alpha = .88f), 205f, 130f, false,
-            Offset(size.width * .1f, size.height * (.12f + i * .20f)), Size(size.width * .8f, size.height * .56f),
-            style = Stroke(size.width * .08f, cap = StrokeCap.Round))
+        drawArc(Color.White.copy(alpha = .94f), 12f, 156f, false,
+            Offset(size.width * .06f, size.height * (-.36f + i * .30f)), Size(size.width * .88f, size.height * .69f),
+            style = Stroke(size.height * .12f, cap = StrokeCap.Round))
     }
 }
 
-/** Lightweight vector motifs, independent of image cache and playback state. */
+/** Reference line-art silhouettes. Cached paths do not invalidate the page's glass while idle. */
 @Composable
 private fun MoodSymbol(motif: Int, modifier: Modifier) {
-    val path = remember { Path() }
-    Canvas(modifier) {
+    Spacer(modifier.then(Modifier.drawWithCache {
         val w = size.width; val h = size.height
-        val ink = Color.White.copy(alpha = .68f)
-        val stroke = Stroke((minOf(w, h) * .055f).coerceAtLeast(1f), cap = StrokeCap.Round)
-        path.reset()
-        when (motif) {
-            1 -> {
-                path.moveTo(w * .60f, h * .06f); path.lineTo(w * .18f, h * .55f); path.lineTo(w * .45f, h * .55f)
-                path.lineTo(w * .37f, h * .94f); path.lineTo(w * .82f, h * .43f); path.lineTo(w * .55f, h * .43f); path.close()
-                drawPath(path, ink, style = stroke)
+        val path = Path()
+        fun at(x: Float, y: Float) = Offset(x*w, y*h)
+        val ink = when(motif) {
+            1 -> Color(0xFFE2F6A2); 2 -> Color(0xFFB4E9FF); 3 -> Color(0xFF6CC4FF)
+            4 -> Color(0xFFFFD6A4); 5 -> Color(0xFFFFB8DC); else -> Color(0xFFFFE8A0)
+        }
+        val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        when(motif) {
+            1 -> { // seven vertices of the reference lightning emblem
+                listOf(.486f to .123f, .886f to .123f, .532f to .509f, .877f to .509f, .114f to .895f, .409f to .614f, .105f to .614f).forEachIndexed { i,(x,y) ->
+                    if(i==0) path.moveTo(x*w,y*h) else path.lineTo(x*w,y*h)
+                }; path.close()
             }
-            2 -> repeat(3) { i -> drawOval(ink, Offset(w * .16f, h * (.12f + .25f * i)), Size(w * .68f, h * .24f), style = stroke) }
-            3 -> repeat(3) { i -> drawArc(ink, 18f, 144f, false, Offset(w * .08f, h * (-.12f + .27f * i)), Size(w * .84f, h * .53f), style = stroke) }
-            else -> {
-                path.moveTo(w * .5f, h * .04f)
-                path.quadraticTo(w * .53f, h * .46f, w * .96f, h * .5f)
-                path.quadraticTo(w * .53f, h * .54f, w * .5f, h * .96f)
-                path.quadraticTo(w * .47f, h * .54f, w * .04f, h * .5f)
-                path.quadraticTo(w * .47f, h * .46f, w * .5f, h * .04f); path.close()
-                drawPath(path, ink, style = stroke)
+            3 -> { // tapering continuous coil, not three separate semicircles
+                for (k in 0..320) {
+                    val t=k/320f; val angle=Math.PI.toFloat()+t*11f*Math.PI.toFloat()
+                    val x=(.5f+.38f*(1f-.72f*t)*kotlin.math.cos(angle))*w
+                    val y=(.10f+.78f*t+.075f*(1f-.55f*t)*kotlin.math.sin(angle))*h
+                    if(k==0) path.moveTo(x,y) else path.lineTo(x,y)
+                }
+            }
+            5 -> { path.moveTo(.5f*w,.87f*h); path.cubicTo(-.3f*w,.35f*h,.20f*w,-.03f*h,.5f*w,.30f*h); path.cubicTo(.80f*w,-.03f*h,1.3f*w,.35f*h,.5f*w,.87f*h); path.close() }
+            0 -> { path.moveTo(.5f*w,.06f*h); path.quadraticTo(.56f*w,.44f*h,.94f*w,.5f*h); path.quadraticTo(.56f*w,.56f*h,.5f*w,.94f*h); path.quadraticTo(.44f*w,.56f*h,.06f*w,.5f*h); path.quadraticTo(.44f*w,.44f*h,.5f*w,.06f*h); path.close() }
+        }
+        onDrawBehind {
+            when(motif) {
+                2 -> listOf(Triple(.17f,.44f,.18f),Triple(.38f,.68f,.28f),Triple(.66f,.84f,.36f)).forEach { (cy,ww,hh) -> drawOval(ink, at((1f-ww)/2,cy-hh/2), Size(w*ww,h*hh),style=stroke) }
+                4 -> for(i in 1..4) drawCircle(ink,radius=minOf(w,h)*.11f*i,style=stroke)
+                else -> drawPath(path,ink,style=stroke)
             }
         }
-    }
+    }))
+}
+
+private fun MoodItem.descriptionRes(): Int = when(motif()) {
+    1 -> R.string.bp_mood_energy_desc
+    2 -> R.string.bp_mood_relax_desc
+    3 -> R.string.bp_mood_blue_desc
+    4 -> R.string.bp_mood_focus_desc
+    5 -> R.string.bp_mood_love_desc
+    else -> if(title.contains("feel good",true)) R.string.bp_mood_good_desc else R.string.bp_mood_discover_desc
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)

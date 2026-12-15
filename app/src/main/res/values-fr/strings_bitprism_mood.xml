@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Une humeur pour vous</string>
+    <string name="bp_mood_energy_desc">Des titres énergiques pour rester en mouvement.</string>
+    <string name="bp_mood_relax_desc">Des sons apaisants pour ralentir.</string>
+    <string name="bp_mood_blue_desc">Des chansons tristes quand vous en avez besoin.</string>
+    <string name="bp_mood_focus_desc">De la musique pour rester concentré.</string>
+    <string name="bp_mood_love_desc">Des chansons romantiques pour le moment.</string>
+    <string name="bp_mood_good_desc">Des chansons joyeuses pour illuminer la journée.</string>
+    <string name="bp_mood_discover_desc">Explorez la musique pour cette humeur.</string>
+</resources>

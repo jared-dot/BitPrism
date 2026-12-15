@@ -37,6 +37,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.prism.music.ui.components.PrismAlertDialog as AlertDialog
@@ -541,10 +542,14 @@ fun LibraryScreen(bottomPadding: Dp) {
         com.prism.music.ui.components.ScreenHeader(tr(R.string.library)) {
             if (!libraryOverview) com.prism.music.ui.components.RoundAction(PrismIcons.ArrowBack, tr(R.string.library), glass = true) { libraryOverview = true }
 
-            if (LibTab.HISTORY in tabs) com.prism.music.ui.components.RoundAction(PrismIcons.History, tr(R.string.history), glass = true) {
-                scope.launch { pager.animateScrollToPage(tabs.indexOf(LibTab.HISTORY)) }
+            Row(Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .055f)), verticalAlignment = Alignment.CenterVertically) {
+                if (LibTab.HISTORY in tabs) IconButton(onClick = { scope.launch { pager.animateScrollToPage(tabs.indexOf(LibTab.HISTORY)) } }) {
+                    Icon(PrismIcons.History, tr(R.string.history), Modifier.size(22.dp))
+                }
+                IconButton(onClick = { nav.go(Routes.SETTINGS) }) {
+                    Icon(PrismIcons.Person, tr(R.string.account), Modifier.size(22.dp))
+                }
             }
-            com.prism.music.ui.components.RoundAction(PrismIcons.Person, tr(R.string.account), glass = true) { nav.go(Routes.SETTINGS) }
             // All of the library at once, with filters (1.8.3).
             com.prism.music.ui.components.RoundAction(PrismIcons.Search, tr(R.string.search_your_library), Modifier.testTag("librarySearch"), glass = true) { nav.go(Routes.librarySearch()) }
             if (tabletLibrary) com.prism.music.ui.components.RoundAction(PrismIcons.Sort, tr(R.string.pg_filter_current_library_tab)) { localSearchOpen = !localSearchOpen }
@@ -705,7 +710,7 @@ fun LibraryScreen(bottomPadding: Dp) {
                       val tilesPart: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit = {
                         settings.library.tiles.forEach { t ->
                             when (t) {
-                                LibraryTile.LIKED -> item(key = "tile-liked") { ShortcutTile(tr(R.string.liked_songs), com.prism.music.data.model.songCount(liked.size), PrismIcons.HeartFilled, asList, art = c.covers.custom("liked"), onLongClick = { menu(com.prism.music.ui.components.Playable.Liked) }) { nav.go(Routes.liked()) } }
+                                LibraryTile.LIKED -> if (!libraryOverview || searchingPlaylists || rearranging || onlyHidden || onlyFolders || onlyDownloadedLists) item(key = "tile-liked") { ShortcutTile(tr(R.string.liked_songs), com.prism.music.data.model.songCount(liked.size), PrismIcons.HeartFilled, asList, art = c.covers.custom("liked"), onLongClick = { menu(com.prism.music.ui.components.Playable.Liked) }) { nav.go(Routes.liked()) } }
                                 LibraryTile.DOWNLOADS -> if (!libraryOverview || searchingPlaylists || rearranging || onlyHidden || onlyFolders || onlyDownloadedLists) item(key = "tile-downloads") { ShortcutTile(tr(R.string.downloads), com.prism.music.data.model.songCount(dls.values.count { it.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED }), PrismIcons.DownloadDone, asList, onLongClick = { menu(com.prism.music.ui.components.Playable.Downloads) }) { nav.go(Routes.DOWNLOADS) } }
                                 LibraryTile.LOCAL -> if (!libraryOverview || searchingPlaylists || rearranging || onlyHidden || onlyFolders || onlyDownloadedLists) item(key = "tile-local") {
                                     ShortcutTile(
@@ -821,7 +826,11 @@ fun LibraryScreen(bottomPadding: Dp) {
                         }
                         if (rearranging) item(span = { GridItemSpan(maxLineSpan) }) {
                             RearrangePlaylists(sortedPlaylists, ::saveOrder)
-                        } else playlistRows()
+                        } else if (!libraryOverview || searchingPlaylists || onlyHidden || onlyFolders || onlyDownloadedLists) playlistRows()
+                        else {
+                            // Keep folders and imported/followed collections reachable without duplicating the carousel.
+                            items(foundFolders, key = { "f" + it.id }) { f -> folderTile(f) }
+                        }
                       }
                       if (!rearranging) findField(playlistQuery, tr(R.string.search_playlists), myPlaylists.size + spotifyFollowed.size + folders.size) { playlistQuery = it }
                       if (libraryOverview && !searchingPlaylists && !rearranging && !onlyHidden && !onlyFolders && !onlyDownloadedLists) {
@@ -834,16 +843,29 @@ fun LibraryScreen(bottomPadding: Dp) {
                                 }
                             }
                         }
-                        if (foundPlaylists.isNotEmpty()) item(key = "library-playlists-preview", span = { GridItemSpan(maxLineSpan) }) {
+                        if (foundPlaylists.isNotEmpty() || LibraryTile.LIKED in settings.library.tiles || foundFollowed.isNotEmpty()) item(key = "library-playlists-preview", span = { GridItemSpan(maxLineSpan) }) {
                             DiscoveryHeading(tr(R.string.playlists)) {
                                 libraryOverview = false
                                 scope.launch { gridState.scrollToItem(0) }
                             }
-                            com.prism.music.ui.components.ItemCarousel(foundPlaylists.take(10).map(::shown), { nav.open(it, onSong) }, 140.dp)
+                            androidx.compose.foundation.lazy.LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (LibraryTile.LIKED in settings.library.tiles) item(key = "liked-preview") {
+                                    Box(Modifier.width(140.dp)) {
+                                        ShortcutTile(tr(R.string.liked_songs), com.prism.music.data.model.songCount(liked.size), PrismIcons.HeartFilled, false, art = c.covers.custom("liked"), onLongClick = { menu(com.prism.music.ui.components.Playable.Liked) }) { nav.go(Routes.liked()) }
+                                    }
+                                }
+                                rowItems(foundPlaylists.take(10).distinctBy { it.id }, key = { "preview:" + it.id }) { playlist ->
+                                    com.prism.music.ui.components.ItemCard(shown(playlist), width = 140.dp, onLongClick = { menuFor = playlist }) { nav.open(playlist, onSong) }
+                                }
+                                rowItems(foundFollowed.take(10).distinctBy { it.id }, key = { "followed-preview:" + it.id }) { p ->
+                                    val item = com.prism.music.data.model.PlaylistItem("spotify-followed:${p.id}", p.name, p.ownerName.ifBlank { tr(R.string.spotify) }, p.image)
+                                    com.prism.music.ui.components.ItemCard(item, width = 140.dp) { followedOpen = p }
+                                }
+                            }
                         }
-                        if (artists.isNotEmpty() && LibTab.ARTISTS in tabs) item(key = "library-artists-preview", span = { GridItemSpan(maxLineSpan) }) {
+                        if (artists.any { artist -> subscriptions.none { it.id == artist.id } } && LibTab.ARTISTS in tabs) item(key = "library-artists-preview", span = { GridItemSpan(maxLineSpan) }) {
                             DiscoveryHeading(tr(R.string.artists)) { scope.launch { pager.animateScrollToPage(tabs.indexOf(LibTab.ARTISTS)) } }
-                            com.prism.music.ui.components.ItemCarousel(artists.take(10).map(::shown), { nav.open(it, onSong) }, 140.dp)
+                            com.prism.music.ui.components.ItemCarousel(artists.filter { artist -> subscriptions.none { it.id == artist.id } }.take(10).map(::shown), { nav.open(it, onSong) }, 140.dp)
                         }
                       }
                       if (libraryOverview && !searchingPlaylists && !rearranging && !onlyHidden && !onlyFolders && !onlyDownloadedLists && settings.isLoggedIn && subscriptions.isNotEmpty() && LibTab.ARTISTS in tabs) item(key = "library-subscriptions-preview", span = { GridItemSpan(maxLineSpan) }) {

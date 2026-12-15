@@ -102,6 +102,7 @@ fun PlayerOptionsSheet(
     /** #632: automatic translation failed/was refused, so tapping Translate asks again. */
     translateFailed: Boolean = false,
     onRetryTranslate: () -> Unit = {},
+    anchor: androidx.compose.ui.unit.IntRect? = null,
     onDismiss: () -> Unit,
 ) {
     val c = LocalContainer.current
@@ -190,7 +191,7 @@ fun PlayerOptionsSheet(
                 ActionItem(PrismIcons.Queue, tr(R.string.up_next), onClick = onOpenQueue) else null,
             statsItem,
         )
-        ActionSheet(com.prism.music.data.PlaylistCovers.artOf(song), onDismiss) { close ->
+        ActionSheet(com.prism.music.data.PlaylistCovers.artOf(song), onDismiss, floating = true, anchor = anchor) { close ->
             ActionHeader(com.prism.music.data.PlaylistCovers.artOf(song), song.shown.title, song.shown.artistText) {
                 // (A feed's episode has no address on YouTube to share, and doesn't download.)
                 if (!song.isRss) SheetIconButton(PrismIcons.Share, tr(R.string.share)) { sharing = true }
@@ -223,7 +224,7 @@ fun PlayerOptionsSheet(
     put(MenuAction.TAGS, ActionItem(PrismIcons.Tag, tr(R.string.add_a_tag), value = com.prism.music.ui.components.tagsValue(songTags), active = songTags.isNotEmpty(), keepOpen = true) { tagging = true })
     if (!local) put(MenuAction.RADIO, ActionItem(PrismIcons.Radio, tr(R.string.start_radio)) { c.player.playRadio(song, announce = true) })
     if (!local) put(MenuAction.DOWNLOAD, downloadItem)
-    put(MenuAction.ALBUM, song.shown.album?.id?.let { id -> ActionItem(PrismIcons.Album, tr(R.string.go_to_album)) { onCollapse(); nav.openAlbumFromSong(song.shown) } })
+    put(MenuAction.ALBUM, song.shown.album?.id?.let { id -> ActionItem(PrismIcons.Album, tr(R.string.go_to_album), value = song.shown.album?.title) { onCollapse(); nav.openAlbumFromSong(song.shown) } })
     com.prism.music.ui.components.goToArtists(song) { route -> onCollapse(); nav.go(route) }.takeIf { it.isNotEmpty() }?.let { items[MenuAction.ARTIST] = it }
     if (!song.isEpisode && !local && !song.isLive) put(MenuAction.CREDITS, ActionItem(PrismIcons.Info, tr(R.string.song_credits), keepOpen = true) { credits = true })
     // As in the song menu: YouTube has nothing to say about the listener's own uploads.
@@ -381,7 +382,7 @@ fun PlayerOptionsSheet(
 
     val layout = settings.view.parts.menuLayout(items.keys, settings.menuFolds())
     var moreOpen by remember { mutableStateOf(false) }
-    ActionSheet(com.prism.music.data.PlaylistCovers.artOf(song), onDismiss) { close ->
+    ActionSheet(com.prism.music.data.PlaylistCovers.artOf(song), onDismiss, floating = true, anchor = anchor) { close ->
         ActionHeader(com.prism.music.data.PlaylistCovers.artOf(song), song.shown.title, song.shown.artistText)
         // Retain the user's custom menu layout; when Not for me is visible it belongs in the quick row.
         val showDislike = MenuAction.NOT_FOR_ME !in layout.more
@@ -391,7 +392,7 @@ fun PlayerOptionsSheet(
             items[MenuAction.NOT_FOR_ME]?.firstOrNull()?.takeIf { showDislike },
             if (!local) ActionItem(PrismIcons.Share, tr(R.string.share), keepOpen = true) { sharing = true } else null,
         ), flat = true) { runAction(it, close) }
-        QuickActions(layout.tiles.filterNot { showDislike && it == MenuAction.NOT_FOR_ME }.mapNotNull { a -> items[a]?.firstOrNull()?.tile(a) }) { runAction(it, close) }
+        ActionGroup(null, layout.tiles.filterNot { showDislike && it == MenuAction.NOT_FOR_ME }.mapNotNull { a -> items[a]?.firstOrNull() }) { runAction(it, close) }
         val extraTranslateOff = if (MenuAction.TRANSLATE in layout.tiles) items[MenuAction.TRANSLATE]?.drop(1).orEmpty() else emptyList()
         layout.groups.forEach { (group, actions) ->
             val groupItems = actions.filterNot { showDislike && it == MenuAction.NOT_FOR_ME }.flatMap { items[it].orEmpty() } + if (group == MenuGroup.LYRICS) extraTranslateOff else emptyList()

@@ -40,7 +40,7 @@ class OfflineLibrary(context: Context) {
     )
 
     @Serializable
-    private data class Lists(val playlists: List<Item> = emptyList(), val albums: List<Item> = emptyList(), val artists: List<Item> = emptyList())
+    private data class Lists(val playlists: List<Item> = emptyList(), val albums: List<Item> = emptyList(), val artists: List<Item> = emptyList(), val subscriptions: List<Item> = emptyList(), val subscriptionAccount: String? = null)
 
     @Serializable
     private data class Page(
@@ -65,7 +65,7 @@ class OfflineLibrary(context: Context) {
     @Serializable
     private data class KeptUploads(val songs: List<Song> = emptyList(), val albums: List<Item> = emptyList(), val artists: List<Item> = emptyList())
 
-    data class Library(val playlists: List<BrowseItem>, val albums: List<BrowseItem>, val artists: List<BrowseItem>)
+    data class Library(val playlists: List<BrowseItem>, val albums: List<BrowseItem>, val artists: List<BrowseItem>, val subscriptions: List<BrowseItem> = emptyList(), val subscriptionAccount: String? = null)
 
     private fun BrowseItem.toItem(): Item? = when (this) {
         is PlaylistItem -> Item("playlist", id, title, subtitle, thumbnail, isMix = isMix, seedVideoId = seedVideoId, params = params)
@@ -88,11 +88,14 @@ class OfflineLibrary(context: Context) {
     /** The library as last synced (null before the first sync). */
     fun library(): Library? = runCatching {
         val l = InnerTube.json.decodeFromString(Lists.serializer(), listsFile.readText())
-        Library(l.playlists.mapNotNull { it.toBrowse() }, l.albums.mapNotNull { it.toBrowse() }, l.artists.mapNotNull { it.toBrowse() })
+        Library(l.playlists.mapNotNull { it.toBrowse() }, l.albums.mapNotNull { it.toBrowse() }, l.artists.mapNotNull { it.toBrowse() }, l.subscriptions.mapNotNull { it.toBrowse() }, l.subscriptionAccount)
     }.getOrNull()
 
-    fun saveLibrary(playlists: List<BrowseItem>, albums: List<BrowseItem>, artists: List<BrowseItem>) {
-        val l = Lists(playlists.mapNotNull { it.toItem() }, albums.mapNotNull { it.toItem() }, artists.mapNotNull { it.toItem() })
+    @Synchronized
+    fun saveLibrary(playlists: List<BrowseItem>, albums: List<BrowseItem>, artists: List<BrowseItem>, subscriptions: List<BrowseItem>? = null, subscriptionAccount: String? = null) {
+        val previous = if (subscriptions == null) library()?.takeIf { it.subscriptionAccount == subscriptionAccount } else null
+        val kept = subscriptions ?: previous?.subscriptions.orEmpty()
+        val l = Lists(playlists.mapNotNull { it.toItem() }, albums.mapNotNull { it.toItem() }, artists.mapNotNull { it.toItem() }, kept.distinctBy { it.id }.mapNotNull { it.toItem() }, subscriptionAccount)
         runCatching { atomicWrite(listsFile, InnerTube.json.encodeToString(Lists.serializer(), l)) }
     }
 
@@ -194,6 +197,7 @@ class OfflineLibrary(context: Context) {
     }.getOrNull()
 
     /** Forgets everything kept (after signing out). */
+    @Synchronized
     fun clear() {
         listsFile.delete()
         uploadsFile.delete()

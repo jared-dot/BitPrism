@@ -7,7 +7,7 @@ package com.prism.music
 
 /** Dp-space layout for the shared chrome. Material choice is deliberately not an input. */
 internal object PrismChromeGeometry {
-    const val EXPANDED_ROW = 68f
+    const val EXPANDED_ROW = 58f
     const val INLINE_ROW = 48f
     const val PLAYER_HEIGHT = 56f
     const val SPACING = 8f

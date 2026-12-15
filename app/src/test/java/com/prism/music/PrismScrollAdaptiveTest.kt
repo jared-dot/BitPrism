@@ -37,7 +37,7 @@ class PrismScrollAdaptiveTest {
             val direct = PrismChromeGeometry.bounds(width, 1f, .25f, 0f)
             assertEquals(width, expanded.navWidth, .001f) // Search starts inside the tab capsule.
             assertEquals(0f, expanded.detachedAlpha, 0f)
-            assertEquals(68f, expanded.rowHeight, .001f)
+            assertEquals(58f, expanded.rowHeight, .001f)
             assertEquals(56f, expanded.miniHeight, .001f)
             assertEquals(48f, compact.navWidth, .001f)
             assertEquals(48f, compact.rowHeight, .001f)
@@ -58,7 +58,7 @@ class PrismScrollAdaptiveTest {
             assertEquals(0f, keyboard.searchX, .001f)
             assertEquals(48f, keyboard.height, .001f)
             val silent = PrismChromeGeometry.bounds(width, 1f, 0f, 0f)
-            assertEquals(68f, silent.height, .001f)
+            assertEquals(58f, silent.height, .001f)
         }
     }
     @Test fun foldSearchKeyboardAndPlayerVisibilityStayInBounds() {

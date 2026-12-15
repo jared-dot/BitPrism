@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Nastrój dla Ciebie</string>
+    <string name="bp_mood_energy_desc">Energiczne utwory, które wprawiają w ruch.</string>
+    <string name="bp_mood_relax_desc">Spokojne dźwięki do relaksu.</string>
+    <string name="bp_mood_blue_desc">Smutne piosenki, gdy ich potrzebujesz.</string>
+    <string name="bp_mood_focus_desc">Muzyka pomagająca się skupić.</string>
+    <string name="bp_mood_love_desc">Romantyczne piosenki na tę chwilę.</string>
+    <string name="bp_mood_good_desc">Wesołe piosenki na lepszy dzień.</string>
+    <string name="bp_mood_discover_desc">Odkryj muzykę na ten nastrój.</string>
+</resources>

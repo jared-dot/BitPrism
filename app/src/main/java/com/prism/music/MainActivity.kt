@@ -1362,7 +1362,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                     Column(
                         Modifier.align(Alignment.BottomCenter).fillMaxWidth().then(underPlayer)
                             .graphicsLayer { alpha = if (!searchActive && com.prism.music.ui.theme.hiddenByKeyboard(keyboard.getBottom(this), size.height)) 0f else 1f }
-                            .then(if (docked) Modifier else Modifier.navigationBarsPadding().then(if (searchActive) Modifier.imePadding() else Modifier).padding(horizontal = if (settings.navStyle == NavBarStyle.FLOATING) 19.dp else 12.dp, vertical = if (settings.navStyle == NavBarStyle.FLOATING) 6.dp else 8.dp)),
+                            .then(if (docked) Modifier else Modifier.navigationBarsPadding().then(if (searchActive) Modifier.imePadding() else Modifier).padding(horizontal = if (settings.navStyle == NavBarStyle.FLOATING) 16.dp else 12.dp, vertical = if (settings.navStyle == NavBarStyle.FLOATING) 6.dp else 8.dp)),
                     ) {
                         AnimatedVisibility(inSession && route != Routes.TOGETHER, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                             TogetherPill(together, Modifier.padding(bottom = 8.dp)) { navigator.go(Routes.TOGETHER) }
@@ -1839,7 +1839,7 @@ internal fun navFill(fill: com.prism.music.data.prefs.NavBarFill): Color {
 internal fun TabItem(tab: Tab, selected: Boolean, labels: NavLabels, compact: Float, modifier: Modifier, line: Boolean = false, externalIndicator: Boolean = false, enabled: Boolean = true, clickLabel: String = tab.label, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val adaptive = com.prism.music.ui.theme.LocalAdaptiveGlassDark.current != null
-    val fg = if (selected) scheme.onSurface else if (adaptive) scheme.onSurface.copy(alpha = .64f) else scheme.ink3
+    val fg = if (selected) scheme.onSurface else if (adaptive) scheme.onSurface.copy(alpha = .60f) else scheme.ink3
     // Aura × Spectrum: the current tab is lifted on the glass, with a short line of split light under it.
     val lifted = com.prism.music.ui.components.frostFill(2.6f)
     val indicator by animateColorAsState(if (selected && !line && !externalIndicator) lifted else Color.Transparent, label = "tab")
@@ -1877,11 +1877,11 @@ internal fun TabItem(tab: Tab, selected: Boolean, labels: NavLabels, compact: Fl
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(icon, tab.label, tint = fg, modifier = Modifier.size(if (externalIndicator) 28.dp - 2.dp * compact else 24.dp + (if (selected) 2.dp * compact else 0.dp)).then(if (selected && !adaptive) Modifier.tabTint(tabTint) else Modifier))
+            Icon(icon, tab.label, tint = fg, modifier = Modifier.size(if (externalIndicator) 24.dp + 2.dp * compact else 24.dp + (if (selected) 2.dp * compact else 0.dp)).then(if (selected && !adaptive) Modifier.tabTint(tabTint) else Modifier))
             // #237: a long name ("Liked songs") gets smaller rather than cut off, kept clear of the rounded corners, and
             // its line keeps its full height with big text; the bar slimming down only hides it.
             run {
-                val style = MaterialTheme.typography.labelSmall
+                val style = if (externalIndicator) MaterialTheme.typography.labelSmall.copy(fontSize = MaterialTheme.typography.labelSmall.fontSize * .90f) else MaterialTheme.typography.labelSmall
                 val lineHeight = with(androidx.compose.ui.platform.LocalDensity.current) { style.lineHeight.toDp() }.coerceAtLeast(16.dp)
                 Box(Modifier.padding(top = (if (externalIndicator) 1.dp else 2.dp) * (1f - compact)).height(lerp(lineHeight, 0.dp, compact)).clipToBounds().graphicsLayer { alpha = (1f - compact * 1.6f).coerceIn(0f, 1f) }) {
                     Text(
@@ -1902,7 +1902,7 @@ internal fun TabItem(tab: Tab, selected: Boolean, labels: NavLabels, compact: Fl
         ) {
             Box(Modifier.size(52.dp, 32.dp).clip(CircleShape).background(indicator), contentAlignment = Alignment.Center) {
                 // 24 dp as in the other label styles (#272: 22 here made every icon a little smaller with "Selected").
-                Icon(icon, tab.label, tint = fg, modifier = Modifier.size(if (externalIndicator) 28.dp - 2.dp * compact else 24.dp + (if (selected) 2.dp * compact else 0.dp)).then(if (selected && !adaptive) Modifier.tabTint(tabTint) else Modifier))
+                Icon(icon, tab.label, tint = fg, modifier = Modifier.size(if (externalIndicator) 24.dp + 2.dp * compact else 24.dp + (if (selected) 2.dp * compact else 0.dp)).then(if (selected && !adaptive) Modifier.tabTint(tabTint) else Modifier))
             }
             AnimatedVisibility(selected && compact < 0.5f, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 Text(
@@ -1915,7 +1915,7 @@ internal fun TabItem(tab: Tab, selected: Boolean, labels: NavLabels, compact: Fl
         }
         NavLabels.NEVER -> Box(modifier.then(spectrumLine).then(click), contentAlignment = Alignment.Center) {
             Box(Modifier.size(52.dp, 40.dp).clip(CircleShape).background(indicator), contentAlignment = Alignment.Center) {
-                Icon(icon, tab.label, tint = fg, modifier = Modifier.size(if (externalIndicator) 28.dp - 2.dp * compact else 24.dp + (if (selected) 2.dp * compact else 0.dp)).then(if (selected && !adaptive) Modifier.tabTint(tabTint) else Modifier))
+                Icon(icon, tab.label, tint = fg, modifier = Modifier.size(if (externalIndicator) 24.dp + 2.dp * compact else 24.dp + (if (selected) 2.dp * compact else 0.dp)).then(if (selected && !adaptive) Modifier.tabTint(tabTint) else Modifier))
             }
         }
         // Words only (1.7.6): the tabs' names, no icons; the current one bolder.

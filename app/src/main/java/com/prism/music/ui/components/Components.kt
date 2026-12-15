@@ -74,6 +74,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -111,6 +113,7 @@ fun Artwork(
     size: Int = 544,
     placeholderIcon: ImageVector = PrismIcons.Song,
     contentScale: ContentScale = ContentScale.Crop,
+    colorFilter: androidx.compose.ui.graphics.ColorFilter? = null,
 ) {
     val placeholderAccent = com.prism.music.ui.theme.LocalUserAccent.current
     val model = remember(url, size) { url?.let { hiRes(it, size) } }
@@ -128,6 +131,7 @@ fun Artwork(
             onLoading = { imageReady = false }, onSuccess = { imageReady = true }, onError = { imageReady = false },
             contentDescription = null,
             contentScale = contentScale,
+            colorFilter = colorFilter,
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -197,6 +201,8 @@ fun SongRow(
         rememberRowMarks(c.library.likedIds, c.downloadState, c.downloadStandIns, c.videoState) { s -> c.downloads.playsFromPhone(s) }
     }
     var menu by remember { mutableStateOf(false) }
+    val anchor = remember(song.id) { TrackMenuAnchor() }
+    var openedAnchor by remember(song.id) { mutableStateOf<androidx.compose.ui.unit.IntRect?>(null) }
     val done = androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
     // Each row recomposes only when its own marks change, not every time any download, like or video changes anywhere
     // (a list on screen while Smart Downloads ran was rebuilt row by row at each step).
@@ -213,17 +219,17 @@ fun SongRow(
     val pick by remember(song.id, selection, pickable) { derivedStateOf { if (pickable) selection?.picked?.let { song.id in it } else null } }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     SongRowLayout(
-        song, modifier, index, playing, trailingInfo, starred,
+        song, modifier.onGloballyPositioned { anchor.row = it.boundsInWindow().menuRect() }, index, playing, trailingInfo, starred,
         liked = liked, downloaded = downloaded, videoSaved = videoSaved, showAlbum = showAlbum,
         onLongClick = when {
             pick != null -> ({ selection!!.toggle(song) })
             pickable -> ({ haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); selection!!.start(song, selectScope) })
-            else -> onLongClick ?: { menu = true }
+            else -> onLongClick ?: { openedAnchor = anchor.row; menu = true }
         },
-        onMore = { menu = true }, onClick = if (pick != null) ({ selection!!.toggle(song) }) else onClick,
+        onMore = { openedAnchor = anchor.button ?: anchor.row; menu = true }, moreAnchor = anchor, onClick = if (pick != null) ({ selection!!.toggle(song) }) else onClick,
         pick = pick, position = position, albumTrack = albumTrack, albumDivider = albumDivider, separator = separator, tabletColumns = tabletColumns,
     )
-    if (menu) SongActionsSheet(song, extraActions) { menu = false }
+    if (menu) SongActionsSheet(song, extraActions, anchor = openedAnchor) { menu = false }
 }
 
 /**
@@ -284,6 +290,7 @@ fun SongRowLayout(
     albumDivider: Boolean = false,
     separator: Boolean? = null,
     tabletColumns: Boolean = false,
+    moreAnchor: TrackMenuAnchor? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val lightPage = scheme.background.luminance() > 0.5f
@@ -370,7 +377,7 @@ fun SongRowLayout(
             color = pageMark ?: songRowBarColor(lightPage, scheme.onSurface), spectrum = pageMark == null, deep = lightPage,
         )
         if (tabletColumns && !playing) Spacer(Modifier.width(21.dp))
-        if (pick == null) IconButton(onClick = onMore) { Icon(PrismIcons.More, tr(R.string.more), Modifier.size(20.dp), tint = quietInk) }
+        if (pick == null) IconButton(onClick = onMore, modifier = if (moreAnchor != null) Modifier.onGloballyPositioned { moreAnchor.button = it.boundsInWindow().menuRect() } else Modifier) { Icon(PrismIcons.More, tr(R.string.more), Modifier.size(20.dp), tint = quietInk) }
         else Box(Modifier.size(48.dp).testTag("pick"), contentAlignment = Alignment.Center) {
             if (pick) Icon(PrismIcons.CheckCircle, tr(R.string.picked), Modifier.size(22.dp), tint = scheme.onSurface)
             else Box(Modifier.size(20.dp).border(1.5.dp, quietInk, androidx.compose.foundation.shape.CircleShape))
@@ -632,13 +639,14 @@ fun MarqueeText(text: String, modifier: Modifier = Modifier, style: androidx.com
 
 /** A search pill for filtering a list in place ("Search in playlist"), as you type. [container] defaults to the theme's. */
 @Composable
-fun SearchField(query: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, container: Color = Color.Unspecified) {
+fun SearchField(query: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, container: Color = Color.Unspecified, settingsStyle: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    // A glass pill (or the page's [container] fill).
+    // Settings' rounded inset search uses the same text field and semantics as the regular pill.
+    val fieldShape = if (settingsStyle) RoundedCornerShape(12.dp) else CircleShape
     Row(
-        modifier.fillMaxWidth().height(48.dp).clip(CircleShape)
-            .background(if (container != Color.Unspecified) container else glassFill(1.4f)).border(1.dp, glassEdge(), CircleShape)
+        modifier.fillMaxWidth().height(48.dp).clip(fieldShape)
+            .background(if (container != Color.Unspecified) container else if (settingsStyle) scheme.surfaceContainerHigh else glassFill(1.4f)).border(if (settingsStyle) 0.dp else 1.dp, glassEdge(), fieldShape)
             .padding(start = com.prism.music.ui.theme.tabletContentInset(16.dp), end = com.prism.music.ui.theme.tabletContentInset(4.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -795,7 +803,7 @@ fun videoDownloadAction(song: Song, video: com.prism.music.download.VideoDownloa
  */
 @Composable
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss: () -> Unit) {
+fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), anchor: androidx.compose.ui.unit.IntRect? = null, onDismiss: () -> Unit) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     val context = LocalContext.current
@@ -861,7 +869,7 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
         if (rss) null else ActionItem(PrismIcons.PlaylistAdd, tr(R.string.add_to_playlist), keepOpen = true) { pickPlaylist = true },
         if (rss) null else ActionItem(PrismIcons.Tag, tr(R.string.add_a_tag), value = tagsValue(songTags), active = songTags.isNotEmpty(), keepOpen = true) { tagging = true },
         // A picked version's album and artists (#328): it plays as that recording.
-        shown.album?.id?.let { id -> ActionItem(PrismIcons.Album, tr(R.string.go_to_album), value = shown.album?.title?.takeIf { it.length <= 22 }) { nav.openAlbumFromSong(shown) } },
+        shown.album?.id?.let { id -> ActionItem(PrismIcons.Album, tr(R.string.go_to_album), value = shown.album?.title) { nav.openAlbumFromSong(shown) } },
     ) + goToArtists(shown) { route -> nav.previewArtists(shown); nav.go(route) } + listOfNotNull(
         // Who performed, wrote and produced it (Reddit 1.7).
         if (song.isEpisode || local || song.isLive) null else ActionItem(PrismIcons.Info, tr(R.string.song_credits), keepOpen = true) { credits = true },
@@ -891,7 +899,7 @@ fun SongActionsSheet(song: Song, extra: List<SheetItem> = emptyList(), onDismiss
     )
 
     val songArt = c.covers.art(song)
-    ActionSheet(songArt, onDismiss) { close ->
+    ActionSheet(songArt, onDismiss, floating = true, anchor = anchor) { close ->
         ActionHeader(songArt, shown.title,
             listOfNotNull(shown.artistText, formatDuration(shown.durationSec).takeIf { it.isNotEmpty() }).joinToString(" · "),
             placeholderIcon = PrismIcons.Song)

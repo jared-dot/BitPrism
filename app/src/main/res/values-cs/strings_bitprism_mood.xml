@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Nálada pro vás</string>
+    <string name="bp_mood_energy_desc">Energické skladby pro pohyb.</string>
+    <string name="bp_mood_relax_desc">Klidné zvuky pro zpomalení.</string>
+    <string name="bp_mood_blue_desc">Smutné písně, když je potřebujete.</string>
+    <string name="bp_mood_focus_desc">Hudba pro soustředění.</string>
+    <string name="bp_mood_love_desc">Romantické písně pro tuto chvíli.</string>
+    <string name="bp_mood_good_desc">Veselé skladby pro lepší den.</string>
+    <string name="bp_mood_discover_desc">Objevte hudbu pro tuto náladu.</string>
+</resources>

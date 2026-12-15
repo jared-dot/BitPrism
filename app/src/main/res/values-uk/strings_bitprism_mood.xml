@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Настрій для вас</string>
+    <string name="bp_mood_energy_desc">Енергійні треки, що спонукають рухатися.</string>
+    <string name="bp_mood_relax_desc">Спокійні звуки для відпочинку.</string>
+    <string name="bp_mood_blue_desc">Сумні пісні, коли вони потрібні.</string>
+    <string name="bp_mood_focus_desc">Музика для зосередження.</string>
+    <string name="bp_mood_love_desc">Романтичні пісні для цієї миті.</string>
+    <string name="bp_mood_good_desc">Веселі пісні, що покращують день.</string>
+    <string name="bp_mood_discover_desc">Відкрийте музику для цього настрою.</string>
+</resources>

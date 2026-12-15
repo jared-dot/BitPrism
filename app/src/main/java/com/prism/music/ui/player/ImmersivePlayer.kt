@@ -379,7 +379,7 @@ fun ImmersivePlayer(
                         .border(2.dp, com.prism.music.ui.theme.PrismTokens.spectrumRing(), CircleShape)
                         .clickable(onClickLabel = if (isPlaying) tr(R.string.widget_pause) else tr(R.string.widget_play)) { haptics.click(); poke++; c.player.togglePlay() },
                     contentAlignment = Alignment.Center,
-                ) { Icon(if (isPlaying) PrismIcons.Pause else PrismIcons.Play, if (isPlaying) tr(R.string.widget_pause) else tr(R.string.widget_play), Modifier.size(26.dp), tint = Color.Black) }
+                ) { PlayPauseMotion(isPlaying, if (isPlaying) tr(R.string.widget_pause) else tr(R.string.widget_play), Modifier.size(26.dp), Color.Black) }
                 ImmersiveGlyph(PrismIcons.Next, tr(R.string.widget_next)) { haptics.tick(); poke++; c.player.next() }
                 HoldToLeaveButton(
                     onTap = { menu = true },
@@ -739,8 +739,16 @@ internal fun ImmersiveListWords(
 /** Previous / next in immersive mode's capsule. */
 @Composable
 private fun ImmersiveGlyph(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
+    var pulse by remember { mutableStateOf(0) }
     Box(
-        Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = description, onClick = onClick),
+        Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = description) { pulse++; onClick() },
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, description, Modifier.size(26.dp), tint = Color.White) }
+    ) {
+        if (icon == PrismIcons.Next || icon == PrismIcons.Previous) {
+            val double = com.prism.music.ui.theme.LocalAppSettings.current.transportStyle == com.prism.music.data.prefs.TransportStyle.GLYPHS
+            val glyph = if (!double) icon else if (icon == PrismIcons.Next) PrismIcons.Forward else PrismIcons.Backward
+            SkipMotion(glyph, description, pulse, Modifier.size(26.dp), Color.White)
+        }
+        else Icon(icon, description, Modifier.size(26.dp), tint = Color.White)
+    }
 }

@@ -89,6 +89,8 @@ fun SheetItem.toAction() = ActionItem(icon, label, danger = danger, onClick = on
 fun ActionSheet(
     art: String?,
     onDismiss: () -> Unit,
+    floating: Boolean = false,
+    anchor: androidx.compose.ui.unit.IntRect? = null,
     content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
 ) {
     val settings = LocalAppSettings.current
@@ -97,6 +99,10 @@ fun ActionSheet(
     val palette = rememberArtPalette(art)
     val scheme = MaterialTheme.colorScheme
     ArtworkAccent(palette) {
+        if (floating) {
+            AnchoredActionMenu(anchor, onDismiss, scheme.surfaceContainerLow, content)
+            return@ArtworkAccent
+        }
         PrismSheet(
             onDismiss,
             containerColor = if (settings.performanceMode) scheme.surfaceContainerLow else (if (frosted) palette?.settle(dark) ?: scheme.surfaceContainerLow else scheme.surfaceContainerLow).copy(alpha = settings.menuTint),
@@ -213,6 +219,14 @@ fun QuickActions(items: List<ActionItem>, flat: Boolean = false, onPick: (Action
 fun ActionGroup(title: String?, items: List<ActionItem>, onPick: (ActionItem) -> Unit) {
     if (items.isEmpty()) return
     val ui = LocalUi.current
+    if (LocalAnchoredActionMenu.current) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+            HorizontalDivider(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .12f))
+            if (title != null) Eyebrow(title, Modifier.padding(start = 8.dp, top = 3.dp, bottom = 3.dp))
+            items.forEach { a -> ActionRow(a) { onPick(a) } }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp)) {
         if (title != null) Eyebrow(title, Modifier.padding(start = 8.dp, bottom = 8.dp))
         Column(Modifier.fillMaxWidth().clip(ui.card).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .12f))) {
@@ -227,6 +241,7 @@ fun ActionGroup(title: String?, items: List<ActionItem>, onPick: (ActionItem) ->
 @Composable
 private fun ActionRow(a: ActionItem, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val floating = LocalAnchoredActionMenu.current
     val ink = when {
         a.danger -> scheme.error
         else -> scheme.onSurface
@@ -234,7 +249,7 @@ private fun ActionRow(a: ActionItem, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 4.dp).clip(RoundedCornerShape(14.dp))
             .then(if (a.toggle != null) Modifier.actionTap(a, onClick) else Modifier.clickable(onClick = onClick))
-            .heightIn(min = 48.dp).padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
+            .heightIn(min = 48.dp).padding(start = 12.dp, end = 12.dp, top = if (floating) 8.dp else 11.dp, bottom = if (floating) 8.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -242,11 +257,12 @@ private fun ActionRow(a: ActionItem, onClick: () -> Unit) {
             tint = when { a.danger -> scheme.error; a.active -> scheme.primary; else -> scheme.onSurface },
         )
         Spacer(Modifier.width(13.dp))
-        Text(
-            a.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
-            color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        if (a.value != null) Text(
+        val metadata = floating && a.value != null && (a.icon == PrismIcons.Album || a.icon == PrismIcons.Person)
+        Column(Modifier.weight(1f)) {
+            Text(a.label, style = if (floating) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, color = ink, maxLines = if (floating) 2 else 1, overflow = TextOverflow.Ellipsis)
+            if (metadata) Text(a.value.orEmpty(), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (a.value != null && !metadata) Text(
             a.value, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
             color = if (a.active) scheme.onSurface else scheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp),
         ) else if (a.active) Icon(PrismIcons.Check, null, Modifier.size(20.dp), tint = scheme.onSurface)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">מצב רוח בשבילך</string>
+    <string name="bp_mood_energy_desc">שירים מלאי אנרגיה שיניעו אותך.</string>
+    <string name="bp_mood_relax_desc">צלילים רגועים למנוחה.</string>
+    <string name="bp_mood_blue_desc">שירים עצובים כשצריך אותם.</string>
+    <string name="bp_mood_focus_desc">מוזיקה שתעזור לך להתרכז.</string>
+    <string name="bp_mood_love_desc">שירים רומנטיים לרגע הזה.</string>
+    <string name="bp_mood_good_desc">שירים שמחים שיאירו את היום.</string>
+    <string name="bp_mood_discover_desc">גלו מוזיקה למצב הרוח הזה.</string>
+</resources>

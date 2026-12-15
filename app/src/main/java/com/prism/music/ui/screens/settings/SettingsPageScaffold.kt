@@ -188,7 +188,7 @@ internal class WholePagePrefetch(
         with(own) { onNestedPrefetch(firstVisibleItemIndex) }
 }
 
-private val BAR = 60.dp
+private val BAR = 56.dp
 private const val TITLE_KEY = "settings:page:title"
 private const val PREVIEW_KEY = "settings:page:preview"
 private const val JUMP_KEY = "settings:page:jump"
@@ -287,7 +287,7 @@ fun SettingsPageScaffold(
             item(key = TITLE_KEY) {
                 Text(
                     title, Modifier.padding(start = 4.dp, end = 4.dp, bottom = 14.dp).testTag(SettingsTags.PAGE_TITLE).semantics { heading() },
-                    style = pageTitleStyle(),
+                    style = pageTitleStyle().copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                 )
             }
             if (hasPreview) item(key = PREVIEW_KEY) { Spacer(Modifier.height(full + 12.dp)) }
@@ -306,7 +306,7 @@ fun SettingsPageScaffold(
             }
             items(entries.size, key = { "entry:" + entries[it].key }) { i ->
                 val e = entries[i]
-                Box(Modifier.padding(bottom = 18.dp)) {
+                Box(Modifier.padding(bottom = 16.dp)) {
                     if (e.isGroup) SettingsGroup(e.title, info = e.info, highlight = mayGlow && found == i, content = e.content) else e.content()
                 }
             }

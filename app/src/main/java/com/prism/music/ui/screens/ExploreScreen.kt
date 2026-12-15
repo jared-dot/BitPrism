@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.prism.music.R
@@ -52,7 +53,6 @@ import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismIcons
 
 /** How many mood and genre tiles the page shows before "See all". */
-private const val MOOD_TILES = 12
 private const val SONG_ROWS = 6
 
 /**
@@ -69,6 +69,7 @@ fun ExploreScreen(bottomPadding: Dp, showBack: Boolean = true) {
     val charts = rememberLoad("charts:$country") { c.ytm.charts(country) }
     val nav = LocalNavigator.current
     val open: (BrowseItem) -> Unit = { item -> nav.open(item) { c.player.playTappedSingle(it.song) } }
+    val categoryColumns = (LocalConfiguration.current.screenWidthDp / 185).coerceIn(2, 4)
     val failedBoth = explore.state is Load.Err && charts.state is Load.Err
 
     SubPage(tr(R.string.explore), bottomPadding, Modifier.testTag("explore"), showBack = showBack,
@@ -80,7 +81,7 @@ fun ExploreScreen(bottomPadding: Dp, showBack: Boolean = true) {
         when (val s = explore.state) {
             Load.Loading -> item("exploreLoading") { LoadingState() }
             is Load.Err -> item("exploreFailed") { ErrorState(s.message) { explore.reload(false) } }
-            is Load.Ok -> exploreShelves(s.value, "explore", open)
+            is Load.Ok -> exploreShelves(s.value, "explore", categoryColumns, open)
         }
         when (val s = charts.state) {
             Load.Loading -> item("chartsLoading") { LoadingState() }
@@ -93,7 +94,7 @@ fun ExploreScreen(bottomPadding: Dp, showBack: Boolean = true) {
                         PrismChip(false, { picking = true }, page.selected?.name ?: tr(R.string.explore_pick_country), icon = PrismIcons.ChevronDown)
                     }
                 }
-                exploreShelves(page.shelves, "chart", open)
+                exploreShelves(page.shelves, "chart", categoryColumns, open)
                 if (page.shelves.isEmpty()) item("chartsNone") {
                     Text(
                         tr(R.string.explore_no_charts), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -112,20 +113,20 @@ fun ExploreScreen(bottomPadding: Dp, showBack: Boolean = true) {
 }
 
 /** Each shelf as what it holds: mood tiles, song rows, or a row of cards. Keys go by place, as titles can repeat (#346). */
-private fun LazyListScope.exploreShelves(shelves: List<Shelf>, name: String, open: (BrowseItem) -> Unit) {
+private fun LazyListScope.exploreShelves(shelves: List<Shelf>, name: String, columns: Int, open: (BrowseItem) -> Unit) {
     shelves.forEachIndexed { place, shelf ->
         if (Explore.isMoods(shelf)) {
-            val tiles = shelf.items.filterIsInstance<MoodItem>().filter { !com.prism.music.data.meta.Genres.isRegional(it.title) }
+            val tiles = shelf.items.filterIsInstance<MoodItem>()
             if (tiles.isEmpty()) return@forEachIndexed
             item(key = "$name:$place:h") {
                 val nav = LocalNavigator.current
                 SectionHeader(shelf.title, onMore = { nav.go(Routes.MOODS) })
             }
-            tiles.take(MOOD_TILES).chunked(2).forEachIndexed { r, pair ->
+            tiles.distinctBy { it.id to it.params }.chunked(columns).forEachIndexed { r, pair ->
                 item(key = "$name:$place:$r") {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pair.forEach { mood -> DiscoveryCategoryCard(mood, Modifier.weight(1f)) { open(mood) } }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        repeat(columns - pair.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

@@ -525,7 +525,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                             val ranked = (moods.state as? Load.Ok)?.value
                             if (ranked != null && ranked.picks.isNotEmpty()) {
                                 if (!online) Text(tr(R.string.you_re_offline), Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-                                HomeMoodDiscovery(ranked.picks, ranked.sections.flatMap { it.second }, cfg.titled(tr(R.string.bp_find_your_mood))) { openItem(it) }
+                                HomeMoodDiscovery(ranked.picks, ranked.sections.flatMap { it.second }, cfg.titled(tr(R.string.bp_find_your_mood)), cfg.style) { openItem(it) }
                             } else if (online) {
                                 when (val state = moods.state) {
                                     Load.Loading -> com.prism.music.ui.components.LoadingState()
