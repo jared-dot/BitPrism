@@ -29,6 +29,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.prism.music.ui.theme.LocalAppSettings
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 /** Non-observable layout coordinates. A row's scroll does not recompose the menu owner. */
 class TrackMenuAnchor {
@@ -81,18 +82,22 @@ internal fun AnchoredActionMenu(anchor: IntRect?, onDismiss: () -> Unit, surface
     val safeHeight = (LocalConfiguration.current.screenHeightDp.dp - 48.dp).coerceAtLeast(96.dp)
     val width = (LocalConfiguration.current.screenWidthDp.dp * .64f).coerceIn(216.dp, 320.dp)
         .coerceAtMost((LocalConfiguration.current.screenWidthDp.dp - 32.dp).coerceAtLeast(96.dp))
-    val state = remember { MutableTransitionState(false) }
+    val state = remember { MutableTransitionState(false).apply { targetState = true } }
     var closing by remember { mutableStateOf(false) }
-    val action = remember { arrayOfNulls<() -> Unit>(1) }
     val dismiss by rememberUpdatedState(onDismiss)
-    val finished = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
-    val close: (() -> Unit) -> Unit = { after ->
-        if (!closing) { action[0] = after; closing = true; state.targetState = false }
+    val close: (() -> Unit) -> Unit = { selected ->
+        // Commit the first choice on the click itself. Removing the anchor can dispose
+        // this popup before its transition finishes, cancelling any pending effects.
+        if (!closing) {
+            closing = true
+            state.targetState = false
+            selected()
+        }
     }
-    LaunchedEffect(Unit) { if (!closing) state.targetState = true }
-    LaunchedEffect(closing, state.isIdle, state.currentState) {
-        if (closing && state.isIdle && !state.currentState && finished.compareAndSet(false, true)) {
-            dismiss(); action[0]?.invoke()
+    LaunchedEffect(closing) {
+        if (closing) {
+            snapshotFlow { state.isIdle && !state.currentState }.first { it }
+            dismiss()
         }
     }
     val pivot = remember { mutableStateOf(TransformOrigin(.9f, .9f)) }

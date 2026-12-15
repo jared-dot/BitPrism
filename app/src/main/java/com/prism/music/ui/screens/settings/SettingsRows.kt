@@ -172,7 +172,7 @@ private fun RowFrame(
     val scheme = MaterialTheme.colorScheme
     var open by rememberSaveable(title, type) { mutableStateOf(false) }
     // The page-spacing setting still scales rows; never under a finger's reach.
-    val min = if (stacked) 48.dp else ui.gap(if (value != null) 58.dp else 50.dp).coerceAtLeast(48.dp)
+    val min = if (stacked) 48.dp else ui.gap(if (value != null) 62.dp else 54.dp).coerceAtLeast(48.dp)
     Column(
         modifier.fillMaxWidth().then(HairlineInset(if (icon != null) 62.dp else 16.dp))
             .testTag(type).semantics { settingsRowValue = spoken; settingsRowChanged = changed }

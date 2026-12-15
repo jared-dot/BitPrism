@@ -83,7 +83,8 @@ fun SheetItem.toAction() = ActionItem(icon, label, danger = danger, onClick = on
 /**
  * The menus behind ⋯ and a long press, in the app's frosted look: the sheet wears the
  * artwork ([art]) as frosted glass, as the artist and album pages do, with its accent taken from
- * the picture. [content] gets a `close { … }` that slides the sheet away and then runs the action.
+ * the picture. [content] gets a `close { … }` callback. Sheets run the action after dismissal.
+ * Floating menus commit the action on selection and animate dismissal independently.
  */
 @Composable
 fun ActionSheet(
