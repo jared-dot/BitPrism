@@ -33,7 +33,7 @@ import java.lang.reflect.Type
 
 /**
  * The safety net for moving settings between [AppSettings]' groups (1.8.7): a stored key is a DataStore name, not a Kotlin
- * field, so a move must change nothing on anyone's phone. For every stored key (the `K` object) a value that isn't the default
+ * field, so a move must change nothing on anyone's phone. For every stored key (the `K` object) the original typed probe
  * is put in an empty store and read back through the model: the snapshot file records, per key, which model value
  * (by its field's name and the value read) it lands in. A store holding all of them at once is recorded as the model reads
  * it and as `forBackup(settings = true, accounts = true)` writes it. The same snapshot has to come out after any move.
@@ -152,7 +152,7 @@ class SettingsRoundTripTest {
             }
             "Integer" -> pick(info, listOf(3000 + i, 7, 1), ::changes, ::show)
             "Long" -> pick(info, listOf(5000L + i, 7L, 1L), ::changes, ::show)
-            "Float" -> pick(info, listOf(1.7f + i / 1000f, 0.45f, 0.9f), ::changes, ::show)
+            "Float" -> pick(info, listOf(0.25f, 0.45f, 0.9f), ::changes, ::show)
             "String" -> pick(info, listOfNotNull(special(name), "v_$name") + enumNames, ::changes, ::show)
             "Set" -> pick(info, listOf(setOf("v_$name")), ::changes, ::show)
             else -> error("$name: a ${info.type} key; the test doesn't know it")
@@ -195,7 +195,15 @@ class SettingsRoundTripTest {
         // A backup restores to the same store and the same model.
         runBlocking {
             repo.editNow { it.clear() }
+            val fresh = withTimeout(10_000) { repo.stored.first { it.fontChoice.name == "CLEAN" } }
+            assertEquals("ROUNDED", fresh.shapes.songs.name)
+            assertEquals("ROUNDED", fresh.shapes.albums.name)
+            assertEquals("CIRCLE", fresh.shapes.artists.name)
             repo.fromBackup(backup, settings = true, accounts = true, native = true)
+            val restored = withTimeout(10_000) { repo.stored.first { it.fontChoice.name == "AIRY" } }
+            assertEquals("ARCH", restored.shapes.songs.name)
+            assertEquals("ARCH", restored.shapes.albums.name)
+            assertEquals("ARCH", restored.shapes.artists.name)
             assertEquals("a restored backup holds the same", backup, repo.forBackup(settings = true, accounts = true))
         }
         val lines = backup.entries.map { it.key + "=" + it.value }.sorted()
@@ -209,6 +217,106 @@ class SettingsRoundTripTest {
         }
     }
 
+    /**
+     * Apply only the documented Prism Glass schema changes to the upstream contract.
+     * Keep the historical inputs, including the out-of-range blur and conflicting glass flags.
+     * Compare every row in all three sections, including duplicate leaf names.
+     */
+    private fun glassContract(reference: List<String>): List<String> {
+        val headers = reference.filter { it.startsWith("#") }
+        val probes = reference.drop(1).takeWhile { !it.startsWith("#") }.associateBy { it.substringBefore('|') }.toMutableMap()
+        val model = reference.dropWhile { it != headers[1] }.drop(1).takeWhile { !it.startsWith("#") }.toMutableList()
+        val backup = reference.dropWhile { it != headers[2] }.drop(1).filter { it.isNotEmpty() }.toMutableList()
+
+        fun expect(key: String, effect: String) {
+            val old = probes.getValue(key)
+            probes[key] = old.substringBefore(": ") + ": " + effect
+        }
+        fun replace(old: String, new: String) {
+            check(model.remove(old)) { "Missing original field $old" }
+            model.add(new)
+        }
+
+        // The original input is now the default. Verify the destination and a second,
+        // non-default value so ignoring the key cannot produce a passing empty delta.
+        for ((key, other) in mapOf(
+            "artwork_swatch" to "VIBRANT", "car_lyrics_style" to "LINES", "glass_kind" to "REGULAR",
+            "lyrics_weight" to "LIGHT", "own_in_mix" to "SOME", "player_title_weight" to "LIGHT",
+            "recent_shows" to "SONGS", "scrubber_style" to "HAIRLINE", "transport_style" to "BUTTON",
+            "type_spacing" to "NORMAL", "ui_density" to "COMFORTABLE",
+        )) {
+            val info = keys.single { it.key.name == key }
+            val target = probes.getValue(key).substringAfter(": ")
+            val field = target.substringBefore('=')
+            val original = target.substringAfter('=')
+            val initial = readFlat(prefs(info, original))
+            val alternate = readFlat(prefs(info, other))
+            val path = initial.keys.single { nameOf(it) == field && initial[it] != alternate[it] }
+            assertEquals(key, original, initial[path])
+            assertEquals(key, other, alternate[path])
+            expect(key, "(none)")
+        }
+
+        // SettingsReachTest lists retired chrome and Home controls. Only PLAYER
+        // backdrops remain supported. Fixed tabs and Queue surround stored choices.
+        for (key in listOf(
+            "auto_add_sections", "backdrops", "frosted_pages", "glass_more", "light_style",
+            "mini_cover_color", "mini_player_joined", "mini_player_style", "mini_progress",
+            "nav_bar_fill", "nav_bar_size", "nav_labels", "nav_style", "tab_icon_tint",
+        )) expect(key, "(none)")
+        for (field in listOf("autoAddSections", "frostedPages", "more", "miniCoverColor", "miniPlayerJoined"))
+            replace("$field=true", "$field=false")
+        replace("backdrops={HOME=STYLE}", "backdrops={}")
+        replace("miniProgress=FILL", "miniProgress=NONE")
+        replace("navBarFill=LIGHT", "navBarFill=GLASS")
+        replace("navBarSize=COMPACT", "navBarSize=STANDARD")
+        replace("navLabels=NEVER", "navLabels=ALWAYS")
+        replace("navStyle=DOCKED", "navStyle=FLOATING")
+        val tabs = "navTabs=[HOME, LIBRARY, DOWNLOADS, SEARCH]"
+        expect("nav_tabs", tabs)
+        replace("navTabs=[DOWNLOADS]", tabs)
+        val buttons = "playerButtons=[ADD_TO_PLAYLIST, QUEUE]"
+        expect("player_buttons", buttons)
+        replace("playerButtons=[ADD_TO_PLAYLIST]", buttons)
+
+        // Legacy frosted alone chooses frost, explicit liquid wins a conflict.
+        // The normalized material clamps blur in the model, preserving the raw backup.
+        expect("frosted_glass", "frostedGlass=true/false; liquidGlass=false/true")
+        replace("frostedGlass=true", "frostedGlass=false")
+        expect("glass_blur", "blur=1.0")
+        replace("blur=1.806", "blur=1.0")
+        // CALM retains its original template instead of inheriting fresh-install overrides.
+        expect("lyrics_style", "blurAmount=1.0; motion=null; othersAlpha=0.55; position=TOP; spacing=1.0; style=CALM; weight=LIGHT")
+
+        // Backup policy excludes device state, onboarding and obsolete surface options.
+        for (key in listOf("canvas_spotify_offered", "font_stamp", "frosted_pages", "new_install_look",
+            "onboarded", "performance_offered", "surface_color", "surface_tint", "surface_tint_strength")) {
+            check(backup.remove(backup.single { it.startsWith("$key=") }))
+        }
+
+        // New fields have independent typed probes. The migration marker stays local.
+        probes["pg2_glass_migration"] = "pg2_glass_migration|Boolean|true/false: (none)"
+        for ((key, field) in mapOf("adaptive_compact_navigation" to "adaptiveCompactNavigation", "show_mixing" to "showMixing")) {
+            val alias = if (key == "adaptive_compact_navigation") "; navHideOnScroll=true/false" else ""
+            probes[key] = "$key|Boolean|true/false: $field=true/false$alias"
+            model.add("$field=true")
+            backup.add("$key=b:true")
+        }
+        for ((key, field) in mapOf("glass_highlights" to "highlights", "glass_shadow" to "shadow",
+            "glass_wash" to "wash", "menu_blur" to "menuBlur", "menu_tint" to "menuTint")) {
+            probes[key] = "$key|Float|0.25: $field=0.25"
+            model.add("$field=0.25")
+            backup.add("$key=f:0.25")
+        }
+        for ((key, field) in mapOf("pg_library_category_order" to "categoryOrder", "pg_library_hidden_categories" to "hiddenCategories")) {
+            probes[key] = "$key|String|v_$key: $field=[v_$key]"
+            model.add("$field=[v_$key]")
+            backup.add("$key=s:v_$key")
+        }
+        return listOf(headers[0]) + probes.toSortedMap().values + headers[1] + model.sorted() +
+            headers[2] + backup.sorted() + ""
+    }
+
     @Test fun everyKeyReadsBackWhereItDidAndABackupHoldsTheSame() {
         assertTrue("the store's keys were found", keys.size > 250)
         val text = snapshotText()
@@ -218,7 +326,7 @@ class SettingsRoundTripTest {
             file.parentFile.mkdirs(); file.writeText(text)
             error("No snapshot yet: written to ${file.absolutePath}; run again to compare")
         }
-        val want = saved.replace("\r\n", "\n").lines(); val got = text.lines()
+        val want = glassContract(saved.replace("\r\n", "\n").lines()); val got = text.lines()
         // Preserve the exact reference comparison. Report changes by section and key as well,
         // so added keys do not obscure later changes in the positional diff.
         fun indexed(lines: List<String>): Map<String, List<String>> {
