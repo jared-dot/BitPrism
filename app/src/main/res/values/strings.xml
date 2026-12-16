@@ -6131,4 +6131,6 @@
     <string name="original_red">Original Red</string>
     <string name="system_adaptive">System adaptive</string>
     <string name="monochrome_dark">Monochrome Dark</string>
+    <string name="bp_discover_music">Discover music</string>
+    <string name="bp_top_picks_empty">Play and like music to discover more recommendations.</string>
 </resources>

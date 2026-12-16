@@ -1,5 +1,7 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.ui.components.ReferenceCollectionRow
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -127,6 +129,7 @@ fun LibrarySearchScreen(initial: String, bottomPadding: androidx.compose.ui.unit
         val songs = remember(found) { found.mapNotNull { (it.item as? SongItem)?.song } }
         val source = QueueSource(QueueKind.OTHER, tr(R.string.your_library))
         LazyColumn(Modifier.fillMaxSize().testTag("libraryResults"), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
+            if (entries == null) item("loading") { com.prism.music.ui.components.LoadingState() }
             if (entries != null && found.isEmpty() && (query.isNotBlank() || filter != LibFilter())) item("none") {
                 EmptyState(PrismIcons.Search, tr(R.string.nothing_in_your_library_matches), tr(R.string.try_fewer_words_or_another_filter))
             }
@@ -144,7 +147,7 @@ fun LibrarySearchScreen(initial: String, bottomPadding: androidx.compose.ui.unit
                     val s = (e.item as? SongItem)?.song
                     val separator = found.getOrNull(i + 1)?.let { kind != null || it.kind == e.kind } == true
                     if (s != null) SongRow(s, separator = separator) { c.player.playTapped(songs, songs.indexOfFirst { it.id == s.id }.coerceAtLeast(0), source) }
-                    else ResultRow(e.item, separator = separator) { nav.open(e.item) { c.player.playTappedSingle(it.song) } }
+                    else ReferenceCollectionRow(e.item, separator = separator) { nav.open(e.item) { c.player.playTappedSingle(it.song) } }
                 }
             }
         }

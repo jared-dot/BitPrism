@@ -333,7 +333,7 @@ internal fun shownSongKey(currentId: String?, blendToId: String?): String? = ble
  * the queue live inside the player; the sleeve collapses into a header for them.
  */
 @Composable
-fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tabletPortrait: Boolean = false, onImmersiveToggle: (() -> Unit)? = null, onCollapse: () -> Unit) {
+fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tabletPortrait: Boolean = false, onImmersiveToggle: (() -> Unit)? = null, menuHaze: dev.chrisbanes.haze.HazeState? = null, onCollapse: () -> Unit) {
     val c = LocalContainer.current
     val pc = c.player
     val nav = LocalNavigator.current
@@ -563,7 +563,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
     androidx.activity.compose.PredictiveBackHandler(enabled = !adaptivePane && !internalBack && !closing) { events ->
         val useFlight = CoverFlight.returnsWith(settings.view.coverFlight, settings.view.coverFlightBack, settings.reduceMotion) && CoverFlight.beginPredictiveReturn(song.id)
         gestureFlight = useFlight
-        if (useFlight) cover.pulled = true
+        cover.pulled = true
         try {
             events.collect { event ->
                 val amount = if (settings.reduceMotion) 0f else event.progress.coerceIn(0f, 1f)
@@ -582,6 +582,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                 if (useFlight) CoverFlight.cancelPredictiveReturn() else dismiss.animateTo(0f, spring())
                 gestureFlight = false
+                cover.pulled = false
             }
             throw cancel
         }
@@ -980,7 +981,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                 scaleX = 1f - f * 0.06f; scaleY = 1f - f * 0.06f
                 shape = RoundedCornerShape((f * 140).dp); clip = f > 0f
             }
-            .background(PlayerFallbackBackdrop)
+            .then(if (menuHaze != null) Modifier.glassSource(menuHaze, true, PlayerFallbackBackdrop) else Modifier.background(PlayerFallbackBackdrop))
             // A touch or a key anywhere keeps the controls up over a full-screen canvas (seen on its way down, taken from nobody).
             .pointerInput(canvasFades) {
                 if (!canvasFades) return@pointerInput
@@ -1132,7 +1133,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                 onDragCancel = { if (!closing) scope.launch { dismiss.animateTo(0f) } },
             ) { change, amount ->
                 change.consume()
-                if (!closing) scope.launch { dismiss.snapTo((dismiss.value + amount).coerceAtLeast(0f)) }
+                if (!closing) { cover.pulled = true; scope.launch { dismiss.snapTo((dismiss.value + amount).coerceAtLeast(0f)) } }
             }
         }
         // Settings → Player → Gestures (1.7.4): what a swipe, double tap or long press on the cover does. Read from the
@@ -1188,7 +1189,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                 change.consume()
                 total += amount
                 // Back above where it started: follow the finger back to the top rather than stopping short of it.
-                if (!closing) scope.launch { dismiss.snapTo(total.coerceAtLeast(0f)) }
+                if (!closing) { if (total > 0f) cover.pulled = true; scope.launch { dismiss.snapTo(total.coerceAtLeast(0f)) } }
             }
         }
         val sleeveGesture = if (docked) Modifier else sleeveDrag(lyricsOpen, queueOpen, statsOpen)

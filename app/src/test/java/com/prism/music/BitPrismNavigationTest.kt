@@ -8,14 +8,16 @@ import org.junit.Test
 
 class BitPrismNavigationTest {
     @Test fun defaultAndMissingValuesUseFiveDestinations() {
-        assertEquals(listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.RADIO, NavTab.LIBRARY, NavTab.SEARCH), NavTabOrder.read(null))
+        assertEquals(listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.PODCASTS, NavTab.LIBRARY, NavTab.SEARCH), NavTabOrder.read(null))
         assertEquals(NavTabOrder.defaults, NavTabOrder.read(""))
         assertEquals(NavTabOrder.defaults, NavTabOrder.read("UNKNOWN"))
     }
     @Test fun legacyAndExplicitOrderSurvive() {
         assertEquals(listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.PODCASTS, NavTab.SEARCH), NavTabOrder.read("HOME,LIBRARY,PODCASTS,SEARCH"))
         val order = listOf(NavTab.LIBRARY, NavTab.HOME, NavTab.RADIO, NavTab.DOWNLOADS, NavTab.SEARCH)
-        assertEquals(order, NavTabOrder.read(order.joinToString(",") { it.name }))
+        assertEquals(order.map(NavTabOrder::canonical), NavTabOrder.read(order.joinToString(",") { it.name }))
+        assertEquals(listOf(NavTab.HOME, NavTab.PODCASTS, NavTab.LIBRARY, NavTab.SEARCH), NavTabOrder.read("HOME,RADIO,PODCASTS,LIBRARY,SEARCH"))
+        assertTrue(NavTab.RADIO !in NavTabOrder.offered)
         assertEquals(listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.DOWNLOADS, NavTab.SEARCH), NavTabOrder.read("DOWNLOADS"))
     }
     @Test fun invalidConfigurationsKeepReachableCoreDestinations() {

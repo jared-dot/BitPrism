@@ -3,4 +3,17 @@
     <string name="bp_top_picks">Top Picks for You</string>
     <string name="bp_find_your_mood">Find Your Mood</string>
     <string name="bp_subscriptions">Subscriptions</string>
+    <string name="bp_podcast_download_empty">Downloaded podcast episodes will appear here.</string>
+    <string name="bp_podcast_for_you">Podcasts for you</string>
+    <string name="bp_rss_manage">RSS feeds</string>
+    <string name="bp_rss_copy_address">Copy feed address</string>
+    <string name="bp_podcast_search_unavailable">Online podcast results are unavailable. Try again to search the catalogue.</string>
+    <string name="bp_podcast_shows_empty">Follow a show or add an RSS feed to see it here.</string>
+    <string name="bp_podcast_episodes_empty">Episodes you save or start listening to will appear here.</string>
+    <string name="bp_artist_station">Artist station</string>
+    <string name="bp_artist_mix">Artist mix</string>
+    <string name="bp_new_episodes">New episodes</string>
+    <string name="bp_open_show">Open show</string>
+    <string name="bp_save_episode">Save episode for later</string>
+    <string name="bp_manage_saved">Manage saved episodes</string>
 </resources>

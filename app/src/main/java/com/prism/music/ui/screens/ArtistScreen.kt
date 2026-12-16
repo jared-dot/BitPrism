@@ -1180,7 +1180,7 @@ private fun ReleaseCard(item: BrowseItem, modifier: Modifier, open: (BrowseItem)
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
         Artwork(
-            LocalContainer.current.covers.art(item), Modifier.matchParentSize().collectionArtworkMotion(sourceToken = origin.token), ui.albumArt,
+            LocalContainer.current.covers.art(item), Modifier.matchParentSize().collectionArtworkMotion(sourceToken = origin.token), if (com.prism.music.ui.components.LocalReferenceCollection.current) androidx.compose.foundation.shape.RoundedCornerShape(12.dp) else ui.albumArt,
             size = 720, placeholderIcon = PrismIcons.Play,
         )
         }

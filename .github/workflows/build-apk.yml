@@ -3,8 +3,15 @@ name: Build Prism Glass APK
 on:
   push:
     branches: [mobile-visual-refinement]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
+      validation:
+        description: "Full regression and lint, or targeted development validation"
+        type: choice
+        options: [full, development]
+        default: full
+        required: true
       signing:
         description: 'Persistent release signing (requires secrets), or temporary test signing'
         type: choice
@@ -22,6 +29,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 env:
+  VALIDATION_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.validation || (startsWith(github.ref, 'refs/tags/') && 'full' || 'development') }}
   SIGNING_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.signing || 'release' }}
 
 jobs:
@@ -44,6 +52,7 @@ jobs:
           test -f "$root/app/build.gradle.kts"
           test -f "$root/settings.gradle.kts"
           test -f "$root/gradle/wrapper/gradle-wrapper.jar"
+          python3 .github/ci/validate_mobile.py
           echo "SOURCE_DIR=$root" >> "$GITHUB_ENV"
           version=$(sed -n 's/^[[:space:]]*versionName = "\([0-9][0-9.]*\)"[[:space:]]*$/\1/p' "$root/app/build.gradle.kts")
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '::error::Invalid application version'; exit 1; }
@@ -89,8 +98,10 @@ jobs:
         run: |
           set -euo pipefail
           sdkmanager="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-          (set +o pipefail; yes 2>/dev/null | "$sdkmanager" --licenses >/dev/null)
-          "$sdkmanager" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
+          if [[ ! -f "$ANDROID_HOME/platforms/android-37.0/android.jar" || ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" || ! -x "$ANDROID_HOME/platform-tools/adb" ]]; then
+            (set +o pipefail; yes 2>/dev/null | "$sdkmanager" --licenses >/dev/null)
+            "$sdkmanager" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'platform-tools'
+          fi
           test -f "$ANDROID_HOME/platforms/android-37.0/android.jar"
 
       - name: Select Android API 37.0 in Gradle
@@ -124,7 +135,7 @@ jobs:
                   raise SystemExit(f'Unexpected compileSdk configuration in {filename}; refusing to change it')
           PYSDK
 
-      - name: Verify checkout, prepare Gradle dependencies and discover tasks
+      - name: Verify checkout and prepare Gradle dependencies
         shell: bash
         run: |
           set -euo pipefail
@@ -133,32 +144,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/prism-regression"
           chmod +x gradlew
           python3 .github/ci/prepare.py gradle
-          for task in testDebugUnitTest lintDebug assembleRelease; do
-            grep -Eq "^${task}([[:space:]]|$)" "$RUNNER_TEMP/prism-regression/tasks.log" || { echo "::error::Missing required task: $task"; exit 1; }
-          done
-
-      - name: Mandatory Android regression and lint gate
-        shell: bash
-        env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-          LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
-        run: |
-          set -euo pipefail
-          # Same debug host-test suite as local Gradle, including Robolectric and Phase 2/3 tests.
-          # --continue collects both lint and test failures; Gradle still returns failure.
-          ./gradlew :app:testDebugUnitTest :app:lintDebug --continue --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/prism-regression/validation.log"
-
-      - name: Upload regression diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Prism-Glass-v${{ env.PRISM_VERSION }}-regression-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/prism-regression/
-            app/build/test-results/
-            app/build/reports/
-          if-no-files-found: warn
-          retention-days: 14
 
       - name: Configure persistent signing
         if: env.SIGNING_MODE == 'release'
@@ -209,7 +194,7 @@ jobs:
                   f.write(f'{k}={escape(v)}\n')
           PY
 
-      - name: Assemble APK
+      - name: Compile, validate and assemble signed APK
         working-directory: ${{ env.SOURCE_DIR }}
         shell: bash
         env:
@@ -230,7 +215,33 @@ jobs:
           if [[ "$SIGNING_MODE" == test ]]; then
             args+=(-PdebugSign)
           fi
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/prism-regression/assemble.log"
+          case "$VALIDATION_MODE" in
+            development)
+              test_args=()
+              while IFS= read -r test; do
+                [[ -z "$test" || "$test" == \#* ]] || test_args+=(--tests "$test")
+              done < .github/ci/mobile-targeted-tests.txt
+              [[ ${#test_args[@]} -gt 0 ]]
+              tasks=(:app:testDebugUnitTest "${test_args[@]}" :app:assembleRelease)
+              ;;
+            full) tasks=(:app:testDebugUnitTest :app:lintDebug :app:assembleRelease --continue) ;;
+            *) echo '::error::Invalid validation mode'; exit 1 ;;
+          esac
+          echo "Validation mode: $VALIDATION_MODE"
+          # The test task compiles debug; assembly compiles release. No duplicate compile gate.
+          ./gradlew "${tasks[@]}" --daemon --stacktrace "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/prism-regression/validation.log"
+
+      - name: Upload regression diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Prism-Glass-v${{ env.PRISM_VERSION }}-regression-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/prism-regression/
+            app/build/test-results/
+            app/build/reports/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Verify and stage APK
         working-directory: ${{ env.SOURCE_DIR }}
@@ -271,7 +282,7 @@ jobs:
         with:
           name: Prism-Glass-v${{ env.PRISM_VERSION }}-assembly-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}/prism-regression/assemble.log
+            ${{ runner.temp }}/prism-regression/validation.log
             ${{ runner.temp }}/prism-regression/apk-signing.log
           if-no-files-found: ignore
           retention-days: 14

@@ -578,7 +578,7 @@ private fun ArtistsPage(artists: List<LocalArtist>, bottomPadding: Dp, sort: Ord
                 Modifier.fillMaxWidth().insetSeparator(i < artists.lastIndex, MaterialTheme.colorScheme.background, 86.dp).clickable { onOpen(a) }.padding(horizontal = 16.dp, vertical = ui.gap(7.dp)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(a.art, Modifier.size(56.dp), CircleShape, size = 226, placeholderIcon = PrismIcons.Person)
+                Artwork(a.art, Modifier.size(48.dp), androidx.compose.foundation.shape.RoundedCornerShape(7.dp), size = 226, placeholderIcon = PrismIcons.Person)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(a.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -684,7 +684,7 @@ private fun <K> SortSheet(
 private fun AlbumTile(a: LocalAlbum, onClick: () -> Unit) {
     val ui = LocalUi.current
     Column(Modifier.fillMaxWidth().clip(ui.tile).clickable(onClick = onClick)) {
-        Artwork(a.art, Modifier.fillMaxWidth().aspectRatio(1f), ui.albumArt, size = 544, placeholderIcon = PrismIcons.Album)
+        Artwork(a.art, Modifier.fillMaxWidth().aspectRatio(1f), androidx.compose.foundation.shape.RoundedCornerShape(12.dp), size = 544, placeholderIcon = PrismIcons.Album)
         Spacer(Modifier.height(10.dp))
         Text(a.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
@@ -714,7 +714,7 @@ private fun ArtistPage(artist: LocalArtist, bottomPadding: Dp, header: @Composab
                     Modifier.fillMaxWidth().clickable { onOpenAlbum(album) }.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(album.art, Modifier.size(44.dp), LocalUi.current.albumArt, size = 226, placeholderIcon = PrismIcons.Album)
+                    Artwork(album.art, Modifier.size(48.dp), androidx.compose.foundation.shape.RoundedCornerShape(7.dp), size = 226, placeholderIcon = PrismIcons.Album)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(album.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)

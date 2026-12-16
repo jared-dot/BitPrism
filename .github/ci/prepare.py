@@ -77,10 +77,10 @@ def runtimes():
 
 
 def gradle():
-    log = Path(os.environ["RUNNER_TEMP"]) / "prism-regression/tasks.log"
+    log = Path(os.environ["RUNNER_TEMP"]) / "prism-regression/prepare.log"
     command = ["./gradlew", "-I", ".github/ci/prepare.gradle",
-               ":app:prepareRegressionDependencies", ":app:tasks", "--all",
-               "--no-daemon", "--stacktrace"]
+               ":app:prepareRegressionDependencies",
+               "--daemon", "--stacktrace"]
     modules = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle")) / "caches/modules-2/files-2.1"
     native = modules / "org.robolectric/nativeruntime-dist-compat/1.0.16"
     print("Gradle native runtime cache", "hit" if any(native.glob("*/*.jar")) else "miss", flush=True)

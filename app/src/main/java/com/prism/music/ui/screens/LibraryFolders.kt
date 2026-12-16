@@ -1,5 +1,7 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.ui.components.ReferenceCollectionRow
+
 import androidx.compose.ui.unit.IntRect
 import com.prism.music.R
 import com.prism.music.tr
@@ -82,7 +84,7 @@ fun FolderScreen(id: String, bottomPadding: Dp) {
         if (inside.isEmpty()) item {
             EmptyState(PrismIcons.Folder, tr(R.string.nothing_in_here_yet), tr(R.string.hold_a_playlist_in_library_playlists))
         }
-        items(inside, key = { it.id }) { p -> ResultRow(p, separator = p.id != inside.lastOrNull()?.id, onLongClickAt = { openedMenuAnchor = it; menuFor = p }) { nav.open(p) {} } }
+        items(inside, key = { it.id }) { p -> ReferenceCollectionRow(p, separator = p.id != inside.lastOrNull()?.id, onLongClickAt = { openedMenuAnchor = it; menuFor = p }) { nav.open(p) {} } }
     }
     if (renaming) FolderNameDialog(tr(R.string.rename_folder), folder.name, { renaming = false }) { c.prismLibrary.renameFolder(id, it); renaming = false }
     menuFor?.let { p ->

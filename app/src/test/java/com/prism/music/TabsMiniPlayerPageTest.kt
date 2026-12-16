@@ -126,10 +126,10 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
     /** nav_tabs, tab_names, start_tab: the tabs' list works as it did (tick, move, rename), with "Open Prism on" under it. */
     @Test fun theTabsListStillTicksMovesAndRenames() {
         show()
-        val defaults = listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.RADIO, NavTab.LIBRARY, NavTab.SEARCH)
+        val defaults = listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.PODCASTS, NavTab.LIBRARY, NavTab.SEARCH)
         assertEquals(defaults, stored.navTabs)
-        compose.onNodeWithTag("nav-choice:RADIO", useUnmergedTree = true).performClick()
-        await("hide radio") { stored.navTabs == defaults - NavTab.RADIO }
+        compose.onNodeWithTag("nav-choice:PODCASTS", useUnmergedTree = true).performClick()
+        await("hide podcast") { stored.navTabs == defaults - NavTab.PODCASTS }
         compose.onNodeWithTag("nav-choice:DOWNLOADS", useUnmergedTree = true).performClick()
         await("optional downloads") { stored.navTabs == listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.LIBRARY, NavTab.DOWNLOADS, NavTab.SEARCH) }
         compose.onNodeWithTag("nav-up:DOWNLOADS", useUnmergedTree = true).performClick()

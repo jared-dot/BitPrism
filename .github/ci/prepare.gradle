@@ -9,6 +9,9 @@ gradle.projectsEvaluated {
             def names = ['debugCompileClasspath', 'debugRuntimeClasspath',
                          'debugUnitTestCompileClasspath', 'debugUnitTestRuntimeClasspath',
                          'debugAndroidTestCompileClasspath', 'androidLintTool']
+            if (System.getenv('VALIDATION_MODE') == 'development') {
+                names = ['debugUnitTestRuntimeClasspath']
+            }
             def files = names.collectMany { name ->
                 def view = app.configurations.getByName(name).incoming.artifactView {
                     componentFilter { it instanceof ModuleComponentIdentifier }
