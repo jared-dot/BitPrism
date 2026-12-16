@@ -924,7 +924,16 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
         Box(Modifier.fillMaxSize().onSizeChanged { with(density) { pageHeight = it.height.toDp(); measuredPageWidth = it.width.toDp() } }) {
             Box(Modifier.fillMaxSize().background(collectionBackground))
             val header: @Composable () -> Unit = {
-                if (emptyDownloads) {
+                if (tabletChrome == null && type in setOf(CollectionType.LIKED, CollectionType.DOWNLOADS, CollectionType.TAG)) {
+                    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 60.dp, start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                        Text(shown.title, style = com.prism.music.ui.components.pageTitleStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        HeaderDetails(shown, centred = false, privacy = privacy, saved = null, onSaved = {})
+                        if (coverKey != null && !emptyDownloads) {
+                            // The existing cover editor remains available, without an oversized legacy header.
+                            Artwork(art, Modifier.padding(top = 8.dp).size(76.dp).clickable { coverSheet = true }, LocalUi.current.shape(12.dp), size = 256)
+                        }
+                    }
+                } else if (emptyDownloads) {
                     Column(
                         Modifier.fillMaxWidth().statusBarsPadding().padding(top = 64.dp, start = 24.dp, end = 24.dp, bottom = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

@@ -82,9 +82,9 @@ class LookGallery(private val http: OkHttpClient, private val dir: File, private
 
     companion object {
         /** Where the gallery lives: Prism's repository on GitHub. */
-        const val RAW = "https://raw.githubusercontent.com/jared-dot/Prism-Glass/main/themes"
+        const val RAW = "https://raw.githubusercontent.com/jared-dot/BitPrism/main/themes"
         /** Where to read how to add a Look. */
-        const val ADD_YOURS = "https://github.com/jared-dot/Prism-Glass/tree/main/themes"
+        const val ADD_YOURS = "https://github.com/jared-dot/BitPrism/tree/main/themes"
         const val MAX_AGE_MS = 6L * 3600 * 1000
         private const val MAX_INDEX = 1L * 1024 * 1024
         private val json = Json { ignoreUnknownKeys = true }

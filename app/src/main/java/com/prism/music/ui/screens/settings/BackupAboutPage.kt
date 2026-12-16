@@ -175,7 +175,7 @@ internal fun BackupAboutContent(
         group(tr(R.string.about_updates)) {
             ReleaseUpdateRows()
             LinkRow(tr(R.string.manual_releases), value = BuildConfig.VERSION_NAME, info = tr(R.string.download_updates_manually_from_the_prism), external = true) {
-                uri.openUri("https://github.com/jared-dot/Prism-Glass/releases")
+                uri.openUri("https://github.com/jared-dot/BitPrism/releases")
             }
         }
         // "Your data stays here" was a row that did nothing: its words are the group's ⓘ (§2.7).
@@ -192,7 +192,7 @@ internal fun BackupAboutContent(
             ) { c.settings.setSupported(it) }
             LinkRow(tr(R.string.supporters), value = tr(R.string.supporters_line)) { nav.go(Routes.SUPPORTERS) }
             // The installed version is the Updates row's value line (and the root's); this one is where Prism comes from.
-            LinkRow(tr(R.string.app_name), value = tr(R.string.jared_alasa_as), info = tr(R.string.based_on_prism_by_yigder_design), external = true) { uri.openUri("https://github.com/jared-dot/Prism-Glass") }
+            LinkRow(tr(R.string.app_name), value = tr(R.string.jared_alasa_as), info = tr(R.string.based_on_prism_by_yigder_design), external = true) { uri.openUri("https://github.com/jared-dot/BitPrism") }
             LinkRow(tr(R.string.source_code), value = tr(R.string.open_on_github), external = true) { runCatching { uri.openUri(SOURCE_URL) } }
             // 1.8.8 (plan-tour.md D6): the Guide, every tour card by topic, in place of "Take the tour".
             LinkRow(tr(R.string.guide), info = tr(R.string.guide_info)) { nav.go(Routes.GUIDE) }

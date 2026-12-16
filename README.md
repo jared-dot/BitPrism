@@ -1,74 +1,209 @@
 <div align="center">
 
-<img src="images/prism-glass.png" width="96" alt="BitPrism application icon" />
+<img src="docs/showcase/brand/bitprism-mark.png" width="92" alt="BitPrism application icon" />
 
 # BitPrism
 
-**Music, beautifully reimagined.**
+**Music. In a whole new light.**
 
-An independent, design-focused Android music player built on [Prism](https://github.com/Yigder/Prism).
+An independent music player for Android, built around the art, sound and feeling of listening.
 
-[**Download for Android**](https://github.com/jared-dot/Prism-Glass/releases) · [Source](https://github.com/jared-dot/Prism-Glass) · [Issues](https://github.com/jared-dot/Prism-Glass/issues)
-
-![Android 8+](https://img.shields.io/badge/Android-8%2B-242428?style=flat-square) ![License GPL](https://img.shields.io/badge/License-GPL--3.0%2B-242428?style=flat-square) ![Development](https://img.shields.io/badge/Development-Experimental-7654A8?style=flat-square)
-
-<img src="docs/showcase/hero.png" width="960" alt="Source-derived BitPrism Home and Library phone illustrations" />
+[**Download for Android**](https://github.com/jared-dot/BitPrism/releases) · [Source](https://github.com/jared-dot/BitPrism) · [Issues](https://github.com/jared-dot/BitPrism/issues)
 
 </div>
 
-## Your music, through a different lens
+<p align="center">
+<img src="docs/showcase/hero/hero-static-01.png" width="100%" alt="Music. In a whole new light. — Your music, through a different lens." />
+</p>
+<p align="center">
+<img src="docs/showcase/hero/hero-loop-01.gif" width="100%" alt="Floating three-phone composition" />
+</p>
+<p align="center">
+<img src="docs/showcase/hero/hero-static-02.png" width="100%" alt="Every detail, considered. — Artwork, discovery and a collection of your own." />
+</p>
+<p align="center"><sub>Original, source-derived Android illustrations and looping motion studies. Not running-APK screenshots. <a href="docs/showcase/PROVENANCE.md">About the visuals</a>.</sub></p>
 
-Artwork leads the way. Floating glass controls, customizable browsing and full-width page transitions keep the focus on music, from your first discovery to the last track in a playlist.
+---
+
+## Beautifully fluid.
+
+Floating controls. Context where you need it. Glass that keeps the artwork in view.
+
+<p align="center">
+<img src="docs/showcase/glass/liquid-glass-static-01.png" width="100%" alt="A lighter touch. — Floating navigation and mini-player." />
+</p>
+<p align="center">
+<img src="docs/showcase/glass/liquid-glass-loop-01.gif" width="49%" alt="Glass over content — Illustrated backdrop sampling" />
+<img src="docs/showcase/glass/liquid-glass-loop-02.gif" width="49%" alt="Actions, right there — 180 ms enter · 120 ms exit (source)" />
+</p>
+<p align="center">
+<img src="docs/showcase/glass/liquid-glass-static-02.png" width="100%" alt="Context, in reach. — Anchored actions above the collection." />
+</p>
+<p align="center">
+<img src="docs/showcase/glass/liquid-glass-loop-03.gif" width="100%" alt="Change the material — Illustrative veil and blur variation" />
+</p>
+<p align="center">
+<img src="docs/showcase/navigation/navigation-static-01.png" width="100%" alt="A place for everything. — Home, Explore and Library — customizable tabs." />
+</p>
+<p align="center">
+<img src="docs/showcase/navigation/navigation-loop-01.gif" width="49%" alt="A continuous journey — 320 ms synchronized page push (source)" />
+<img src="docs/showcase/navigation/navigation-loop-02.gif" width="49%" alt="Room for the music — Illustrated expanded and compact chrome" />
+</p>
+<p align="center">
+<img src="docs/showcase/navigation/navigation-static-02.png" width="100%" alt="Make navigation yours. — Reorder tabs and fold the chrome." />
+</p>
+---
+
+## Find your next favorite.
+
+Discover real songs, artist releases and stations matched to your listening. Find Your Mood is a separate customizable shelf.
+
+<p align="center">
+<img src="docs/showcase/discovery/discovery-static-01.png" width="100%" alt="Find your next favorite. — Songs, releases and artist stations." />
+</p>
+<p align="center">
+<img src="docs/showcase/discovery/discovery-loop-01.gif" width="49%" alt="Top Picks for You — One active artwork clip · illustrative motion" />
+<img src="docs/showcase/discovery/discovery-loop-02.gif" width="49%" alt="Find Your Mood — Browse the mood carousel" />
+</p>
+<p align="center">
+<img src="docs/showcase/discovery/discovery-static-02.png" width="100%" alt="A mood for every moment. — Square mood cards and quick picks." />
+</p>
+<p align="center">
+<img src="docs/showcase/explore/explore-and-search-static-01.png" width="100%" alt="Explore new sounds. — Category cards with source geometry." />
+</p>
+<p align="center">
+<img src="docs/showcase/explore/explore-and-search-static-02.png" width="100%" alt="Find what you came for. — Search by songs, albums and artists." />
+</p>
+<p align="center">
+<img src="docs/showcase/explore/explore-and-search-loop-01.gif" width="100%" alt="Explore to Search — Page motion, illustrated" />
+</p>
+---
+
+## Lose yourself in the music.
+
+Art in motion. Luminous controls reveal the colors directly behind them. A compact lyric line close to the seek bar.
+
+<p align="center">
+<img src="docs/showcase/player/now-playing-static-01.png" width="100%" alt="Lose yourself in the music. — An artwork-led Now Playing surface." />
+</p>
+<p align="center">
+<img src="docs/showcase/player/now-playing-loop-01.gif" width="49%" alt="From browse to player — 420 ms editorial study · visible destination" />
+<img src="docs/showcase/player/now-playing-loop-02.gif" width="49%" alt="Play / pause — 180 ms source transport morph" />
+</p>
+<p align="center">
+<img src="docs/showcase/player/now-playing-static-02.png" width="100%" alt="What plays next. — Transport and queue in the same listening space." />
+</p>
+<p align="center">
+<img src="docs/showcase/player/now-playing-static-03.png" width="100%" alt="Every word, in view. — Synchronized lyrics with original sample lines." />
+</p>
+<p align="center">
+<img src="docs/showcase/artwork/animated-artwork-static-01.png" width="100%" alt="Artists, up close. — Immersive artist art with a fading edge." />
+</p>
+<p align="center">
+<img src="docs/showcase/artwork/animated-artwork-loop-01.gif" width="49%" alt="Artist artwork in motion — Original illustrative art · availability varies" />
+<img src="docs/showcase/artwork/animated-artwork-loop-02.gif" width="49%" alt="Album art in motion — Illustrative Canvas preview · availability varies" />
+</p>
+<p align="center">
+<img src="docs/showcase/artwork/animated-artwork-static-02.png" width="100%" alt="An album with atmosphere. — Centered artwork and an immersive player." />
+</p>
+<sub>Animated artwork and synchronized lyrics depend on available media and providers. The player motion is an editorial study, not a device verification.</sub>
+
+---
+
+## Where one song becomes another.
+
+Shape the experience with crossfade, DJ tools, speed and pitch, and experimental neural audio features.
+
+<p align="center">
+<img src="docs/showcase/audio/automix-static-01.png" width="100%" alt="Experimental AutoMix illustrative transition, not actual separation" />
+</p>
+<p align="center">
+<img src="docs/showcase/audio/automix-loop-01.gif" width="100%" alt="Experimental AutoMix signal-flow illustration" />
+</p>
+<p align="center">
+<img src="docs/showcase/audio/sing-and-lyrics-static-01.png" width="100%" alt="Make the song yours. — Lyrics and experimental Sing controls." />
+</p>
+<p align="center">
+<img src="docs/showcase/audio/sing-and-lyrics-loop-01.gif" width="100%" alt="Follow the words — Original lyric sample · illustrative timing" />
+</p>
+<sub>Neural AutoMix and Sing may require models and compatible devices. The transition visualization is illustrative, not measured separation or proof of four-stem playback.</sub>
+
+---
+
+## Your collection. Your way.
+
+Keep the music you love close — playlists, artists, subscriptions, downloads and local files.
+
+<p align="center">
+<img src="docs/showcase/library/library-static-01.png" width="100%" alt="Your collection. Your way. — Quick access and collection shelves." />
+</p>
+<p align="center">
+<img src="docs/showcase/library/library-static-02.png" width="100%" alt="Keep the good ones. — Playlist browsing and collection details." />
+</p>
+<p align="center">
+<img src="docs/showcase/library/library-loop-01.gif" width="100%" alt="A collection, opened — Browse from Library into a playlist" />
+</p>
+<p align="center">
+<img src="docs/showcase/library/library-static-03.png" width="100%" alt="All the music you keep. — Offline songs, artists and albums." />
+</p>
+---
+
+## Beyond music.
+
+Pick up an episode where you left off. Find shows, follow RSS feeds and save episodes for later.
+
+<p align="center">
+<img src="docs/showcase/podcast/podcasts-static-01.png" width="100%" alt="Beyond music. — Dedicated episode collections and RSS." />
+</p>
+<p align="center">
+<img src="docs/showcase/podcast/podcasts-static-02.png" width="100%" alt="Stories worth keeping. — Show details and episode browsing." />
+</p>
+<p align="center">
+<img src="docs/showcase/podcast/podcasts-loop-01.gif" width="100%" alt="Continue listening — From a podcast shelf to its episodes" />
+</p>
+---
+
+## Make it unmistakably yours.
+
+Light or dark. Your accent, your glass, your navigation.
+
+<p align="center">
+<img src="docs/showcase/appearance/appearance-static-01.png" width="100%" alt="A bright perspective. — Light appearance and artwork-led color." />
+</p>
+<p align="center">
+<img src="docs/showcase/appearance/appearance-static-02.png" width="100%" alt="The night is yours. — Dark appearance, same music." />
+</p>
+<p align="center">
+<img src="docs/showcase/appearance/appearance-loop-01.gif" width="49%" alt="Light to dark — Editorial comparison of supported themes" />
+<img src="docs/showcase/appearance/appearance-loop-02.gif" width="49%" alt="Your tabs, your order — Illustrated tab customization" />
+</p>
+<p align="center">
+<img src="docs/showcase/appearance/appearance-static-03.png" width="100%" alt="Unmistakably yours. — Themes, glass and navigation settings." />
+</p>
+---
 
 <div align="center">
-<img src="docs/showcase/browse-motion.gif" width="360" alt="Source-derived animation of featured discovery cards and synchronized horizontal page push" />
 
-*Featured discovery motion and the 320 ms page-push layout, illustrated from source.*
+<img src="docs/showcase/brand/bitprism-mark.png" width="64" alt="BitPrism icon" />
 
-[Static preview](docs/showcase/browse-still.png) · [Media provenance](docs/showcase/PROVENANCE.md)
+## Your music starts here.
+
+**Android 8.0 or newer.**
+
+[**Download from Releases**](https://github.com/jared-dot/BitPrism/releases)
+
+Install a published APK using Android’s installer. Updates require a compatible signing identity; keep a backup of important data.
+
 </div>
 
-## Explore. Listen. Make it yours.
+### Work in progress
 
-| Experience | Built for your listening |
-| --- | --- |
-| **Liquid Glass** | Adaptive floating navigation, mini-player and contextual materials; Frosted Glass remains an alternative. |
-| **Discovery** | Provider-backed Home recommendations, Top Picks, moods, Explore and Radio. |
-| **Library** | Saved collections, subscriptions, listening history, downloaded and local music. |
-| **Now Playing** | Artwork-led player, synchronized lyrics, Canvas where supported, queue and transport controls. |
-| **Audio** | Existing crossfade, DJ, Sing, speed and pitch tools; optional experimental neural AutoMix source integration. |
-| **Personal appearance** | Themes, icon choices, customizable tabs, glass controls and backups. |
+BitPrism is a personal hobby project made through AI-assisted experimentation, without a guaranteed update schedule or support commitment. Features depend on device, provider, account and build compatibility.
 
-The new neural and updater integrations are experimental until Android, actual-model and signed-APK validation are complete. The server-party panel is an experimental controller and explicit queue-copy client, not a verified live audio handoff implementation. No peer compatibility or performance claim is made before real-device testing.
+### Credits & license
 
-## Install on Android
+Built on [Prism](https://github.com/Yigder/Prism) by Yigder and contributors. BitPrism fork and visual direction by [Jared Alasa-as](https://github.com/jared-dot). Thanks to BitChord and its contributors, [Haze](https://github.com/chrisbanes/haze), Auris/Convx, [Spleeter](https://github.com/deezer/spleeter), sherpa-onnx, ONNX Runtime, and ChatGPT for AI-assisted development. See [upstream and reference notices](docs/migration/REFERENCE-ATTRIBUTION.md) and [LICENSE](LICENSE) (GPL-3.0-or-later).
 
-Download a published APK from [Releases](https://github.com/jared-dot/Prism-Glass/releases), then follow Android's installation confirmation. Android 8.0 or newer is required. Keep backups of important data. Updates over existing BitPrism installations must retain the same package (`com.jared.prismglass`) and compatible signing identity. Use a release with a higher version code; development build v1.0.7 remains unchanged by this source update.
+Independent project; not affiliated with Apple, Google, YouTube, Spotify or other services. Not an Apple Music client or subscription service. Third-party content and trademarks remain their owners’ property.
 
-The experimental in-app updater checks public releases and validates the APK before offering Android's installer. It does not silently install updates or use temporary build artifacts. Optional daily checks are off by default.
-
-## Build and contribute
-
-```sh
-git clone https://github.com/jared-dot/Prism-Glass.git
-cd Prism-Glass
-git checkout mobile-visual-refinement
-./gradlew :app:testDebugUnitTest :app:lintDebug --continue
-```
-
-Use the existing Android signing configuration for release publication. Never commit private signing keys, account data or credentials. Historical development records remain in [docs/build-history](docs/build-history/README.md). See [migration notes](docs/migration/REPOSITORY-MIGRATION.md) before any repository administration.
-
-## Work in progress
-
-BitPrism is a personal hobby project created through AI-assisted development and experimentation. Features depend on device, account, third-party services and build compatibility. There is no guaranteed update schedule, maintenance commitment or support promise. The images are source-derived illustrations with original sample artwork, not running APK screenshots or evidence of optical/performance validation.
-
-## Credits & license
-
-- [Yigder / Prism](https://github.com/Yigder/Prism) and its contributors: the application and core playback, library, lyrics and integrations.
-- [Jared Alasa-as](https://github.com/jared-dot): BitPrism fork and visual direction.
-- BitChord and its contributors: selected mobile reference icon geometry and layout inspiration; see [reference attribution](docs/migration/REFERENCE-ATTRIBUTION.md).
-- [Haze](https://github.com/chrisbanes/haze) and Auris/Convx: optical rendering and folding layout reference.
-- [Deezer Spleeter](https://github.com/deezer/spleeter), sherpa-onnx and ONNX Runtime: separation/model infrastructure.
-- ChatGPT: AI-assisted design and coding.
-
-BitPrism is distributed under GPL-3.0-or-later; see [LICENSE](LICENSE) and the original upstream notices. Apple Music is a visual inspiration only. This independent project is not affiliated with Apple, Google, YouTube, Spotify or other services. It is not an Apple Music client and does not provide Apple Music subscription access. Third-party media and trademarks remain the property of their respective owners; their use is subject to applicable law and service terms.
+[Building & contributing](docs/BUILDING.md) · [Visual provenance and static alternatives](docs/showcase/PROVENANCE.md) · [Asset manifest](docs/showcase/ASSET-MANIFEST.tsv)

@@ -1,0 +1,45 @@
+ID	Path	Type	Description	Source keys
+S01	hero/hero-static-01.png	static	Music. In a whole new light. — Your music, through a different lens.	home,player,library
+S02	hero/hero-static-02.png	static	Every detail, considered. — Artwork, discovery and a collection of your own.	explore,lyrics,library
+A01	hero/hero-loop-01.gif	loop	Floating three-phone composition	home,player,library
+S03	glass/liquid-glass-static-01.png	static	A lighter touch. — Floating navigation and mini-player.	home,glass
+S04	glass/liquid-glass-static-02.png	static	Context, in reach. — Anchored actions above the collection.	playlists,menu
+A02	glass/liquid-glass-loop-01.gif	loop	Glass over content — Illustrated backdrop sampling	home,glass
+A03	glass/liquid-glass-loop-02.gif	loop	Actions, right there — 180 ms enter · 120 ms exit (source)	playlists,menu
+A04	glass/liquid-glass-loop-03.gif	loop	Change the material — Illustrative veil and blur variation	explore,glass
+S05	navigation/navigation-static-01.png	static	A place for everything. — Home, Explore and Library — customizable tabs.	home,explore,library
+S06	navigation/navigation-static-02.png	static	Make navigation yours. — Reorder tabs and fold the chrome.	tabs,home,chrome
+A05	navigation/navigation-loop-01.gif	loop	A continuous journey — 320 ms synchronized page push (source)	home,explore,navigation
+A06	navigation/navigation-loop-02.gif	loop	Room for the music — Illustrated expanded and compact chrome	explore,chrome
+S07	player/now-playing-static-01.png	static	Lose yourself in the music. — An artwork-led Now Playing surface.	player
+S08	player/now-playing-static-02.png	static	What plays next. — Transport and queue in the same listening space.	player,queue
+S09	player/now-playing-static-03.png	static	Every word, in view. — Synchronized lyrics with original sample lines.	lyrics
+A07	player/now-playing-loop-01.gif	loop	From browse to player — 420 ms editorial study · visible destination	home,player,coverflight
+A08	player/now-playing-loop-02.gif	loop	Play / pause — 180 ms source transport morph	player,transport
+S10	artwork/animated-artwork-static-01.png	static	Artists, up close. — Immersive artist art with a fading edge.	artist
+S11	artwork/animated-artwork-static-02.png	static	An album with atmosphere. — Centered artwork and an immersive player.	album,player
+A09	artwork/animated-artwork-loop-01.gif	loop	Artist artwork in motion — Original illustrative art · availability varies	artist,canvas
+A10	artwork/animated-artwork-loop-02.gif	loop	Album art in motion — Illustrative Canvas preview · availability varies	album,canvas
+S12	discovery/discovery-static-01.png	static	Find your next favorite. — Songs, releases and artist stations.	toppicks
+S13	discovery/discovery-static-02.png	static	A mood for every moment. — Square mood cards and quick picks.	moods,home
+A11	discovery/discovery-loop-01.gif	loop	Top Picks for You — One active artwork clip · illustrative motion	toppicks
+A12	discovery/discovery-loop-02.gif	loop	Find Your Mood — Browse the mood carousel	moods
+S14	explore/explore-and-search-static-01.png	static	Explore new sounds. — Category cards with source geometry.	explore
+S15	explore/explore-and-search-static-02.png	static	Find what you came for. — Search by songs, albums and artists.	search
+A13	explore/explore-and-search-loop-01.gif	loop	Explore to Search — Page motion, illustrated	explore,search,navigation
+S16	library/library-static-01.png	static	Your collection. Your way. — Quick access and collection shelves.	library
+S17	library/library-static-02.png	static	Keep the good ones. — Playlist browsing and collection details.	playlists,playlist
+S18	library/library-static-03.png	static	All the music you keep. — Offline songs, artists and albums.	downloads,artists,albums
+A14	library/library-loop-01.gif	loop	A collection, opened — Browse from Library into a playlist	library,playlist,navigation
+S19	podcast/podcasts-static-01.png	static	Beyond music. — Dedicated episode collections and RSS.	podcasts
+S20	podcast/podcasts-static-02.png	static	Stories worth keeping. — Show details and episode browsing.	podcasts,show
+A15	podcast/podcasts-loop-01.gif	loop	Continue listening — From a podcast shelf to its episodes	podcasts,show,navigation
+S21	audio/automix-static-01.png	static	Experimental AutoMix illustrative transition, not actual separation	audio,neural
+A16	audio/automix-loop-01.gif	loop	Experimental AutoMix signal-flow illustration	audio,neural
+S22	audio/sing-and-lyrics-static-01.png	static	Make the song yours. — Lyrics and experimental Sing controls.	lyrics,sing
+A17	audio/sing-and-lyrics-loop-01.gif	loop	Follow the words — Original lyric sample · illustrative timing	lyrics,sing
+S23	appearance/appearance-static-01.png	static	A bright perspective. — Light appearance and artwork-led color.	home,explore
+S24	appearance/appearance-static-02.png	static	The night is yours. — Dark appearance, same music.	home,library
+S25	appearance/appearance-static-03.png	static	Unmistakably yours. — Themes, glass and navigation settings.	appearance,tabs
+A18	appearance/appearance-loop-01.gif	loop	Light to dark — Editorial comparison of supported themes	appearance,home
+A19	appearance/appearance-loop-02.gif	loop	Your tabs, your order — Illustrated tab customization	tabs

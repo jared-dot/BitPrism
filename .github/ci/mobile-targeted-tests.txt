@@ -12,3 +12,11 @@ com.prism.music.TabsMiniPlayerPageTest
 com.prism.music.GlassSourceTest
 com.prism.music.LocalRadioTest
 com.prism.music.BitPrismPodcastDiscoveryTest
+com.prism.music.PlayerChromeTintTest
+com.prism.music.PlayerLyricStripLayoutTest
+com.prism.music.ReleasePolicyTest
+com.prism.music.YourArtistsTileTest
+com.prism.music.SettingsWords1885Test
+com.prism.music.ui.player.CanvasMenuTest
+com.prism.music.connect.RemoteServerTest
+com.prism.music.PlayPauseGeometryTest

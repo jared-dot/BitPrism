@@ -4,6 +4,11 @@ import com.prism.music.data.update.ReleasePolicy
 import org.junit.Test
 
 class ReleasePolicyTest {
+    @Test fun updatesUseTheRenamedRepositoryWithoutChangingAssetCompatibility() {
+        check(ReleasePolicy.CURRENT_REPOSITORY == "jared-dot/BitPrism")
+        check(ReleasePolicy.apkName("Prism-Glass.apk"))
+        check(ReleasePolicy.apkName("BitPrism-v1.0.8.apk"))
+    }
     @Test fun acceptsOnlyPublishedReleaseApkNames() {
         check(ReleasePolicy.apkName("Prism-Glass.apk"));check(ReleasePolicy.apkName("BitPrism-v1.0.8.apk"))
         check(!ReleasePolicy.apkName("source.zip"));check(!ReleasePolicy.apkName("BitPrism.apk.exe"));check(!ReleasePolicy.apkName("Other.apk"))

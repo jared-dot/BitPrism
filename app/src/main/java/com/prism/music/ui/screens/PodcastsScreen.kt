@@ -165,11 +165,18 @@ fun PodcastsScreen(bottomPadding: Dp, showBack: Boolean = true) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        com.prism.music.ui.components.ScreenHeader(tr(R.string.podcast)) {
-            if (showBack) RoundAction(PrismIcons.ArrowBack, tr(R.string.back), glass = true) { nav.back() }
-            RoundAction(PrismIcons.Sync, tr(R.string.try_again), glass = true) { load.reload(false); retrySearch++ }
-            RoundAction(PrismIcons.Add, tr(R.string.rss_add_a_podcast), glass = true) { addingRss = true }
+        val podcastActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                RoundAction(PrismIcons.More, tr(R.string.more), glass = true) { menu = true }
+                com.prism.music.ui.components.PrismDropdownMenu(menu, { menu = false }) {
+                    com.prism.music.ui.components.PrismDropdownMenuItem(text = { Text(tr(R.string.try_again)) }, leadingIcon = { Icon(PrismIcons.Sync, null) }, onClick = { menu = false; load.reload(false); retrySearch++ })
+                    com.prism.music.ui.components.PrismDropdownMenuItem(text = { Text(tr(R.string.rss_add_a_podcast)) }, leadingIcon = { Icon(PrismIcons.Add, null) }, onClick = { menu = false; addingRss = true })
+                }
+            }
         }
+        if (showBack) SecondaryPageHeader(tr(R.string.podcast), { nav.back() }, podcastActions)
+        else PrimaryPageHeader(tr(R.string.podcast), podcastActions)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         val gutter = ((maxWidth - com.prism.music.ui.components.SUBPAGE_MAX_WIDTH) / 2).coerceAtLeast(0.dp)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = gutter, end = gutter, top = com.prism.music.ui.theme.LocalTabletBrowsingChrome.current?.topRoom ?: 0.dp, bottom = bottomPadding + 28.dp)) {
@@ -291,7 +298,7 @@ fun PodcastDownloadsScreen(bottomPadding: Dp) {
     val found = episodes.filter { libraryMatches(query, it.title, it.artistText) }
     val resumed by c.episodes.inProgress.collectAsState()
     val played by c.episodes.played.collectAsState()
-    SubPage(tr(R.string.downloads), bottomPadding) {
+    SubPage(tr(R.string.downloads), bottomPadding, collectionHeader = true) {
         item { com.prism.music.ui.components.SearchField(query, tr(R.string.search_shows_and_episodes), { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
         if (found.isEmpty()) item { EmptyState(PrismIcons.DownloadDone, tr(R.string.nothing_here_yet), tr(R.string.bp_podcast_download_empty)) }
         items(found, key = { it.id }) { song ->
@@ -874,7 +881,7 @@ fun PodcastCollectionScreen(kind: String, bottomPadding: Dp) {
     val shows = if (kind == "shows" && settings.isLoggedIn) rememberLoad("podcast-shows:$owner") { c.ytm.libraryPodcasts() } else null
     val saved = if (kind in setOf("saved", "new") && settings.isLoggedIn) rememberLoad("podcast-$kind:$owner") { c.ytm.playlistAll(if (kind == "saved") "SE" else "RDPN") } else null
     val title = tr(when (kind) { "shows" -> R.string.your_shows; "saved" -> R.string.episodes_for_later; "continue" -> R.string.continue_listening; "new" -> R.string.bp_new_episodes; else -> R.string.bp_rss_manage })
-    SubPage(title, bottomPadding, actions = {
+    SubPage(title, bottomPadding, collectionHeader = true, actions = {
         if (kind == "saved" && settings.isLoggedIn) RoundAction(PrismIcons.Edit, tr(R.string.bp_manage_saved), glass = true) { nav.go("podcasts/manage-saved") }
         if (kind == "rss" || kind == "shows") RoundAction(PrismIcons.Add, tr(R.string.rss_add_a_podcast), glass = true) { adding = true }
         if (shows != null || saved != null) RoundAction(PrismIcons.Sync, tr(R.string.try_again), glass = true) { shows?.reload?.invoke(false); saved?.reload?.invoke(false) }

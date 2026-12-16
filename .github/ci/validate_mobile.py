@@ -34,6 +34,20 @@ assert 'HomeSections.MOODS ->' in home
 assert 'Box(Modifier.fillMaxSize().glassSource(playerHaze' not in activity
 assert 'Modifier.glassSource(menuHaze, true, PlayerFallbackBackdrop)' in player
 assert 'NowPlayingScreen(menuHaze = playerHaze.takeIf { playerSamples })' in activity
+# The primary profile slot and nested anchored menu must remain shared; no playback callback is changed here.
+chrome = (source / 'ui/screens/MobilePageChrome.kt').read_text()
+assert 'ProfilePicture(' in chrome and 'PrimaryProfileAction()' in chrome
+assert 'PrimaryProfileAction()' in home
+assert 'SecondaryPageHeader(detailTab.label' in library
+assert 'PrismDropdownMenu(addMenu' in library and 'PrismDropdownMenu(libraryMenu' in library
+assert 'LocalSpatialPlayerChrome provides spatialChrome' in player
+assert 'CompositingStrategy.ModulateAlpha' in player and 'spatialDeckFade' in player
+chrome = (source / 'ui/player/PlayerChromeTint.kt').read_text()
+assert 'BlendMode.ColorDodge' in chrome and 'BlendMode.Plus' in chrome and 'obtainGraphicsLayer()' in chrome
+assert 'rememberArtPalette' not in chrome and 'sampled(' not in chrome
+transport = (source / 'ui/player/BitPrismTransport.kt').read_text()
+assert 'PlayPauseGeometry.emit(fraction.value' in transport and 'drawPath(path, tint)' in transport
+assert 'jared-dot/BitPrism' in (source / 'data/update/ReleasePolicy.kt').read_text()
 for line in (root / '.github/ci/mobile-targeted-tests.txt').read_text().splitlines():
     line = line.strip()
     if not line or line.startswith('#'):

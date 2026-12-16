@@ -76,8 +76,7 @@ fun ExploreScreen(bottomPadding: Dp, showBack: Boolean = true) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val categoryColumns = ReferencePageLayout.columns((maxWidth - 32.dp).value).coerceIn(2, 4)
-    SubPage(tr(R.string.explore), bottomPadding, Modifier.testTag("explore"), showBack = showBack,
-        actions = { com.prism.music.ui.components.RoundAction(PrismIcons.Person, tr(R.string.account), glass = true) { nav.go(Routes.SETTINGS) } }) {
+    SubPage(tr(R.string.explore), bottomPadding, Modifier.testTag("explore"), showBack = showBack, primaryHeader = !showBack) {
         if (failedBoth) {
             item("failed") { ErrorState((charts.state as Load.Err).message) { charts.reload(false); explore.reload(false) } }
             return@SubPage

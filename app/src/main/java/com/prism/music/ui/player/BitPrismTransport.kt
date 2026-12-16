@@ -23,21 +23,19 @@ import androidx.compose.ui.semantics.semantics
 import com.prism.music.ui.theme.LocalAppSettings
 import com.prism.music.ui.theme.PrismIcons
 
-/** Draw both halves of a play triangle and continuously interpolate to the two pause bars. */
+/** Draw a seamless play contour, continuously interpolating to the two pause bars. */
 @Composable
 internal fun PlayPauseMotion(playing: Boolean, description: String?, modifier: Modifier, tint: Color) {
     val reduced = LocalAppSettings.current.reduceMotion
     val fraction = animateFloatAsState(if (playing) 1f else 0f, if (reduced) snap() else tween(180, easing = FastOutSlowInEasing), label = "transportMorph")
     val path = remember { Path() }
     Canvas(modifier.then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)) {
-        val t = fraction.value.coerceIn(0f, 1f)
-        fun point(ax: Float, ay: Float, bx: Float, by: Float) = Offset((ax + (bx - ax) * t) * size.width, (ay + (by - ay) * t) * size.height)
-        fun polygon(a: Offset, b: Offset, c: Offset, d: Offset) {
-            path.reset(); path.moveTo(a.x, a.y); path.lineTo(b.x, b.y); path.lineTo(c.x, c.y); path.lineTo(d.x, d.y); path.close()
-            drawPath(path, tint)
-        }
-        polygon(point(.28f,.12f,.27f,.14f), point(.53f,.27f,.44f,.14f), point(.53f,.73f,.44f,.86f), point(.28f,.88f,.27f,.86f))
-        polygon(point(.53f,.27f,.57f,.14f), point(.86f,.50f,.74f,.14f), point(.86f,.50f,.74f,.86f), point(.53f,.73f,.57f,.86f))
+        path.reset()
+        PlayPauseGeometry.emit(fraction.value,
+            move = { x, y -> path.moveTo(x * size.width, y * size.height) },
+            line = { x, y -> path.lineTo(x * size.width, y * size.height) },
+            close = { path.close() })
+        drawPath(path, tint)
     }
 }
 

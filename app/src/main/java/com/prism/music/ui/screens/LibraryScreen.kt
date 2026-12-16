@@ -558,17 +558,10 @@ fun LibraryScreen(bottomPadding: Dp, detail: String? = null) {
             }
         }
         val previewWidth = ReferencePageLayout.SHELF_CARD.dp
-        SubPage(tr(R.string.library), bottomPadding, modifier = Modifier.testTag("library:overview"), showBack = false,
+        SubPage(tr(R.string.library), bottomPadding, modifier = Modifier.testTag("library:overview"), showBack = false, primaryHeader = true,
             actions = {
-                Row(Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .055f)), verticalAlignment = Alignment.CenterVertically) {
-                    if (LibTab.HISTORY in tabs) IconButton(onClick = { nav.go(Routes.libraryDetail("HISTORY")) }) {
-                        Icon(PrismIcons.History, tr(R.string.history), Modifier.size(22.dp))
-                    }
-                    IconButton(onClick = { nav.go(Routes.SETTINGS) }, modifier = Modifier.semantics { contentDescription = tr(R.string.account) }) {
-                        if (settings.isLoggedIn && settings.accountAvatar.isNotBlank()) com.prism.music.ui.components.Artwork(settings.accountAvatar, Modifier.size(30.dp), androidx.compose.foundation.shape.CircleShape, size = 96, placeholderIcon = PrismIcons.Person)
-                        else Icon(PrismIcons.Person, null, Modifier.size(22.dp))
-                    }
-                }
+                com.prism.music.ui.components.RoundAction(PrismIcons.Search, tr(R.string.search_your_library), Modifier.testTag("librarySearch"), glass = true) { nav.go(Routes.librarySearch()) }
+                if (LibTab.HISTORY in tabs) com.prism.music.ui.components.RoundAction(PrismIcons.History, tr(R.string.history), glass = true) { nav.go(Routes.libraryDetail("HISTORY")) }
             }) {
             val links = settings.library.tiles.filter { it == LibraryTile.DOWNLOADS || it == LibraryTile.LOCAL }
             if (links.isNotEmpty()) item(key = "library-quick-access") {
@@ -652,9 +645,8 @@ fun LibraryScreen(bottomPadding: Dp, detail: String? = null) {
                         }
                         LibraryQuickRow(icon, category.label) { nav.go(Routes.libraryDetail(category.name)) }
                     }
-                    if (LibraryTile.LIKED in settings.library.tiles) LibraryQuickRow(PrismIcons.HeartFilled, tr(R.string.liked_songs)) { nav.go(Routes.liked()) }
+                    if (LibTab.PLAYLISTS !in tabs && LibraryTile.LIKED in settings.library.tiles) LibraryQuickRow(PrismIcons.HeartFilled, tr(R.string.liked_songs)) { nav.go(Routes.liked()) }
                     if (com.prism.music.data.prefs.NavTab.PODCASTS !in settings.navTabs) LibraryQuickRow(PrismIcons.Radio, tr(R.string.podcast)) { nav.go(Routes.PODCASTS) }
-                    LibraryQuickRow(PrismIcons.Search, tr(R.string.search_your_library)) { nav.go(Routes.librarySearch()) }
                     if (folders.isNotEmpty()) LibraryQuickRow(PrismIcons.Folder, tr(R.string.folders)) { nav.go(Routes.libraryDetail("PLAYLISTS")) }
                     LibraryQuickRow(PrismIcons.Edit, tr(R.string.edit_tiles)) { editingTiles = true }
                 }
@@ -663,45 +655,48 @@ fun LibraryScreen(bottomPadding: Dp, detail: String? = null) {
     } else {
     // Dedicated detail destinations reuse the collection operations, without mounting adjacent tabs.
     Column(Modifier.fillMaxSize()) {
-        com.prism.music.ui.components.ScreenHeader(detailTab.label) {
-            com.prism.music.ui.components.RoundAction(PrismIcons.ArrowBack, tr(R.string.back), glass = true) {
-                if (detail != null) nav.back() else backToOverview = true
-            }
-
-            Row(Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = .055f)), verticalAlignment = Alignment.CenterVertically) {
-                if (LibTab.HISTORY in tabs) IconButton(onClick = { nav.go(Routes.libraryDetail("HISTORY")) }) {
-                    Icon(PrismIcons.History, tr(R.string.history), Modifier.size(22.dp))
+        SecondaryPageHeader(detailTab.label, onBack = { if (detail != null) nav.back() else backToOverview = true }) {
+            if (detailTab == LibTab.PLAYLISTS && !rearranging) {
+                var addMenu by remember { mutableStateOf(false) }
+                Box {
+                    com.prism.music.ui.components.RoundAction(PrismIcons.Add, tr(R.string.new_playlist), Modifier.testTag("libraryAdd"), glass = true) { addMenu = true }
+                    com.prism.music.ui.components.PrismDropdownMenu(addMenu, { addMenu = false }) {
+                        LibraryMenuAction(PrismIcons.Add, tr(R.string.new_playlist)) { addMenu = false; creating = true }
+                        LibraryMenuAction(PrismIcons.Folder, tr(R.string.new_folder)) { addMenu = false; newFolder = true }
+                        LibraryMenuAction(PrismIcons.SmartShuffle, tr(R.string.smart_playlist), modifier = Modifier.testTag("newSmart")) { addMenu = false; newSmart = true }
+                        LibraryMenuAction(PrismIcons.Link, tr(R.string.open_a_link)) { addMenu = false; openingLink = true }
+                    }
                 }
-                IconButton(onClick = { nav.go(Routes.SETTINGS) }) {
-                    Icon(PrismIcons.Person, tr(R.string.account), Modifier.size(22.dp))
-                }
             }
-            // All of the library at once, with filters (1.8.3).
-            com.prism.music.ui.components.RoundAction(PrismIcons.Search, tr(R.string.search_your_library), Modifier.testTag("librarySearch"), glass = true) { nav.go(Routes.librarySearch()) }
             if (tabletLibrary) com.prism.music.ui.components.RoundAction(PrismIcons.Sort, tr(R.string.pg_filter_current_library_tab)) { localSearchOpen = !localSearchOpen }
-            var libraryMenu by remember { mutableStateOf(false) }
-            Box {
-                com.prism.music.ui.components.RoundAction(PrismIcons.More, tr(R.string.more), glass = true) { libraryMenu = true }
-                com.prism.music.ui.components.PrismDropdownMenu(libraryMenu, { libraryMenu = false }) {
-                    if (settings.isLoggedIn) com.prism.music.ui.components.PrismDropdownMenuItem(
-                        text = { Text(tr(R.string.sync_with_youtube_music)) }, enabled = sync != SyncState.SYNCING,
-                        onClick = { libraryMenu = false; scope.launch { c.library.sync() } }, leadingIcon = { Icon(PrismIcons.Sync, null) },
-                    )
-                    com.prism.music.ui.components.PrismDropdownMenuItem(text = { Text(tr(R.string.edit_tiles)) }, onClick = { libraryMenu = false; editingTiles = true }, leadingIcon = { Icon(PrismIcons.Edit, null) })
-                    if (viewTab != null) com.prism.music.ui.components.PrismDropdownMenuItem(
-                        text = { Text(if (asList) tr(R.string.show_as_grid) else tr(R.string.show_as_list)) },
-                        onClick = { libraryMenu = false; c.settings.setLibraryTabView(viewTab.name, if (asList) com.prism.music.data.prefs.LibraryView.GRID else com.prism.music.data.prefs.LibraryView.LIST) },
-                        leadingIcon = { Icon(if (asList) PrismIcons.Customize else PrismIcons.Queue, null) },
-                    )
-                    listOf(
-                        Triple(tr(R.string.settings), Routes.SETTINGS, PrismIcons.Settings),
-                        Triple(tr(R.string.replay_2), Routes.REPLAY, PrismIcons.Replay),
-                        Triple(tr(R.string.local_files), Routes.LOCAL, PrismIcons.Phone),
-                        Triple(tr(R.string.downloads), Routes.DOWNLOADS, PrismIcons.Download),
-                        Triple(tr(R.string.liked_songs), Routes.liked(), PrismIcons.Heart),
-                        Triple(tr(R.string.podcasts), Routes.PODCASTS, PrismIcons.Podcasts),
-                    ).forEach { (label, route, icon) ->
-                        com.prism.music.ui.components.PrismDropdownMenuItem(text = { Text(label) }, onClick = { libraryMenu = false; nav.go(route) }, leadingIcon = { Icon(icon, null) })
+            if (rearranging && detailTab == LibTab.PLAYLISTS) {
+                com.prism.music.ui.components.RoundAction(PrismIcons.Check, tr(R.string.done), glass = true) { rearranging = false }
+            } else if (detailTab == LibTab.PLAYLISTS || viewTab != null) {
+                var libraryMenu by remember { mutableStateOf(false) }
+                Box {
+                    com.prism.music.ui.components.RoundAction(PrismIcons.More, tr(R.string.more), Modifier.testTag("libraryMore"), glass = true) { libraryMenu = true }
+                    com.prism.music.ui.components.PrismDropdownMenu(libraryMenu, { libraryMenu = false }) {
+                        if (settings.isLoggedIn) LibraryMenuAction(PrismIcons.Sync, tr(R.string.sync_with_youtube_music), enabled = sync != SyncState.SYNCING) { libraryMenu = false; scope.launch { c.library.sync() } }
+                        if (viewTab != null) LibraryMenuAction(if (asList) PrismIcons.Customize else PrismIcons.Queue, if (asList) tr(R.string.show_as_grid) else tr(R.string.show_as_list)) {
+                            libraryMenu = false; c.settings.setLibraryTabView(viewTab.name, if (asList) com.prism.music.data.prefs.LibraryView.GRID else com.prism.music.data.prefs.LibraryView.LIST)
+                        }
+                        if (detailTab == LibTab.PLAYLISTS) {
+                            if (LibraryViews.mayRearrange(myPlaylists.size, onlyHidden, onlyFolders, onlyDownloadedLists)) LibraryMenuAction(PrismIcons.SwapVertical, tr(R.string.rearrange)) { libraryMenu = false; saveOrder(sortedPlaylists); rearranging = true }
+                            if (folders.isNotEmpty()) LibraryMenuAction(if (onlyFolders) PrismIcons.Check else PrismIcons.Folder, tr(R.string.folders), modifier = Modifier.testTag("onlyFolders")) { libraryMenu = false; showingFolders = !onlyFolders; showingHidden = false; showingDownloaded = false }
+                            if (anyDownloads) LibraryMenuAction(if (onlyDownloadedLists) PrismIcons.Check else PrismIcons.DownloadDone, tr(R.string.downloaded), modifier = Modifier.testTag("downloadedPlaylists")) { libraryMenu = false; showingDownloaded = !onlyDownloadedLists; showingHidden = false; showingFolders = false }
+                            if (hiddenCount > 0) LibraryMenuAction(if (onlyHidden) PrismIcons.Check else PrismIcons.Hidden, tr(R.string.hidden_n, hiddenCount), modifier = Modifier.testTag("hiddenPlaylists")) { libraryMenu = false; showingHidden = !onlyHidden; showingFolders = false; showingDownloaded = false }
+                            LibraryMenuAction(PrismIcons.Edit, tr(R.string.edit_tiles)) { libraryMenu = false; editingTiles = true }
+                            // Retain entry points previously offered by the collection overflow.
+                            listOf(
+                                Triple(tr(R.string.replay_2), Routes.REPLAY, PrismIcons.Replay),
+                                Triple(tr(R.string.local_files), Routes.LOCAL, PrismIcons.Phone),
+                                Triple(tr(R.string.downloads), Routes.DOWNLOADS, PrismIcons.Download),
+                                Triple(tr(R.string.liked_songs), Routes.liked(), PrismIcons.Heart),
+                                Triple(tr(R.string.podcasts), Routes.PODCASTS, PrismIcons.Podcasts),
+                                Triple(tr(R.string.search_your_library), Routes.librarySearch(), PrismIcons.Search),
+                                Triple(tr(R.string.settings), Routes.SETTINGS, PrismIcons.Settings),
+                            ).forEach { (label, route, icon) -> LibraryMenuAction(icon, label) { libraryMenu = false; nav.go(route) } }
+                        }
                     }
                 }
             }
@@ -748,7 +743,6 @@ fun LibraryScreen(bottomPadding: Dp, detail: String? = null) {
             /** The search at the top of a tab; once typed in, it stays whatever's left of the list. */
             fun androidx.compose.foundation.lazy.grid.LazyGridScope.findField(query: String, hint: String, count: Int, onChange: (String) -> Unit) {
                 if (tabletLibrary && !localSearchOpen && query.isBlank()) return
-                if (!tabletLibrary && query.isEmpty() && count < LIBRARY_SEARCH_FROM) return
                 item(key = "find", span = { GridItemSpan(maxLineSpan) }) {
                     com.prism.music.ui.components.SearchField(query, hint, onChange, Modifier.padding(horizontal = if (asList) 16.dp else 4.dp, vertical = 4.dp))
                 }
@@ -908,71 +902,32 @@ fun LibraryScreen(bottomPadding: Dp, detail: String? = null) {
                                 PrismTextButton(onClick = { nav.go(Routes.LOGIN) }) { Text(tr(R.string.or_sign_in_to_bring_your)) }
                             }
                         }
-                        item(key = "full-playlists", span = { GridItemSpan(maxLineSpan) }) {
-                            // The count and sort on a line of their own: beside the two buttons, on a 448 dp phone, the
-                            // count was squeezed into a column a letter wide.
-                            Column(Modifier.padding(end = 8.dp)) {
-                            if (rearranging) Text(
-                                tr(R.string.hold_and_drag_or_the_grip), style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
-                            ) else if (myPlaylists.size > 1) SortBar(trp(R.plurals.n_playlists, myPlaylists.size), PlaylistSort.entries, playlistSort, { it.label }) {
-                                c.library.setPlaylistSort(it.name)
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.keepsTouchRoom().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
-                                // A playlist from a link (H7), without YouTube's share menu.
-                                if (!rearranging) com.prism.music.ui.components.PrismChip(false, { openingLink = true }, tr(R.string.open_a_link), icon = PrismIcons.Link)
-                                // A folder with nothing in it yet: until now one could only be made while moving a playlist.
-                                if (!rearranging) com.prism.music.ui.components.PrismChip(false, { newFolder = true }, tr(R.string.new_folder), icon = PrismIcons.Folder)
-                                // 1.8.3: a playlist made of rules, kept up to date by itself.
-                                if (!rearranging) com.prism.music.ui.components.PrismChip(false, { newSmart = true }, tr(R.string.smart_playlist), Modifier.testTag("newSmart"), icon = PrismIcons.SmartShuffle)
-                                if (LibraryViews.mayRearrange(myPlaylists.size, onlyHidden, onlyFolders, onlyDownloadedLists)) com.prism.music.ui.components.PrismChip(
-                                    rearranging,
-                                    {
-                                        if (!rearranging) saveOrder(sortedPlaylists)
-                                        rearranging = !rearranging
-                                    },
-                                    if (rearranging) tr(R.string.done) else tr(R.string.rearrange),
-                                    icon = if (rearranging) PrismIcons.Check else PrismIcons.SwapVertical,
-                                )
-                                // L4: only the folders.
-                                if (!rearranging && folders.isNotEmpty()) com.prism.music.ui.components.PrismChip(
-                                    onlyFolders, { showingFolders = !onlyFolders; showingHidden = false; showingDownloaded = false }, tr(R.string.folders),
-                                    Modifier.testTag("onlyFolders"), icon = PrismIcons.Folder,
-                                )
-                                // #537: only the playlists with downloads.
-                                if (!rearranging && anyDownloads) com.prism.music.ui.components.PrismChip(
-                                    onlyDownloadedLists, { showingDownloaded = !onlyDownloadedLists; showingHidden = false; showingFolders = false }, tr(R.string.downloaded),
-                                    Modifier.testTag("downloadedPlaylists"), icon = PrismIcons.DownloadDone,
-                                )
-                                // L7: last, and only while something is hidden.
-                                if (!rearranging && hiddenCount > 0) com.prism.music.ui.components.PrismChip(
-                                    onlyHidden, { showingHidden = !onlyHidden; showingFolders = false; showingDownloaded = false }, tr(R.string.hidden_n, hiddenCount),
-                                    Modifier.testTag("hiddenPlaylists"), icon = PrismIcons.Hidden,
-                                )
-                            }
-                            }
+                        if (rearranging) item(key = "rearrange-hint", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(tr(R.string.hold_and_drag_or_the_grip), style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                         }
                         if (rearranging) item(span = { GridItemSpan(maxLineSpan) }) {
                             RearrangePlaylists(sortedPlaylists, ::saveOrder)
                         } else playlistRows()
                       }
-                      if (!rearranging) findField(playlistQuery, tr(R.string.search_playlists), myPlaylists.size + spotifyFollowed.size + folders.size) { playlistQuery = it }
-                      // L4: pinned folders lead, above the tiles, however the playlists are sorted.
+                      if (!rearranging) {
+                          item(key = "find", span = { GridItemSpan(maxLineSpan) }) {
+                            Column(Modifier.fillMaxWidth()) {
+                              com.prism.music.ui.components.SearchField(playlistQuery, tr(R.string.search_playlists), { playlistQuery = it }, Modifier.padding(horizontal = if (asList) 16.dp else 0.dp, vertical = 2.dp))
+                              val count = foundPlaylists.size + foundFollowed.size
+                              SortBar(trp(R.plurals.n_playlists, count), PlaylistSort.entries, playlistSort, { it.label }) { c.library.setPlaylistSort(it.name) }
+                            }
+                          }
+                      }
                       if (!searchingPlaylists && !rearranging && !onlyHidden && !onlyFolders && !onlyDownloadedLists) items(topFolders, key = { "pf" + it.id }) { f -> folderTile(f) }
                       if (searchingPlaylists) {
-                          // Only what matches: the tiles, the sort and the buttons are back when the search is cleared.
                           playlistRows()
                           if (foundFolders.isEmpty() && foundPlaylists.isEmpty() && foundFollowed.isEmpty()) nothingFound(tr(R.string.playlists), playlistQuery)
-                      } else
-                      // Playlists above the tiles, or below them as Prism ships (Edit tiles → "Playlists first").
-                      if (settings.library.playlistsFirst && myPlaylists.isNotEmpty()) {
-                          playlistsPart()
-                          item(key = "tiles-gap", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(8.dp)) }
-                          tilesPart()
                       } else {
-                          tilesPart()
                           playlistsPart()
+                          if (!rearranging && !onlyHidden && !onlyFolders && !onlyDownloadedLists) tilesPart()
                       }
+
                     }
                     LibTab.SONGS -> {
                         // As the Liked songs page has them (#184: the tab had no search, Shuffle or Play): a search through
@@ -1066,7 +1021,7 @@ fun LibraryScreen(bottomPadding: Dp, detail: String? = null) {
                         // u/JaguarOld648 (1.8.8.5): shuffle what History lists (the search's songs, when searching).
                         if (pickList.isNotEmpty() || historyQuery.isNotEmpty()) item(key = "find", span = { GridItemSpan(maxLineSpan) }) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = if (asList) 16.dp else 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (historyQuery.isNotEmpty() || (if (tabletLibrary) localSearchOpen else historyCount >= LIBRARY_SEARCH_FROM)) {
+                                if (historyQuery.isNotEmpty() || !tabletLibrary || localSearchOpen) {
                                     com.prism.music.ui.components.SearchField(historyQuery, tr(R.string.search_history), { historyQuery = it }, Modifier.weight(1f))
                                     Spacer(Modifier.width(8.dp))
                                 } else Spacer(Modifier.weight(1f))
@@ -1597,7 +1552,7 @@ private fun LibrarySubscriptionsScreen(bottomPadding: Dp) {
     val list = (settings.library.views["ARTISTS"] ?: settings.library.view) == com.prism.music.data.prefs.LibraryView.LIST
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = ReferencePageLayout.columns((maxWidth - ReferencePageLayout.GUTTER.dp * 2).value, settings.library.columns.count)
-        SubPage(tr(R.string.bp_subscriptions), bottomPadding, actions = {
+        SubPage(tr(R.string.bp_subscriptions), bottomPadding, collectionHeader = true, actions = {
             com.prism.music.ui.components.RoundAction(PrismIcons.Sort, tr(R.string.sort), glass = true) { byName = !byName; c.library.setSort("library:subscriptions", if (byName) "NAME" else "LIBRARY") }
         }) {
             item { com.prism.music.ui.components.SearchField(query, tr(R.string.search_your_library), { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
@@ -1611,4 +1566,11 @@ private fun LibrarySubscriptionsScreen(bottomPadding: Dp) {
             } }
         }
     }
+}
+
+@Composable
+private fun LibraryMenuAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String,
+    modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    com.prism.music.ui.components.PrismDropdownMenuItem(text = { Text(label) }, onClick = onClick,
+        modifier = modifier, enabled = enabled, leadingIcon = { Icon(icon, null) })
 }

@@ -73,11 +73,11 @@ fun FolderScreen(id: String, bottomPadding: Dp) {
     var menuFor by remember { mutableStateOf<BrowseItem?>(null) }
     var openedMenuAnchor by remember { mutableStateOf<IntRect?>(null) }
     if (folder == null) {
-        SubPage(tr(R.string.folder), bottomPadding) { item { EmptyState(PrismIcons.Folder, tr(R.string.this_folder_is_gone), tr(R.string.its_playlists_are_back_in_library)) } }
+        SubPage(tr(R.string.folder), bottomPadding, collectionHeader = true) { item { EmptyState(PrismIcons.Folder, tr(R.string.this_folder_is_gone), tr(R.string.its_playlists_are_back_in_library)) } }
         return
     }
     val inside = folder.playlists.mapNotNull { pid -> all.firstOrNull { PrismLibrary.samePlaylist(it.id, pid) } }
-    SubPage(folder.name, bottomPadding, subtitle = trp(R.plurals.n_playlists, inside.size), actions = {
+    SubPage(folder.name, bottomPadding, collectionHeader = true, subtitle = trp(R.plurals.n_playlists, inside.size), actions = {
         RoundAction(PrismIcons.Edit, tr(R.string.rename_folder)) { renaming = true }
         RoundAction(PrismIcons.Delete, tr(R.string.take_the_folder_apart)) { c.prismLibrary.deleteFolder(id); nav.back() }
     }) {

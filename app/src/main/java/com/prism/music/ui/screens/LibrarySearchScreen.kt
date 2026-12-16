@@ -104,10 +104,8 @@ fun LibrarySearchScreen(initial: String, bottomPadding: androidx.compose.ui.unit
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (initial.isBlank()) runCatching { focus.requestFocus() } }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { nav.back() }) { Icon(PrismIcons.ArrowBack,tr(R.string.back)) }
-            com.prism.music.ui.components.SearchField(query, tr(R.string.search_your_library), { query = it }, Modifier.weight(1f).focusRequester(focus).testTag("librarySearchField"))
-        }
+        SecondaryPageHeader(tr(R.string.search_your_library), { nav.back() })
+        com.prism.music.ui.components.SearchField(query, tr(R.string.search_your_library), { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 2.dp).focusRequester(focus).testTag("librarySearchField"))
         // One kind, or all of them.
         androidx.compose.foundation.lazy.LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),

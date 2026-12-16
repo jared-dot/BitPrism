@@ -327,48 +327,36 @@ fun LocalMusicScreen(bottomPadding: Dp) {
         // With no Back, the title takes its place at the very top, beside the buttons (#156, as in 1.6.9); with Back,
         // the buttons are on a bar at the top and the title under them, as on Prism's other pages.
         val titleOnTop = isTab && !inside
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().height(60.dp).padding(start = if (titleOnTop) 20.dp else 12.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (titleOnTop) {
-                Text(title, style = pageTitleStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
-            }
-            if (!isTab || inside) {
-                RoundAction(PrismIcons.ArrowBack, tr(R.string.back)) {
-                    when {
-                        openAlbum != null -> openAlbum = null
-                        openArtist != null -> openArtist = null
-                        openRecent -> openRecent = false
-                        else -> nav.back()
-                    }
-                }
-            }
-            if (!titleOnTop) Spacer(Modifier.weight(1f))
+        val localActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
             // Recently played, Shuffle and Play at the top (#29), for whatever the page is showing.
             if (allowed && tracks.isNotEmpty()) {
                 if (!inside) {
-                    RoundAction(PrismIcons.History, tr(R.string.recently_played)) { openRecent = true }
-                    Spacer(Modifier.width(8.dp))
+                    RoundAction(PrismIcons.History, tr(R.string.recently_played), glass = true) { openRecent = true }
                 }
                 // D54: the page has no ⋯ menu, so it's a button here, only while the playing song is in the list shown.
                 locate.go?.let { go ->
-                    RoundAction(PrismIcons.Song, tr(R.string.go_to_the_playing_song)) { go() }
-                    Spacer(Modifier.width(8.dp))
+                    RoundAction(PrismIcons.Song, tr(R.string.go_to_the_playing_song), glass = true) { go() }
                 }
-                RoundAction(PrismIcons.Shuffle, tr(R.string.shuffle)) {
+                RoundAction(PrismIcons.Shuffle, tr(R.string.shuffle), glass = true) {
                     val (list, title) = playable()
                     if (list.isNotEmpty()) c.player.playQueue(list, 0, source(title), shuffle = true)
                 }
-                Spacer(Modifier.width(8.dp))
-                RoundAction(PrismIcons.Play, tr(R.string.widget_play)) {
+                RoundAction(PrismIcons.Play, tr(R.string.widget_play), glass = true) {
                     val (list, title) = playable()
                     if (list.isNotEmpty()) c.player.playQueue(list, 0, source(title))
                 }
             }
         }
+        if (titleOnTop) com.prism.music.ui.components.ScreenHeader(title, actions = localActions)
+        else SecondaryPageHeader(title, onBack = {
+            when {
+                openAlbum != null -> openAlbum = null
+                openArtist != null -> openArtist = null
+                openRecent -> openRecent = false
+                else -> nav.back()
+            }
+        }, actions = localActions)
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) {
-            if (!titleOnTop) Text(title, style = pageTitleStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
             // The count sits under the title (#29), where "Music files on this phone" was.
             val sub = when {
                 album != null -> listOfNotNull(album.artist.ifBlank { null }, album.year.takeIf { it > 0 }?.toString(), songCount(album.tracks.size)).joinToString(" · ")

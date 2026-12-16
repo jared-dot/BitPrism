@@ -1,6 +1,9 @@
 package com.prism.music
 
 import android.app.Application
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import com.prism.music.ui.Routes
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -40,9 +43,19 @@ class YourArtistsTileTest {
     private fun show(overview: Boolean = false) {
         val s = AppSettings().let { it.copy(library = it.library.copy(startTab = "PLAYLISTS", tiles = if (overview) listOf(LibraryTile.DOWNLOADS, LibraryTile.LOCAL, LibraryTile.LIKED, LibraryTile.ARTISTS) else listOf(LibraryTile.LIKED, LibraryTile.ARTISTS))) }
         compose.setContent {
-            val nav = Navigator(androidx.navigation.compose.rememberNavController(), openPlayer = {})
+            val controller = androidx.navigation.compose.rememberNavController()
+            val nav = Navigator(controller, openPlayer = {})
             PrismTheme(s, artworkColor = null) {
-                CompositionLocalProvider(LocalContainer provides c, LocalNavigator provides nav) { LibraryScreen(bottomPadding = 0.dp, detail = if (overview) null else "PLAYLISTS") }
+                CompositionLocalProvider(LocalContainer provides c, LocalNavigator provides nav) {
+                    NavHost(controller, startDestination = "libraryFixture") {
+                        composable("libraryFixture") {
+                            LibraryScreen(bottomPadding = 0.dp, detail = if (overview) null else "PLAYLISTS")
+                        }
+                        composable(Routes.libraryDetail("ARTISTS")) {
+                            LibraryScreen(bottomPadding = 0.dp, detail = "ARTISTS")
+                        }
+                    }
+                }
             }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Liked songs").fetchSemanticsNodes().isNotEmpty() }
@@ -55,7 +68,10 @@ class YourArtistsTileTest {
         show()
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("tile-artists")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("tile-artists").performClick()
-        // The Artists tab (four pages along, not drawn beside Playlists): its sort bar counts them.
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("library:detail:ARTISTS")).fetchSemanticsNodes().size == 1
+        }
+        // Check the destination's sort bar as well as the navigation action.
         val count = RuntimeEnvironment.getApplication().resources.getQuantityString(R.plurals.n_artists, 1, 1)
         compose.waitUntil(10_000) { compose.onAllNodesWithText(count, substring = true).fetchSemanticsNodes().isNotEmpty() }
     }
@@ -70,7 +86,7 @@ class YourArtistsTileTest {
         assertTrue(shortcuts.bottom <= playlists.top)
         assertTrue(playlists.bottom <= artists.top)
         assertEquals(1, compose.onAllNodesWithText("Liked songs").fetchSemanticsNodes().size)
-        assertTrue(compose.onAllNodes(hasTestTag("librarySearch")).fetchSemanticsNodes().isEmpty())
+        assertEquals(1, compose.onAllNodes(hasTestTag("librarySearch")).fetchSemanticsNodes().size)
         assertTrue(compose.onAllNodes(hasTestTag("tile-artists")).fetchSemanticsNodes().isEmpty())
     }
 
