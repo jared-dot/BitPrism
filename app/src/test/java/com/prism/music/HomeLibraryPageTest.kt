@@ -80,7 +80,7 @@ class HomeLibraryPageTest : HomePagesHarness() {
         assertBudgets("defaults")
         // The ledger's layout with a fresh install's settings.
         assertEquals(groups, groupTitles())
-        assertEquals(listOf(4, 2, 2, 6, 4, 1), groupSizes())
+        assertEquals(listOf(5, 2, 2, 6, 3, 1), groupSizes())
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         // No group is named as the page; the jump chips are there (four or more groups).
         assertTrue(groupTitles().none { it == SettingsPageId.HOME_LIBRARY.title })
@@ -89,17 +89,17 @@ class HomeLibraryPageTest : HomePagesHarness() {
         assertEquals(SettingsTags.ROW_LINK, typeOf(customizeHome))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(continueLine))
         assertEquals(SettingsTags.ROW_CHOICE, typeOf(recentShows))
-        assertEquals(RecentShows.SONGS.label, valueOf(recentShows))
+        assertEquals(RecentShows.COLLECTIONS.label, valueOf(recentShows))
         assertEquals(SettingsTags.ROW_PICK, typeOf(topButtons))
-        assertEquals(TopButtons.BOTH.label, valueOf(topButtons))
+        assertEquals(TopButtons.NONE.label, valueOf(topButtons))
         assertEquals(SettingsTags.ROW_LINK, typeOf(arrangeSearch))
         assertEquals(SettingsTags.ROW_PICK, typeOf(look))
         assertEquals(ReplayCardStyle.WASH.label, valueOf(look))
         assertEquals(SettingsTags.ROW_LINK, typeOf(tiles))
         assertEquals(SettingsTags.ROW_PICK, typeOf(view))
-        assertEquals(LibraryView.LIST.label, valueOf(view))
-        assertEquals(SettingsTags.ROW_CHOICE, typeOf(fullWidth))
-        assertEquals(FullWidthPictures.PLAYLISTS.label, valueOf(fullWidth))
+        assertEquals(com.prism.music.ui.screens.settings.libraryViewsText(com.prism.music.ui.screens.settings.libraryViewsToMerged(stored.library.views, stored.library.view)), valueOf(view))
+        assertFalse(hasRow(fullWidth))
+        assertEquals(SettingsTags.ROW_PICK, typeOf(t(R.string.home_header)))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(locate))
         // The two rows of show-chips: the lists', then the artist pages'.
         // (What artist pages show is off as Prism comes.)
@@ -140,7 +140,7 @@ class HomeLibraryPageTest : HomePagesHarness() {
 
     @Test fun replayCardAndLibraryStoreWhatIsPicked() {
         showAt(PAGE)
-        val d = AppSettings()
+        val d = container.settings.officialDefaults()
         // replay_card: its looks in a sheet, each drawn as the card.
         tap(look)
         assertEquals(ReplayCardStyle.entries.size, compose.onAllNodes(hasTestTag(SettingsTags.SHEET_OPTION)).fetchSemanticsNodes().size)
@@ -180,15 +180,17 @@ class HomeLibraryPageTest : HomePagesHarness() {
         until("merge_liked_videos") { it.mergeLikedVideos != d.mergeLikedVideos }
         // library_tiles, library_playlists_first: the sheet Library's Edit opens.
         tap(tiles)
-        compose.onNode(hasContentDescription(LibraryTile.HISTORY.label) and isToggleable()).performClick()
+        compose.onNode(hasContentDescription(LibraryTile.HISTORY.label) and isToggleable() and androidx.compose.ui.test.hasAnyAncestor(hasTestTag("libraryTile:HISTORY"))).performClick()
         until("library_tiles") { LibraryTile.HISTORY in it.library.tiles }
         compose.onNode(hasText(t(R.string.playlists_first))).performClick()
         until("library_playlists_first") { it.library.playlistsFirst }
+        compose.onNode(hasText(t(R.string.tiles_first))).performClick()
+        until("tiles first") { !it.library.playlistsFirst }
     }
 
     @Test fun listsAndArtistPagesStoreWhatIsPicked() {
         showAt(PAGE)
-        val d = AppSettings()
+        val d = container.settings.officialDefaults()
         // playlist_genres, downloads_albums: two chips of one row, each its own stored switch.
         chip(genres)
         until("playlist_genres") { !it.behavior.playlistGenres && it.view.downloadsAlbums }
@@ -199,11 +201,10 @@ class HomeLibraryPageTest : HomePagesHarness() {
         chip(genres)
         until("playlist_genres") { it.behavior.playlistGenres && !it.view.downloadsAlbums }
         assertEquals(genres, valuesOf(show).first())
-        // playlist_hero_cover, album_hero_cover: Off / Playlists / Albums and playlists (D55).
-        choose(fullWidth, FullWidthPictures.ALBUMS_AND_PLAYLISTS.label)
-        until("album_hero_cover") { it.playlistHeroCover && it.view.albumHeroCover && it.fullWidthPictures == FullWidthPictures.ALBUMS_AND_PLAYLISTS }
-        choose(fullWidth, FullWidthPictures.OFF.label)
-        until("playlist_hero_cover") { !it.playlistHeroCover && !it.view.albumHeroCover }
+        // Full-width artwork switches were retired; other list controls must not rewrite their values.
+        assertFalse(hasRow(fullWidth))
+        assertEquals(d.playlistHeroCover, stored.playlistHeroCover)
+        assertEquals(d.view.albumHeroCover, stored.view.albumHeroCover)
         // locate_playing (new in 1.8.4, D54): off until switched on.
         assertFalse(d.behavior.locatePlaying)
         tap(locate)
@@ -227,31 +228,32 @@ class HomeLibraryPageTest : HomePagesHarness() {
     /** Every row changed: each says so, the root's line follows, and Reset this page lists them and puts them back. */
     @Test fun resetThisPagePutsEveryRowBack() {
         val p = container.settings
-        val d = AppSettings()
-        p.setHomeContinue(!d.home.continueLine); p.setRecentShows(RecentShows.COLLECTIONS); p.setHomePodcastsButton(false)
+        val d = p.officialDefaults()
+        p.setHomeContinue(!d.home.continueLine); p.setRecentShows(RecentShows.SONGS); p.setHomePodcastsButton(true); p.setHomeHeader(com.prism.music.data.prefs.HomeHeader.GREETING)
         p.setSearchKeyboard(!d.searchKeyboard); p.setSearchSections(d.searchSections - SearchSection.MOODS)
         p.setReplayCard(ReplayCardStyle.RING.name); p.setReplayGraph(ReplayGraph.DAYS)
         p.setLibraryTiles(d.library.tiles + LibraryTile.HISTORY); p.setLibraryTabView("ALBUMS", LibraryView.GRID); p.setLibraryColumns(LibraryColumns.THREE)
         p.setLibrarySubtitles(!d.library.subtitles); p.setLibraryStartTab("ALBUMS"); p.setMergeLikedVideos(!d.mergeLikedVideos)
-        p.setPlaylistGenres(!d.behavior.playlistGenres); p.setFullWidthPictures(FullWidthPictures.ALBUMS_AND_PLAYLISTS); p.setLocatePlaying(true); p.setListRows(ListRows.LINES)
+        p.setPlaylistGenres(!d.behavior.playlistGenres); p.setLocatePlaying(true); p.setListRows(ListRows.LINES)
         p.setArtistBio(!d.behavior.artistBio)
         until("everything changed") { it.behavior.artistBio != d.behavior.artistBio && it.home.continueLine != d.home.continueLine }
         showAt(PAGE)
         assertBudgets("everything changed")
-        assertEquals(listOf(4, 2, 2, 6, 4, 1), groupSizes())
+        assertEquals(listOf(5, 2, 2, 6, 3, 1), groupSizes())
         // Every row but the link to Customize Home (a screen of its own) differs, and says so.
         assertEquals(18, changedRows())
         // The root's line is live and short.
         val line = SettingsPageId.HOME_LIBRARY.value(stored)
         assertTrue(line, t(R.string.hl_view_mixed) in line && line.length <= 30)
-        assertTrue(SettingsPageId.HOME_LIBRARY.value(d), LibraryView.LIST.label in SettingsPageId.HOME_LIBRARY.value(d))
+        assertTrue(SettingsPageId.HOME_LIBRARY.value(d), t(R.string.hl_view_mixed) in SettingsPageId.HOME_LIBRARY.value(d))
 
         val lines = resetLines(confirm = true)
         assertEquals(lines.joinToString("\n"), 18, lines.size)
-        assertTrue(lines.toString(), lines.any { it.startsWith("$fullWidth: ${FullWidthPictures.ALBUMS_AND_PLAYLISTS.label} → ${FullWidthPictures.PLAYLISTS.label}") })
+        assertTrue(lines.toString(), lines.any { it.startsWith(t(R.string.home_header) + ":") })
+        assertTrue(lines.none { it.startsWith("$fullWidth:") })
         until("the reset") { it.behavior == d.behavior && it.view == d.view }
         until("the reset") {
-            it.home.continueLine == d.home.continueLine && it.home.podcastsButton == d.home.podcastsButton && it.searchKeyboard == d.searchKeyboard &&
+            it.home.header == d.home.header && it.home.continueLine == d.home.continueLine && it.home.podcastsButton == d.home.podcastsButton && it.searchKeyboard == d.searchKeyboard &&
                 it.searchSections == d.searchSections && it.replayCard == d.replayCard && it.library.tiles == d.library.tiles &&
                 it.library.views == d.library.views && it.library.columns == d.library.columns && it.library.subtitles == d.library.subtitles &&
                 it.library.startTab == d.library.startTab && it.mergeLikedVideos == d.mergeLikedVideos && it.playlistHeroCover == d.playlistHeroCover
@@ -281,16 +283,17 @@ class HomeLibraryPageTest : HomePagesHarness() {
         assertEquals(t(R.string.search), at(arrangeSearch))
         assertEquals(t(R.string.library), at(view))
         assertEquals(t(R.string.library), at(songAndVideo))
-        assertEquals(t(R.string.hl_lists), at(fullWidth))
+        assertTrue(mine.none { it.title == fullWidth })
+        assertEquals(t(R.string.home), at(t(R.string.home_header)))
         assertEquals(t(R.string.hl_lists), at(locate))
         assertEquals(t(R.string.hl_lists), at(t(R.string.genres_on_playlists)))
         assertEquals(t(R.string.artist_pages), at(artistBio))
         // The old names of what was merged or renamed still find the row.
-        assertTrue(SettingsIndex.search("full-width playlist pictures").any { it.title == fullWidth })
+        assertTrue(SettingsIndex.search("full-width playlist pictures").none { it.title == fullWidth })
         assertTrue(SettingsIndex.search("albums as").any { it.title == view })
         assertTrue(SettingsIndex.search("go to the playing song").any { it.title == locate })
         // The three rows that live on Customize Home only (plan §2.6) are found there, not here.
-        for (id in listOf(R.string.quick_picks_from, R.string.add_new_sections_automatically, R.string.customize_button_on_home)) {
+        for (id in listOf(R.string.quick_picks_from, R.string.customize_button_on_home)) {
             val e = SettingsIndex.entries.single { it.title == t(id) }
             assertEquals(t(id), Routes.CATALOGUE, e.route?.substringBefore('?'))
             assertEquals(t(R.string.options), e.group)
@@ -303,7 +306,7 @@ class HomeLibraryPageTest : HomePagesHarness() {
         }
         // D55: both switches behind Full-width pictures are the page's to reset.
         val keys = SettingsPageId.HOME_LIBRARY.lookKeys
-        assertTrue(keys.toString(), "playlist_hero_cover" in keys && "album_hero_cover" in keys && "library_views" in keys && "replay_card" in keys)
+        assertTrue(keys.toString(), "playlist_hero_cover" !in keys && "album_hero_cover" !in keys && "library_views" in keys && "replay_card" in keys)
         // The ⓘ's words, as the owner gave them.
         assertEquals(
             "In a long list, a small button above the mini player takes you to the song that's playing. The list's menu always has 'Go to the playing song'.",

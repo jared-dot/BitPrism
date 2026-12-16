@@ -47,8 +47,9 @@ fun GlassSample(choice: GlassChoice, modifier: Modifier = Modifier) {
     val shown = s.copy(liquidGlass = v.liquid, frostedGlass = v.frosted ?: false, glassKind = v.kind ?: s.glassKind)
     val page = rememberHazeState()
     val scheme = MaterialTheme.colorScheme
+    val sample = com.prism.music.ui.theme.glassSamplesThePage(shown)
     Box(modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(10.dp))) {
-        Box(Modifier.fillMaxSize().hazeSource(page).background(scheme.background)) {
+        Box(Modifier.fillMaxSize().then(if (sample) Modifier.hazeSource(page) else Modifier).background(scheme.background)) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight().background(Brush.linearGradient(listOf(Color(0xFF8A6BFF), Color(0xFFFF7A59))))) {
                     if (art != null) AsyncImage(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -61,10 +62,11 @@ fun GlassSample(choice: GlassChoice, modifier: Modifier = Modifier) {
                 }
             }
         }
-        CompositionLocalProvider(LocalHazeState provides page, LocalAppSettings provides shown) {
+        CompositionLocalProvider(LocalHazeState provides page.takeIf { sample }, LocalAppSettings provides shown,
+            com.prism.music.ui.theme.LocalRootAppearance provides null, com.prism.music.ui.theme.LocalGlassBackdrop provides scheme.background) {
             GlassSurface(
                 Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp, vertical = 8.dp).fillMaxWidth().height(44.dp),
-                shape = RoundedCornerShape(22.dp), elevation = 3.dp,
+                shape = RoundedCornerShape(22.dp), elevation = 3.dp, adaptive = true,
             ) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     repeat(3) { Box(Modifier.size(12.dp).clip(CircleShape).background(scheme.onSurface)) }

@@ -37,9 +37,8 @@ class FirstRunOrderTest {
 
     @Test fun theHolidayQuestionAsksFirst() {
         val main = source("MainActivity.kt")
-        val clear = main.lines().single { "val clear = showChrome" in it }
-        assertTrue("Holiday Mode's moment asks First steps: $clear", "FirstSteps.holidayWaits(" in clear)
-        assertTrue("and a new install's first session counts", "c.returningUser == false" in clear)
-        assertTrue("and no coach tour is running", "Coach.run == null" in clear)
+        // The standalone holiday question was removed from the Prism Glass root.
+        // Keep the policy tests above for compatible helpers and guard against a surprise dialog here.
+        assertFalse("no automatic Holiday Mode dialog on the root", "HolidayModeDialog(" in main)
     }
 }

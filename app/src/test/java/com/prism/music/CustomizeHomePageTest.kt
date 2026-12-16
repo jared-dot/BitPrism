@@ -72,13 +72,13 @@ class CustomizeHomePageTest : HomePagesHarness() {
         assertFits("defaults")
         assertEquals(groups, groupTitles())
         // Options: seven, with "Hide from Home" in place of the two "leave off" switches (it was eight).
-        assertEquals(listOf(3, 1, 3, 7), sizes())
+        assertEquals(listOf(1, 1, 3, 6), sizes())
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         assertEquals(1, compose.onAllNodes(hasTestTag(SettingsTags.JUMP_CHIPS)).fetchSemanticsNodes().size)
         assertEquals(SettingsTags.ROW_PICK, typeOf(style))
-        assertEquals(HomeHeader.GREETING.label, valueOf(style))
-        assertEquals(SettingsTags.ROW_LINK, typeOf(headline))
-        assertEquals(t(R.string.good_morning_afternoon_evening), valueOf(headline))
+        assertEquals(HomeHeader.TITLE_ONLY.label, valueOf(style))
+        assertFalse(hasRow(headline))
+        assertFalse(hasRow(showName))
         assertEquals(SettingsTags.ROW_CHOICE, typeOf(show))
         assertEquals(SettingsTags.ROW_LINK, typeOf(pinned))
         assertEquals(t(R.string.none), valueOf(pinned))
@@ -113,8 +113,11 @@ class CustomizeHomePageTest : HomePagesHarness() {
     /** Principle 8: every stored setting the ledger gives Customize Home has its control here, and the control stores it. */
     @Test fun everyStoredSettingHasItsControl() {
         showAt(Routes.CATALOGUE)
-        val d = AppSettings()
+        val d = container.settings.officialDefaults()
 
+        // The explicit Greeting style retains its headline/name controls.
+        pick(style, HomeHeader.GREETING.label)
+        until("explicit greeting") { it.home.header == HomeHeader.GREETING }
         // greeting_text: the headline, typed in its own sheet.
         tap(headline)
         assertEquals(1, sheets())
@@ -130,7 +133,7 @@ class CustomizeHomePageTest : HomePagesHarness() {
         tap(style)
         assertEquals(HomeHeader.entries.size, compose.onAllNodes(hasTestTag(SettingsTags.SHEET_OPTION)).fetchSemanticsNodes().size)
         swipeSheetAway()
-        assertEquals(d.home.header, stored.home.header)
+        assertEquals(HomeHeader.GREETING, stored.home.header)
         pick(style, HomeHeader.PICTURE.label)
         until("home_header") { it.home.header == HomeHeader.PICTURE }
         // home_header_height
@@ -146,10 +149,10 @@ class CustomizeHomePageTest : HomePagesHarness() {
         assertEquals(design.label, valueOf(picture))
 
         // home_layout: the sections editor, as it was (a tap hides a section).
-        val first = stored.home.layout.first()
+        val first = stored.home.layout.first { it.visible }
         assertTrue(first.visible)
         compose.onNode(hasText(first.titled()) and SemanticsMatcher.keyIsDefined(SemanticsActions.OnClick) and hasAnyAncestor(hasTestTag(SECTIONS))).performClick()
-        until("home_layout") { !it.home.layout.first().visible && it.home.layout.size == d.home.layout.size }
+        until("home_layout") { !it.home.layout.single { section -> section.key == first.key }.visible && it.home.layout.size == d.home.layout.size }
         compose.onNode(hasText(t(R.string.add_a_section)) and hasAnyAncestor(hasTestTag(SECTIONS))).assertIsDisplayed()
 
         // home_shortcuts: chips, numbered in the order they were picked.
@@ -165,8 +168,8 @@ class CustomizeHomePageTest : HomePagesHarness() {
         assertEquals(t(R.string.off), valueOf(recentAlbums))
 
         // auto_add_sections
-        tap(addNew)
-        until("auto_add_sections") { it.autoAddSections != d.autoAddSections }
+        assertFalse(hasRow(addNew))
+        assertEquals(d.autoAddSections, stored.autoAddSections)
         // home_hide_kinds: two chips over the one stored set, every combination.
         chip(t(R.string.videos))
         until("home_hide_kinds") { it.home.hideKinds == setOf(HomeSections.KIND_VIDEOS) }
@@ -191,13 +194,13 @@ class CustomizeHomePageTest : HomePagesHarness() {
         until("home_customize_button") { it.home.customizeButton != d.home.customizeButton }
 
         assertFits("everything changed")
-        assertEquals(listOf(5, 1, 3, 6), sizes())
+        assertEquals(listOf(5, 1, 3, 5), sizes())
         // Every row differs but "Speed dial: your plays first" (hidden): 5 + 2 (the tiles' chips and the slider) + 6.
-        assertEquals(13, changedRows())
+        assertEquals(12, changedRows())
 
         // Reset this page lists each of them and the sections, and puts them all back.
         val lines = resetLines(confirm = true)
-        assertEquals(lines.joinToString("\n"), 15, lines.size)
+        assertEquals(lines.joinToString("\n"), 14, lines.size)
         assertTrue(lines.toString(), lines.any { it.startsWith(t(R.string.sections)) })
         until("the reset") {
             it.home.header == d.home.header && it.home.headerHeight == d.home.headerHeight && it.home.headerPicture == d.home.headerPicture && it.greetingText == d.greetingText &&
@@ -206,7 +209,7 @@ class CustomizeHomePageTest : HomePagesHarness() {
                 it.speedDialYouTubeOnly == d.speedDialYouTubeOnly && it.home.customizeButton == d.home.customizeButton && it.behavior == d.behavior
         }
         assertEquals(0, changedRows())
-        assertEquals(listOf(3, 1, 3, 7), sizes())
+        assertEquals(listOf(1, 1, 3, 6), sizes())
     }
 
     /** 1.8.4 review: on "Hide from Home" a ticked chip means hidden, and TalkBack says so (it said "Shown"). */

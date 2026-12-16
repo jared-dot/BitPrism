@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">筛选当前资料库标签页</string>
+    <string name="pg_library_categories">资料库类别</string>
+    <string name="pg_reset_category_order">重置类别顺序</string>
+    <string name="pg_search_and_filters">搜索和筛选</string>
+    <string name="pg_accent_preset">强调色预设</string>
+</resources>

@@ -38,7 +38,7 @@ class SpeedChange510AppTest {
     }
 
     @After fun end() {
-        runCatching { instrumentation.runOnMainSync { c.player.setMusicSpeed(1f); c.player.stop() } }
+        runCatching { instrumentation.runOnMainSync { c.player.currentSong.value?.let { song -> c.player.songAdjustments.key(song)?.let(c.player::resetMusicAdjustment) }; c.player.stop() } }
     }
 
     private fun wav(seconds: Int): ByteArray {
@@ -85,5 +85,30 @@ class SpeedChange510AppTest {
             // so a change is heard (and counted) late: an emulator still moved at 2× four seconds into 0.5×.
             assertTrue("keeps moving at $speed× (moved $moved ms in 4 s)", moved > 1_500)
         }
+        val key = onMain { requireNotNull(c.player.songAdjustments.key(song)) }
+        fun advances(label: String) {
+            Thread.sleep(1_000)
+            val from = position()
+            Thread.sleep(4_000)
+            assertEquals(label, song.id, c.player.currentSong.value?.id)
+            assertTrue("$label still playing", c.player.isPlaying.value)
+            assertTrue("$label advances", position() - from > 1_500)
+        }
+        instrumentation.runOnMainSync { c.player.setMusicPitch(5, key); c.player.flushMusicAdjustment() }
+        advances("pitch only")
+        instrumentation.runOnMainSync { c.player.setMusicAdjustment(.85f, -3, key) }
+        advances("slowed preset")
+        repeat(20) { i ->
+            instrumentation.runOnMainSync {
+                c.player.setMusicSpeed(.8f + i * .025f, key)
+                c.player.setMusicPitch(i % 9 - 4, key)
+            }
+            Thread.sleep(15)
+        }
+        instrumentation.runOnMainSync { c.player.setMusicAdjustment(1.25f, 4, key) }
+        advances("rapid changes and final preset")
+        instrumentation.runOnMainSync { c.player.resetMusicAdjustment(key) }
+        advances("reset")
+
     }
 }

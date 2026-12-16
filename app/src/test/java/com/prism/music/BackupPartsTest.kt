@@ -36,7 +36,7 @@ class BackupPartsTest {
     @Test fun onlyTheBackupsPartsAreReplaced() {
         phone()
         stage(
-            """{"format":2,"app":"${app.packageName}","parts":["SETTINGS"]}""",
+            """{"format":2,"app":"com.jared.prismglass","versionCode":7,"appearanceSchema":1,"parts":["SETTINGS"]}""",
             "shared_prefs/icon_style.xml" to "new settings",
             "files/looks/my-b.json" to "new look",
             "settings.json" to """{"theme_mode":"s:DARK"}""",
@@ -64,7 +64,7 @@ class BackupPartsTest {
         phone()
         write("shared_prefs/library_order.xml", "old songs-from")
         stage(
-            """{"format":2,"app":"${app.packageName}","parts":["LIBRARY"]}""",
+            """{"format":2,"app":"com.jared.prismglass","versionCode":7,"appearanceSchema":1,"parts":["LIBRARY"]}""",
             "files/library/prism.json" to """{"playlists":[{"id":"smart-1","smart":{"rules":[]}}]}""",
             "shared_prefs/library_order.xml" to "new songs-from",
         )
@@ -85,8 +85,8 @@ class BackupPartsTest {
             "databases/prism.db" to "new history",
         )
         Backup.applyPending(app)
-        assertEquals("new settings", read("shared_prefs/icon_style.xml"))
-        assertEquals("new store", read("datastore/prism_settings.preferences_pb"))
+        assertEquals("old settings", read("shared_prefs/icon_style.xml"))
+        assertEquals("old store", read("datastore/prism_settings.preferences_pb"))
         assertEquals("new history", read("databases/prism.db"))
         assertFalse(File(data, "shared_prefs/search.xml").exists())
         assertFalse(File(data, "files/library/prism.json").exists())
@@ -112,7 +112,7 @@ class BackupPartsTest {
         // Restored elsewhere: the settings come in, the sign-in already here stays.
         settings.saveAccount("SID=mine", "visitor2", "sync2")
         settings.editNow { it[androidx.datastore.preferences.core.booleanPreferencesKey("pure_black")] = false }
-        settings.fromBackup(shared, settings = true, accounts = false)
+        settings.fromBackup(shared, settings = true, accounts = false, native = true)
         val now = settings.forBackup(settings = true, accounts = true)
         assertEquals("b:true", now["pure_black"])
         assertEquals("s:SID=mine", now["cookie"])
@@ -192,7 +192,7 @@ class BackupPartsTest {
         )
         Backup.applyPending(app)
         assertEquals("mine", read("files/datastore/prism_settings.preferences_pb"))
-        assertEquals("new settings", read("shared_prefs/icon_style.xml"))
+        assertEquals("old settings", read("shared_prefs/icon_style.xml"))
         // With "Accounts" too it still comes as values, never as the file.
         stage(
             """{"format":2,"app":"${app.packageName}","parts":["SETTINGS","ACCOUNTS"]}""",

@@ -16,6 +16,12 @@ class SpeedOutputTest {
         assertFalse(SpeedOutput.plays(C.ENCODING_PCM_FLOAT, offload = false, tunneling = false))
     }
 
+    @Test fun floatCanUsePlatformRateButNotSonic() {
+        assertTrue(SpeedOutput.supportsRate(C.ENCODING_PCM_FLOAT, offload = false, tunneling = false))
+        assertFalse(SpeedOutput.supportsRate(C.ENCODING_PCM_FLOAT, offload = true, tunneling = false))
+        assertFalse(SpeedOutput.supportsRate(C.ENCODING_PCM_FLOAT, offload = false, tunneling = true))
+    }
+
     @Test fun offloadTunnelingAndEncodedOutputPlayAtOneOnly() {
         assertFalse(SpeedOutput.plays(C.ENCODING_PCM_16BIT, offload = true, tunneling = false))
         assertFalse(SpeedOutput.plays(C.ENCODING_PCM_16BIT, offload = false, tunneling = true))

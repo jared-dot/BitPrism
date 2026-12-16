@@ -403,7 +403,7 @@ class AppContainer(val app: Application) {
     /** Search by a line of the lyrics, from the box itself (1.7.6). */
     val lyricSearch = com.prism.music.data.lyrics.LyricSearch(http, ytm, db.lyricsSearch(), db.songs(), lyrics::textLines)
     val meta = MetaRepository(http, db.meta())
-    val canvas = com.prism.music.data.canvas.CanvasRepository(http).apply {
+    val canvas = com.prism.music.data.canvas.CanvasRepository(http, File(app.cacheDir, "artist_artwork_metadata.json")).apply {
         hiddenPrefs = app.getSharedPreferences("canvas_hidden", android.content.Context.MODE_PRIVATE)
         savedPrefs = app.getSharedPreferences("canvas_saved", android.content.Context.MODE_PRIVATE)
         useIndex(File(app.filesDir, "canvas_index.json"))

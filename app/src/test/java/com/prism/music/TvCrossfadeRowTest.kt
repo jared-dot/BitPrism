@@ -48,7 +48,7 @@ class TvCrossfadeRowTest {
         val start = read { true }
         val crossfade = row(start, "Crossfade")
         assertNotNull("Crossfade row on the TV's Sound page", crossfade)
-        assertEquals("Off", crossfade!!.setting.value)
+        assertEquals("Automatic", crossfade!!.setting.value)
         val labels = (crossfade.action as TvSettingAction.Choose).options.map { it.first }
         assertEquals(listOf("Off", "Automatic", "Fixed length", "Automix"), labels)
         assertNull("no Length row while Crossfade is off", row(start, "Length"))

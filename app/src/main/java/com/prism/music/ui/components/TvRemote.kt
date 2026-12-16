@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import com.prism.music.ui.components.PrismAlertDialog as AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -86,7 +86,7 @@ fun TvRemoteSheet(tv: PrismDevice, onDismiss: () -> Unit) {
     val press: (RemoteKey) -> Unit = { key ->
         scope.launch { (handoff.ask(tv, HandoffRequest.Remote(key)) as? HandoffResult.Failed)?.let { say(it.reason) } }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.prism.music.ui.components.PrismSheet(onDismiss = onDismiss) { _ ->
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding().testTag("tvRemote"), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(PrismIcons.Tv, null, Modifier.size(22.dp))

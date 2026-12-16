@@ -125,6 +125,8 @@ val lyricsSingIndex: List<SettingEntry> by lazy {
             SettingEntry(page, g.style, tr(R.string.instrumental_breaks), tr(R.string.instrumental_gap_dots_music_note_break)),
             // Text
             SettingEntry(page, g.text, tr(R.string.lyrics_font), tr(R.string.font_typeface_size)),
+            SettingEntry(page, g.text, tr(R.string.installed_fonts), tr(R.string.font_typeface_size)),
+            SettingEntry(page, g.text, tr(R.string.remove_your_font), tr(R.string.font_typeface_size)),
             SettingEntry(page, g.text, tr(R.string.lyrics_size), tr(R.string.lyrics_font_size) + " " + tr(R.string.text_size)),
             SettingEntry(page, g.text, tr(R.string.alignment), tr(R.string.left_centre_center_right)),
             SettingEntry(page, g.text, tr(R.string.weight), tr(R.string.lyrics_bold_thin_light_heavy_font)),

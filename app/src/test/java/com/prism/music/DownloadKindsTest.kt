@@ -2,10 +2,12 @@ package com.prism.music
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.media3.exoplayer.offline.Download
 import com.prism.music.data.model.ArtistRef
@@ -81,6 +83,10 @@ class DownloadKindsTest {
         }
         compose.waitForIdle()
         listOf("Plain Song", "Song With Video", "A Music Video").forEach { compose.onNodeWithText(it).assertExists() }
+        compose.onNodeWithTag("collectionPlayMore").performClick()
+        // Invoke the modal row in its own semantics tree. A host-window tap can miss
+        // the sheet under Robolectric. The overflow and both chips still use touch.
+        compose.onNodeWithText(tr(R.string.pg_search_and_filters)).performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithTag("downloadKind:VIDEOS").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Plain Song").assertDoesNotExist()

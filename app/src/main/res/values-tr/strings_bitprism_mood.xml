@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Sana uygun ruh hâli</string>
+    <string name="bp_mood_energy_desc">Hareket etmeni sağlayan enerjik parçalar.</string>
+    <string name="bp_mood_relax_desc">Rahatlamak için huzurlu sesler.</string>
+    <string name="bp_mood_blue_desc">İhtiyacın olduğunda hüzünlü şarkılar.</string>
+    <string name="bp_mood_focus_desc">Odaklanmana yardımcı olan müzik.</string>
+    <string name="bp_mood_love_desc">Bu ana uygun romantik şarkılar.</string>
+    <string name="bp_mood_good_desc">Gününü aydınlatan neşeli şarkılar.</string>
+    <string name="bp_mood_discover_desc">Bu ruh hâline uygun müziği keşfet.</string>
+</resources>

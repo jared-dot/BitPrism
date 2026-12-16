@@ -61,8 +61,9 @@ class CastNoRunAheadTest {
     private fun waitFor(what: String, timeoutMs: Long = 15_000, ok: () -> Boolean) {
         val until = System.currentTimeMillis() + timeoutMs
         while (!ok()) {
-            assertTrue("timed out waiting for $what (opened=$opened)", System.currentTimeMillis() < until)
-            shadowOf(Looper.getMainLooper()).idle()
+            player?.playerError?.let { throw AssertionError("player failed while waiting for $what (opened=$opened)", it) }
+            assertTrue("timed out waiting for $what (opened=$opened, state=${player?.playbackState})", System.currentTimeMillis() < until)
+            shadowOf(Looper.getMainLooper()).idleFor(20, java.util.concurrent.TimeUnit.MILLISECONDS)
             Thread.sleep(20)
         }
     }
@@ -179,14 +180,20 @@ class CastNoRunAheadTest {
     @Test fun queueEditWhileCastingLetsNewNextPrepareWithoutRunAhead() {
         val p = buildPlayer(c.cast.prepareGate).also { player = it }
         c.cast.attach(p, hooks)
-        p.setMediaItems(queue(20))
+        // Local playback may legitimately prefetch more than two before Cast engages its gate.
+        // Start with current + next; append the full queue only after remote mode is established.
+        p.setMediaItems(queue(2))
         p.prepare()
         p.play()
         waitFor("initial playback ready") { p.playbackState == Player.STATE_READY && "song0" in opened }
 
         val r = Describe.fetch(c.http, fake.location)!!
         c.cast.connect(r)
-        waitFor("casting") { c.cast.state.value is CastState.Casting }
+        waitFor("casting with gate and audio disabled") {
+            c.cast.state.value is CastState.Casting && c.cast.prepareGate.isGated && audioOff(p)
+        }
+        p.addMediaItems(queue(20).drop(2))
+        assertEquals(20, p.mediaItemCount)
         waitFor("next song prepared") { "song1" in opened }
         idleFor(600)
         assertEquals(setOf("song0", "song1"), opened.toSet())

@@ -155,7 +155,7 @@ class GesturesButtonsPageTest : ListeningPageHarness(SettingsPageId.GESTURES_BUT
         assertEquals(1, compose.onAllNodes(hasTestTag(SettingsTags.JUMP_CHIPS)).fetchSemanticsNodes().size)
 
         // The nine gesture menus: each a Pick row that says what the gesture does.
-        val d = AppSettings()
+        val d = container.settings.officialDefaults()
         val menus = listOf(
             Triple(cover, swipeLeft, d.gestures.coverSwipeLeft), Triple(cover, swipeRight, d.gestures.coverSwipeRight), Triple(cover, swipeUp, d.gestures.coverSwipeUp),
             Triple(cover, doubleTap, d.gestures.coverDoubleTap), Triple(cover, longPress, d.gestures.coverLongPress),
@@ -178,7 +178,7 @@ class GesturesButtonsPageTest : ListeningPageHarness(SettingsPageId.GESTURES_BUT
         assertEquals(SettingsTags.ROW_CHOICE, typeOf(pip))
         assertEquals(PipMode.AUTO.label, valueOf(pip))
         // The buttons stay a list: Prism's own six, in order.
-        assertEquals(SessionButton.DEFAULT.joinToString(" · ") { it.label }, listNode().config[SettingsRowValue])
+        assertEquals(d.sessionButtons.joinToString(" · ") { it.label }, listNode().config[SettingsRowValue])
         // A menu's sheet lists what that gesture may do: seeking by side only for a double tap, Stop and Open only on the mini player.
         openIn(cover, doubleTap)
         assertEquals(PlayerGesture.choices(double = true).size, options().size)
@@ -192,7 +192,7 @@ class GesturesButtonsPageTest : ListeningPageHarness(SettingsPageId.GESTURES_BUT
     /** Principle 8: every stored setting the ledger gives Gestures & buttons has its control here, and the control stores it. */
     @Test fun everyStoredSettingHasItsControl() {
         show()
-        val d = AppSettings()
+        val d = container.settings.officialDefaults()
 
         // cover_swipe_left, cover_swipe_right, cover_swipe_up, cover_long_press
         pickIn(cover, swipeLeft, PlayerGesture.LIKE.label)
@@ -244,9 +244,9 @@ class GesturesButtonsPageTest : ListeningPageHarness(SettingsPageId.GESTURES_BUT
 
         // session_buttons: untick one, tick another, move one.
         tick(SessionButton.LIKE)
-        until("session_buttons") { it.sessionButtons == SessionButton.DEFAULT - SessionButton.LIKE }
+        until("session_buttons") { it.sessionButtons == d.sessionButtons - SessionButton.LIKE }
         tick(SessionButton.BACK_10)
-        until("session_buttons") { it.sessionButtons == SessionButton.DEFAULT - SessionButton.LIKE + SessionButton.BACK_10 }
+        until("session_buttons") { it.sessionButtons == d.sessionButtons - SessionButton.LIKE + SessionButton.BACK_10 }
         // 1.8.4 §2.8: the row's arrows went; its grip's TalkBack move does it.
         compose.reorderAction(tr(R.string.drag, SessionButton.SHUFFLE.label), tr(R.string.move_down))
         until("session_buttons") { it.sessionButtons.take(2) == listOf(SessionButton.REPEAT, SessionButton.SHUFFLE) }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Stemming voor jou</string>
+    <string name="bp_mood_energy_desc">Energieke nummers die je in beweging houden.</string>
+    <string name="bp_mood_relax_desc">Rustgevende muziek om te ontspannen.</string>
+    <string name="bp_mood_blue_desc">Verdrietige nummers wanneer je ze nodig hebt.</string>
+    <string name="bp_mood_focus_desc">Muziek om je te concentreren.</string>
+    <string name="bp_mood_love_desc">Romantische nummers voor dit moment.</string>
+    <string name="bp_mood_good_desc">Vrolijke nummers die je dag opfleuren.</string>
+    <string name="bp_mood_discover_desc">Ontdek muziek voor deze stemming.</string>
+</resources>

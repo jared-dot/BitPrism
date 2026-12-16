@@ -68,11 +68,12 @@ class SoundQualityPageTest : ListeningPageHarness(SettingsPageId.SOUND_QUALITY) 
         assertEquals(listOf(3, 5), groupSizes())
         assertEquals(0, changedRows())
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(lossless))
-        assertEquals(SettingsTags.ROW_LINK, typeOf(allowFiles))
+        assertEquals(SettingsTags.ROW_LINK, typeOf(scanAgain))
+        assertFalse(hasRow(allowFiles))
         assertEquals(SettingsTags.ROW_CHOICE, typeOf(video))
         assertEquals("1080p", valueOf(video))
         assertEquals(SettingsTags.ROW_PICK, typeOf(loudness))
-        assertEquals(NORMALIZE_TARGETS.first { it.first == -14 }.second, valueOf(loudness))
+        assertEquals(NORMALIZE_TARGETS.first { it.first == container.settings.officialDefaults().sound.normalizeTarget }.second, valueOf(loudness))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(albums))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(spatial))
         assertEquals(SettingsTags.ROW_LINK, typeOf(equalizer))
@@ -104,7 +105,7 @@ class SoundQualityPageTest : ListeningPageHarness(SettingsPageId.SOUND_QUALITY) 
     /** Principle 8: every stored setting the ledger gives Sound & quality has its control here, and the control stores it. */
     @Test fun everyStoredSettingHasItsControl() {
         show(over = signedIn)
-        val d = AppSettings()
+        val d = container.settings.officialDefaults()
 
         // video_max_height
         choose(video, "720p")

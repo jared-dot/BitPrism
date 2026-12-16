@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">Lọc thẻ thư viện hiện tại</string>
+    <string name="pg_library_categories">Danh mục thư viện</string>
+    <string name="pg_reset_category_order">Đặt lại thứ tự danh mục</string>
+    <string name="pg_search_and_filters">Tìm kiếm và bộ lọc</string>
+    <string name="pg_accent_preset">Màu nhấn đặt sẵn</string>
+</resources>

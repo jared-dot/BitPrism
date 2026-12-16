@@ -181,7 +181,7 @@ fun UploadsScreen(bottomPadding: Dp) {
     }
     var deleting by remember { mutableStateOf<Song?>(null) }
     deleting?.let { s ->
-        androidx.compose.material3.AlertDialog(
+        com.prism.music.ui.components.PrismAlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text(tr(R.string.delete_s_from_youtube_music, s.title)) },
             text = { Text(tr(R.string.it_goes_from_your_uploads_for_good)) },

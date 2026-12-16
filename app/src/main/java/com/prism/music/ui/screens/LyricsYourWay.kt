@@ -1,5 +1,7 @@
 package com.prism.music.ui.screens
 
+import androidx.compose.runtime.collectAsState
+
 import com.prism.music.R
 import com.prism.music.tr
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -135,13 +137,13 @@ private fun sampleAxis(): androidx.compose.ui.text.font.FontFamily? {
 @Composable
 internal fun currentLook(): LyricsLook {
     val s = LocalAppSettings.current
-    return rememberLyricsLook(s, LocalContainer.current.player.currentSong.value?.thumbnail)
+    return rememberLyricsLook(s, LocalContainer.current.player.currentSong.collectAsState().value?.thumbnail)
 }
 
 /** The look [p] would draw, for the song playing: how each choice's example shows it, with the rest of your settings. */
 @Composable
 internal fun lookFor(p: LyricsLookPrefs): LyricsLook {
-    val cover = LocalContainer.current.player.currentSong.value?.thumbnail
+    val cover = LocalContainer.current.player.currentSong.collectAsState().value?.thumbnail
     val sung = lyricsFill(p.sungColor, p.sungCustom, cover)
     val others = lyricsFill(p.otherColor, p.otherCustom, cover).solid()
     val extra = lyricsFill(p.extraColor, p.otherCustom, cover).solid()
@@ -245,7 +247,7 @@ internal fun PositionSample(fraction: Float, ahead: Int) {
 @Composable
 internal fun backgroundSample(kind: LyricsBackground, immersive: Boolean = false): Brush {
     val s = LocalAppSettings.current
-    val cover = LocalContainer.current.player.currentSong.value?.thumbnail
+    val cover = LocalContainer.current.player.currentSong.collectAsState().value?.thumbnail
     val palette = com.prism.music.ui.components.rememberArtPalette(cover)
     val a = palette?.vibrant ?: Color(0xFF8A6BFF)
     val b = palette?.dominant ?: Color(0xFFFF7A59)

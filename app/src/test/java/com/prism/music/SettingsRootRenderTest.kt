@@ -96,7 +96,7 @@ class SettingsRootRenderTest {
         assertEquals("360 dp wide at xxhdpi", 1080, shot.width)
         // The whole root is in the picture: all 17 entries, none below the fold.
         val rows = rows()
-        assertEquals(SettingsPageId.entries.map { it.key }, rows.map { it.config[SettingsRootEntry] })
+        assertEquals(com.prism.music.ui.screens.settings.SettingsMap.groups.flatMap { it.second }.map { it.key }, rows.map { it.config[SettingsRootEntry] })
         val bottom = shot.height
         assertTrue("an entry is cut off at the foot of the picture", rows.all { it.boundsInRoot.bottom <= bottom })
         // No two entries overlap, and each is at least a finger tall.

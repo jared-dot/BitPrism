@@ -185,7 +185,7 @@ internal fun RowButtons() {
     val chosen = s.player.buttons
     // The Video button also needs the music video on (the old "Song / Video" switch: off, audio only).
     fun on(b: PlayerButton) = b != PlayerButton.VIDEO || s.showVideoSwitch
-    Label(tr(R.string.buttons_in_the_row), info = "Queue stays available; reorder it and customize the other player buttons.")
+    Label(tr(R.string.buttons_in_the_row), info = tr(R.string.queue_stays_available_reorder_it_and))
     com.prism.music.ui.components.ReorderList(chosen, { it }, { prefs.setPlayerButtons(it) }) { b, _, _, mod ->
         OrderRow(
             b.label, buttonIcon(b), on(b),

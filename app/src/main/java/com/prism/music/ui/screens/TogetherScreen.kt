@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import com.prism.music.ui.components.PrismAlertDialog as AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -100,6 +100,7 @@ private fun Idle() {
         onDispose { c.together.stopDiscovery() }
     }
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        BitChordPartyPanel()
         BigCard(
             PrismIcons.Radio, tr(R.string.start_a_session),
             tr(R.string.friends_on_this_wi_fi_join),

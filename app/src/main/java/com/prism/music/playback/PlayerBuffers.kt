@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
  * (a quarter for the main player, an eighth for the blend's), which is still minutes of streamed audio. With a heap of
  * 128 MB or more (most phones) nothing changes.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 object PlayerBuffers {
     /** The main player's cap on a phone with room (a music video stays a minute or two). */
     const val MAIN_MAX_BYTES = 32 * 1024 * 1024

@@ -1,5 +1,6 @@
 package com.prism.music.ui.screens
 
+import androidx.compose.ui.unit.IntRect
 import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.trp
@@ -68,6 +69,7 @@ fun FolderScreen(id: String, bottomPadding: Dp) {
     val all = rememberLibraryPlaylists()
     var renaming by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<BrowseItem?>(null) }
+    var openedMenuAnchor by remember { mutableStateOf<IntRect?>(null) }
     if (folder == null) {
         SubPage(tr(R.string.folder), bottomPadding) { item { EmptyState(PrismIcons.Folder, tr(R.string.this_folder_is_gone), tr(R.string.its_playlists_are_back_in_library)) } }
         return
@@ -80,12 +82,13 @@ fun FolderScreen(id: String, bottomPadding: Dp) {
         if (inside.isEmpty()) item {
             EmptyState(PrismIcons.Folder, tr(R.string.nothing_in_here_yet), tr(R.string.hold_a_playlist_in_library_playlists))
         }
-        items(inside, key = { it.id }) { p -> ResultRow(p, separator = p.id != inside.lastOrNull()?.id, onLongClick = { menuFor = p }) { nav.open(p) {} } }
+        items(inside, key = { it.id }) { p -> ResultRow(p, separator = p.id != inside.lastOrNull()?.id, onLongClickAt = { openedMenuAnchor = it; menuFor = p }) { nav.open(p) {} } }
     }
     if (renaming) FolderNameDialog(tr(R.string.rename_folder), folder.name, { renaming = false }) { c.prismLibrary.renameFolder(id, it); renaming = false }
     menuFor?.let { p ->
         com.prism.music.ui.components.PlayActionsSheet(
             com.prism.music.ui.components.Playable.Of(p),
+            anchor = openedMenuAnchor,
             extra = listOf(com.prism.music.ui.components.SheetItem(PrismIcons.Folder, tr(R.string.take_out_of, folder.name)) { c.prismLibrary.moveToFolder(p.id, null) }),
         ) { menuFor = null }
     }
@@ -136,7 +139,7 @@ private fun FolderRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
 @Composable
 internal fun FolderNameDialog(title: String, current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var text by remember { mutableStateOf(current) }
-    androidx.compose.material3.AlertDialog(
+    com.prism.music.ui.components.PrismAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

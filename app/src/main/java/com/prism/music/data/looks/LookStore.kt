@@ -422,8 +422,8 @@ class LookStore(private val app: Context, private val settings: SettingsReposito
                 total += bytes.size
                 when {
                     e.name == FILE_CODE -> {
-                        if (look != null) error("Duplicate Prism Glass theme header")
-                        look = decode(bytes.decodeToString()) ?: error("Invalid or unsupported Prism Glass theme")
+                        if (look != null) error(tr(R.string.duplicate_prism_glass_theme_header))
+                        look = decode(bytes.decodeToString()) ?: error(tr(R.string.invalid_or_unsupported_prism_glass_theme))
                     }
                     e.name.startsWith("assets/") -> e.name.removePrefix("assets/").takeIf(Backgrounds::isHash)?.let { files[it] = bytes }
                 }

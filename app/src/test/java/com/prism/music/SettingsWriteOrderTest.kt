@@ -83,7 +83,7 @@ class SettingsWriteOrderTest {
     @Test fun aQueuedChangeCantUndoAnEditNow() = queuedChangeThenEditNow { r -> r.editNow { it[pureBlack] = false } }
 
     @Test fun aQueuedChangeCantUndoARestore() =
-        queuedChangeThenEditNow { r -> r.fromBackup(mapOf("pure_black" to "b:false"), settings = true, accounts = false) }
+        queuedChangeThenEditNow { r -> r.fromBackup(mapOf("pure_black" to "b:false"), settings = true, accounts = false, native = true) }
 
     @Test fun aQueuedChangeCantUndoALook() = queuedChangeThenEditNow { r -> r.applyLook(mapOf("pure_black" to "b:false")) }
 

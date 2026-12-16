@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="pg_theme_1" formatted="false">System adaptive follows the launcher\'s themed icon setting.</string>
+  <string name="pg_theme_2" formatted="false">Music Red</string>
+  <string name="pg_theme_3" formatted="false">Pink</string>
+  <string name="pg_theme_4" formatted="false">Orange</string>
+  <string name="pg_theme_5" formatted="false">Yellow</string>
+  <string name="pg_theme_6" formatted="false">Green</string>
+  <string name="pg_theme_7" formatted="false">Mint</string>
+  <string name="pg_theme_8" formatted="false">Teal</string>
+  <string name="pg_theme_9" formatted="false">Cyan</string>
+  <string name="pg_theme_10" formatted="false">Blue</string>
+  <string name="pg_theme_11" formatted="false">Indigo</string>
+  <string name="pg_theme_12" formatted="false">Purple</string>
+  <string name="pg_theme_13" formatted="false">Graphite</string>
+  <string name="pg_theme_14" formatted="false">Custom</string>
+  <string name="pg_theme_15" formatted="false">Accessibility</string>
+  <string name="pg_theme_16" formatted="false">Menu glass</string>
+  <string name="pg_theme_17" formatted="false">Menu tint</string>
+  <string name="pg_theme_18" formatted="false">Menu blur</string>
+  <string name="pg_theme_19" formatted="false">Glass tint</string>
+  <string name="pg_theme_20" formatted="false">Relative strength of the native glass tint.</string>
+  <string name="pg_theme_21" formatted="false">Glass blur</string>
+  <string name="pg_theme_22" formatted="false">0% applies no additional blur; refraction and tint remain active.</string>
+  <string name="pg_theme_23" formatted="false">Glass color wash</string>
+  <string name="pg_theme_24" formatted="false">Adds a soft neutral veil, especially over black backgrounds, without changing artwork colors.</string>
+  <string name="pg_theme_25" formatted="false">Glass highlights</string>
+  <string name="pg_theme_26" formatted="false">Adjusts directional reflections, not a hard perimeter border.</string>
+  <string name="pg_theme_27" formatted="false">Glass shadow</string>
+  <string name="pg_theme_28" formatted="false">Soft external shadow around floating glass. Independent of blur and optical edge lighting.</string>
+  <string name="pg_theme_29" formatted="false">Reset glass to defaults</string>
+</resources>

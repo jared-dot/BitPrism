@@ -79,8 +79,8 @@ class HomeLibraryMergeTest {
 
     /**
      * Full-width pictures (D55): the switch of before 1.8.4 (on or off, albums never) reads as Playlists or Off and is
-     * written back unchanged; each of the three choices is stored and read back as itself. The fourth stored pair
-     * (playlists off, albums on) can't be picked and reads as Off: an album never has it without playlists.
+     * written back unchanged when the album flag is explicitly false. Prism Glass supports all four
+     * combinations, including its customized albums-only default.
      */
     @Test fun fullWidthPicturesKeepsTheOldSwitch() {
         for (old in both) {
@@ -92,7 +92,8 @@ class HomeLibraryMergeTest {
             val (playlists, albums) = fullWidthToStored(v)
             assertEquals(v, FullWidthPictures.of(playlists, albums))
         }
-        assertEquals(FullWidthPictures.OFF, FullWidthPictures.of(playlists = false, albums = true))
+        assertEquals(FullWidthPictures.ALBUMS, FullWidthPictures.of(playlists = false, albums = true))
+        assertEquals(false to true, fullWidthToStored(FullWidthPictures.ALBUMS))
         assertEquals(true to true, fullWidthToStored(FullWidthPictures.ALBUMS_AND_PLAYLISTS))
         // The model reads the two stored switches the same way.
         val d = AppSettings()

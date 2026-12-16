@@ -1,5 +1,7 @@
 package com.prism.music.ui.components
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.unit.IntRect
 import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.ui.theme.PrismIcons
@@ -128,10 +130,11 @@ fun BrowseItem.playable(): Playable? = when {
  * sheet opens (songs get the usual song actions).
  */
 @Composable
-fun rememberPlayMenu(): (Playable) -> Unit {
-    var target by remember { mutableStateOf<Playable?>(null) }
-    target?.let { PlayActionsSheet(it) { target = null } }
-    return remember { { target = it } }
+fun rememberPlayMenu(anchor: () -> IntRect? = { null }): (Playable) -> Unit {
+    val currentAnchor by rememberUpdatedState(anchor)
+    var target by remember { mutableStateOf<Pair<Playable, IntRect?>?>(null) }
+    target?.let { (playable, bounds) -> PlayActionsSheet(playable, anchor = bounds) { target = null } }
+    return remember { { target = it to currentAnchor() } }
 }
 
 /**
@@ -139,9 +142,9 @@ fun rememberPlayMenu(): (Playable) -> Unit {
  * rows (e.g. delete), in a group of their own under [extraTitle] when it's given.
  */
 @Composable
-fun PlayActionsSheet(target: Playable, extra: List<SheetItem> = emptyList(), extraTitle: String? = null, onDismiss: () -> Unit) {
+fun PlayActionsSheet(target: Playable, extra: List<SheetItem> = emptyList(), extraTitle: String? = null, anchor: IntRect? = null, onDismiss: () -> Unit) {
     val item = (target as? Playable.Of)?.item
-    if (item is SongItem) { SongActionsSheet(item.song, extra, onDismiss = onDismiss); return }
+    if (item is SongItem) { SongActionsSheet(item.song, extra, anchor = anchor, onDismiss = onDismiss); return }
     val c = LocalContainer.current
     val context = LocalContext.current
     val liked by c.library.likedShown.collectAsState()
@@ -183,7 +186,7 @@ fun PlayActionsSheet(target: Playable, extra: List<SheetItem> = emptyList(), ext
         ActionItem(PrismIcons.QueueMusic, tr(R.string.add_to_queue)) { queue(next = false) },
     )
 
-    ActionSheet(art, onDismiss) { close ->
+    ActionSheet(art, onDismiss, floating = true, anchor = anchor) { close ->
         ActionHeader(
             art, title, subtitle,
             shape = if (item is ArtistItem) ui.artistArt else ui.albumArt,
@@ -212,7 +215,7 @@ fun PlayActionsSheet(target: Playable, extra: List<SheetItem> = emptyList(), ext
         QuickActions(quick) { runAction(it, close) }
         // An album in the library can be taken out from here, by the library's own entry (a remaster or other edition
         // opens as another album page, whose bookmark didn't reach this one).
-        val inLibrary = item is AlbumItem && c.settings.current.isLoggedIn && c.library.albums.value.any { it.id == item.id }
+        val inLibrary = item is AlbumItem && c.settings.current.isLoggedIn && c.library.albums.collectAsState().value.any { it.id == item.id }
         // Saved on the phone (no account): taken out of the phone's library.
         val savedHere = !c.settings.current.isLoggedIn && when (item) {
             is AlbumItem -> c.prismLibrary.isSaved(item.id)

@@ -135,7 +135,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
     private val supporters = t(R.string.supporters)
 
     /** Debug builds (as the tests are) also have the design gallery's row; 1.8.7.6 adds Support Prism's three. */
-    private val aboutRows = if (BuildConfig.DEBUG) 7 else 6
+    private val aboutRows = if (BuildConfig.DEBUG) 8 else 7
 
     private fun groupTitles() = compose.onAllNodes(hasTestTag(SettingsTags.GROUP)).fetchSemanticsNodes()
         .map { g -> g.children.first().config[SemanticsProperties.Text].first().text }
@@ -176,7 +176,8 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         show()
         assertBudgets("defaults")
         assertEquals(listOf(backupGroup, updatesGroup, aboutGroup, diagnosticsGroup), groupTitles())
-        assertEquals(listOf(2, 1, aboutRows, 2), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 2), groupSizes())
+        assertEquals(1, compose.onAllNodes(hasTestTag("backupAbout:brand")).fetchSemanticsNodes().size)
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         // No group is named as the page, and none as one of its own rows.
         assertTrue(groupTitles().none { it == SettingsPageId.BACKUP_ABOUT.title })
@@ -185,9 +186,12 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         // Diagnostics is a group like the others: the "More options" fold is gone.
         assertEquals(0, shown(t(R.string.more_options)))
         // Actions and other screens are Link rows; the one setting is a Switch.
-        for (title in listOf(backUp, restore, check, source, tour, licenses)) assertEquals(title, SettingsTags.ROW_LINK, typeOf(title))
+        for (title in listOf(backUp, restore, "Reset to BitPrism defaults", check, "BitPrism", source, tour, licenses)) assertEquals(title, SettingsTags.ROW_LINK, typeOf(title))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(diagnostics))
         // What each says of itself.
+        assertEquals(SettingsTags.ROW_SWITCH, typeOf(t(R.string.bp_update_prerelease)))
+        assertEquals(SettingsTags.ROW_SWITCH, typeOf(t(R.string.bp_update_auto)))
+        assertEquals(SettingsTags.ROW_LINK, typeOf(t(R.string.bp_update_check)))
         assertEquals("manual release version", BuildConfig.VERSION_NAME, valueOf(check))
         assertEquals(t(R.string.open_on_github), valueOf(source))
         assertEquals(t(R.string.gpl_3_0_or_later), valueOf(licenses))
@@ -241,7 +245,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         assertTrue(hasRow(shareLog) && hasRow(clearLog))
         assertEquals(SettingsTags.ROW_LINK, typeOf(shareLog))
         assertEquals(SettingsTags.ROW_LINK, typeOf(clearLog))
-        assertEquals(listOf(2, 1, aboutRows, 4), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 4), groupSizes())
         assertBudgets("diagnostics on")
         assertEquals(1, changedRows())
 
@@ -250,7 +254,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         assertEquals(listOf("$diagnostics: ${t(R.string.on_2)} → ${t(R.string.off)}"), lines)
         until("the reset") { !it.audioDiagnostics }
         assertEquals(0, changedRows())
-        assertEquals(listOf(2, 1, aboutRows, 2), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 2), groupSizes())
     }
 
     /** Clearing starts the log again and says so; nothing else on the page changes. */
@@ -269,7 +273,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         var shared = 0
         showContent(share = { shared++ })
         assertEquals("drawing the page shares nothing", 0, shared)
-        assertEquals(listOf(2, 1, aboutRows, 4), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 4), groupSizes())
         val at = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(crashedAt))
         assertEquals(tr(R.string.tap_to_share_its_details, at), valueOf(lastCrash))
         tap(lastCrash)
@@ -277,7 +281,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         // With the log on as well: the group's fullest state, six rows.
         tap(diagnostics)
         until("audio_diagnostics") { it.audioDiagnostics }
-        assertEquals(listOf(2, 1, aboutRows, 6), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 6), groupSizes())
         assertBudgets("a crash kept, diagnostics on")
         tap(shareLog)
         assertEquals(2, shared)
@@ -285,7 +289,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         tap(forgetCrashes)
         assertFalse(file.exists())
         assertFalse(hasRow(lastCrash) || hasRow(forgetCrashes))
-        assertEquals(listOf(2, 1, aboutRows, 4), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 4), groupSizes())
         assertEquals(2, shared)
     }
 
@@ -485,7 +489,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         assertTrue("search lines in groups the page doesn't have: ${lost.map { it.group + " › " + it.title }}", lost.isEmpty())
         fun line(title: String) = lines.single { it.title == title }
         // Every row of the page with default settings has its line, in the group it is drawn in.
-        for ((group, titles) in listOf(backupGroup to listOf(backUp, restore), updatesGroup to listOf(check), aboutGroup to listOf(support, supported, supporters, source, tour, licenses), diagnosticsGroup to listOf(diagnostics, selfTest))) {
+        for ((group, titles) in listOf(backupGroup to listOf(backUp, restore, "Reset to BitPrism defaults"), updatesGroup to listOf(check), aboutGroup to listOf(support, supported, supporters, "BitPrism", source, tour, licenses), diagnosticsGroup to listOf(diagnostics, selfTest))) {
             for (title in titles) assertEquals(title, group, line(title).group)
         }
         // The rows that follow the log say what to turn on, and stop saying it once that's on.
@@ -517,7 +521,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
     @Test fun atLargeTextNothingIsCutOff() {
         keepACrash()
         show(fontScale = 1.5f, over = everything)
-        assertEquals(listOf(2, 1, aboutRows, 6), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 6), groupSizes())
         assertBudgets("large text")
         assertNoTextCutOff("font scale 1.5")
     }

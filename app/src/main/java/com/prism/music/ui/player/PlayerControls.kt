@@ -750,9 +750,7 @@ private fun PlayDisc(isPlaying: Boolean, isLoading: Boolean, filled: Boolean, si
         ) {
             val tint = if (filled) Color.Black else Color.White
             if (isLoading) CircularProgressIndicator(color = tint, strokeWidth = 1.5.dp, modifier = Modifier.size(size * 0.42f))
-            else Crossfade(isPlaying, animationSpec = tween(160), label = "playDisc") { p ->
-                Icon(if (p) PrismIcons.Pause else PrismIcons.Play, if (p) tr(R.string.widget_pause) else tr(R.string.widget_play), tint = tint, modifier = Modifier.size(size * (if (filled) 0.56f else 0.46f)))
-            }
+            else PlayPauseMotion(isPlaying, if (isPlaying) tr(R.string.widget_pause) else tr(R.string.widget_play), Modifier.size(size * (if (filled) 0.56f else 0.46f)), tint)
         }
     }
 }
@@ -795,7 +793,8 @@ private fun TransportGlyph(
 ) {
     val alpha by animateFloatAsState(if (enabled) 1f else 0.3f, label = "transportAlpha")
     val haptics = rememberHaptics()
-    val tap by rememberUpdatedState(onClick)
+    var pulse by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val tap by rememberUpdatedState<() -> Unit>({ pulse++; onClick() })
     val tapEnabled by rememberUpdatedState(enabled)
     val step by rememberUpdatedState(onHold)
     Box(
@@ -803,8 +802,8 @@ private fun TransportGlyph(
             if (onHold == null && onLongPress != null) Modifier.combinedClickable(
                 remember { MutableInteractionSource() }, indication = null, enabled = enabled,
                 onLongClickLabel = longPressLabel, onLongClick = { haptics.click(); onLongPress() },
-            ) { haptics.click(); onClick() }
-            else if (onHold == null) Modifier.clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) { haptics.click(); onClick() }
+            ) { haptics.click(); tap() }
+            else if (onHold == null) Modifier.clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) { haptics.click(); tap() }
             // A tap changes songs; holding seeks, one step at once and then again every moment it's held.
             // Holding works even when the tap can't (forward on the queue's last song).
             else Modifier
@@ -829,7 +828,9 @@ private fun TransportGlyph(
         ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, tint = Color.White.copy(alpha = alpha), modifier = Modifier.size(size).graphicsLayer { scaleY = heightScale })
+        val glyphModifier = Modifier.size(size).graphicsLayer { scaleY = heightScale }
+        if (icon == PrismIcons.Play || icon == PrismIcons.Pause) PlayPauseMotion(icon == PrismIcons.Pause, description, glyphModifier, Color.White.copy(alpha = alpha))
+        else SkipMotion(icon, description, pulse, glyphModifier, Color.White.copy(alpha = alpha))
     }
 }
 
@@ -1006,15 +1007,16 @@ fun PlayerActionRow(
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val gap = if (pill) 4.dp * (count - 1).coerceAtLeast(0) + 10.dp else 0.dp
         val glyph = minOf(preferredGlyph, ((maxWidth - gap) / count.coerceAtLeast(1)).coerceAtLeast(36.dp))
+        val row: @Composable () -> Unit = {
         Row(
-            if (pill) Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape).padding(5.dp)
-            else Modifier.fillMaxWidth(),
+            if (pill) Modifier.padding(5.dp) else Modifier.fillMaxWidth(),
             horizontalArrangement = if (pill) Arrangement.spacedBy(4.dp) else Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
             AnimatedContent(
                 queueOpen,
                 transitionSpec = {
-                    (fadeIn(tween(180, delayMillis = 140)) togetherWith fadeOut(tween(140))).using(SizeTransform(clip = false) { _, _ -> tween(220) })
+                    if (settings.reduceMotion) (androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None).using(SizeTransform(clip = true) { _, _ -> androidx.compose.animation.core.snap() })
+                    else (fadeIn(tween(180, delayMillis = 140)) togetherWith fadeOut(tween(140))).using(SizeTransform(clip = false) { _, _ -> tween(220) })
                 },
                 label = "pill",
             ) { modes ->
@@ -1045,11 +1047,33 @@ fun PlayerActionRow(
                 }
             }
         }
+        }
+        if (pill) PlayerControlSurface { row() } else row()
+    }
+}
+
+/** One background-only source for mobile player capsules; never sample the enclosing player/menu source. */
+internal val LocalPlayerControlBackdrop = androidx.compose.runtime.compositionLocalOf<dev.chrisbanes.haze.HazeState?> { null }
+
+@Composable
+private fun PlayerControlSurface(modifier: Modifier = Modifier, active: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+    val backdrop = LocalPlayerControlBackdrop.current
+    if (backdrop == null) {
+        Box(modifier.clip(CircleShape).background(Color.White.copy(alpha = if (active) .22f else .10f))
+            .border(1.dp, Color.White.copy(alpha = .16f), CircleShape), contentAlignment = Alignment.Center, content = content)
+    } else {
+        androidx.compose.runtime.CompositionLocalProvider(com.prism.music.ui.theme.LocalHazeState provides backdrop) {
+            com.prism.music.ui.theme.GlassSurface(modifier, shape = CircleShape, elevation = 0.dp,
+                tint = Color.Black.copy(alpha = if (active) .22f else .12f), onMedia = true) {
+                Box(Modifier.align(Alignment.Center), contentAlignment = Alignment.Center, content = content)
+            }
+        }
     }
 }
 
 /** One of the bottom row's buttons ([PlayerButton]), as it stands for the song playing (liked, downloaded, DJ on…). */
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 private fun PlayerButtonGlyph(
     b: PlayerButton,
     width: Dp,
@@ -1149,8 +1173,9 @@ private fun EpisodeActionRow(queueOpen: Boolean, onToggleQueue: () -> Unit, onWo
     val speed by pc.episodeSpeed.collectAsState()
     val haptics = rememberHaptics()
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        PlayerControlSurface {
         Row(
-            Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.10f)).border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape).padding(5.dp),
+            Modifier.padding(5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             val label = "${speed.toString().removeSuffix(".0")}×"
@@ -1168,6 +1193,7 @@ private fun EpisodeActionRow(queueOpen: Boolean, onToggleQueue: () -> Unit, onWo
             }
             BottomGlyph(PrismIcons.Queue, tr(R.string.up_next), queueOpen, onToggleQueue)
             if (onWorkspaceToggle != null) WorkspacePlayerToggle(workspaceImmersive, onWorkspaceToggle)
+        }
         }
     }
 }
@@ -1255,12 +1281,9 @@ private fun BottomGlyph(icon: ImageVector, description: String, highlighted: Boo
 fun CircleGlyph(icon: ImageVector, description: String, active: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ink by animateFloatAsState(if (active) 1f else 0.8f, label = "glyphInk")
     val haptics = rememberHaptics()
-    Box(
-        modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = if (active) 0.22f else 0.13f)).border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = description) { haptics.click(); onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Crossfade(icon, animationSpec = tween(180), label = "glyph") { Icon(it, description, tint = Color.White.copy(alpha = ink), modifier = Modifier.size(20.dp)) }
+    PlayerControlSurface(modifier.size(40.dp).clip(CircleShape)
+        .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = description) { haptics.click(); onClick() }, active = active) {
+        Crossfade(icon, animationSpec = if (com.prism.music.ui.theme.LocalAppSettings.current.reduceMotion) androidx.compose.animation.core.snap() else tween(180), label = "glyph") { Icon(it, description, tint = Color.White.copy(alpha = ink), modifier = Modifier.size(20.dp)) }
     }
 }
 
@@ -1776,5 +1799,5 @@ fun QualityLabel(modifier: Modifier = Modifier, selected: Boolean = false, onCli
 @Composable
 internal fun WorkspacePlayerToggle(immersive: Boolean, onToggle: () -> Unit, width: Dp = 48.dp) {
     BottomGlyph(if (immersive) PrismIcons.FullscreenExit else PrismIcons.Fullscreen,
-        if (immersive) "Restore docked player" else "Immersive player", false, onToggle, width = width)
+        if (immersive) tr(R.string.restore_docked_player) else tr(R.string.immersive_player), false, onToggle, width = width)
 }

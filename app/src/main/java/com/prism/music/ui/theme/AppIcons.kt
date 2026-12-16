@@ -8,12 +8,12 @@ import com.prism.music.R
 
 /** The app icons to pick from (#20): each is a launcher activity-alias in the manifest, with its two layers. */
 enum class AppIcon(val label: String, val alias: String, val background: Int, val foreground: Int) {
-    CLASSIC("Monochrome Light", ".MainActivity", R.drawable.prism_glass_icon_light_bg, R.drawable.prism_glass_icon_light_fg),
-    SPECTRUM("Original Red", ".IconSpectrum", R.drawable.prism_glass_launcher_background, R.drawable.prism_glass_adaptive_art),
-    SOLID("System adaptive", ".IconSolid", R.drawable.prism_glass_icon_light_bg, R.drawable.prism_glass_icon_light_fg),
+    CLASSIC(tr(R.string.monochrome_light), ".MainActivity", R.drawable.prism_glass_icon_light_bg, R.drawable.prism_glass_icon_light_fg),
+    SPECTRUM(tr(R.string.original_red), ".IconSpectrum", R.drawable.prism_glass_launcher_background, R.drawable.prism_glass_adaptive_art),
+    SOLID(tr(R.string.system_adaptive), ".IconSolid", R.drawable.prism_glass_icon_light_bg, R.drawable.prism_glass_icon_light_fg),
     LIGHT(tr(R.string.light), ".IconLight", R.drawable.ic_launcher_bg_light, R.drawable.ic_launcher_fg_dark),
     WAVE(tr(R.string.wave), ".IconWave", R.drawable.ic_launcher_bg_wave, R.drawable.ic_launcher_fg_wave),
-    MIDNIGHT("Monochrome Dark", ".IconMidnight", R.drawable.prism_glass_icon_dark_bg, R.drawable.prism_glass_icon_dark_fg),
+    MIDNIGHT(tr(R.string.monochrome_dark), ".IconMidnight", R.drawable.prism_glass_icon_dark_bg, R.drawable.prism_glass_icon_dark_fg),
     // 1.7.7.
     DUSK(tr(R.string.dusk), ".IconDusk", R.drawable.ic_launcher_bg_dusk, R.drawable.ic_launcher_fg_white),
     PAPER(tr(R.string.paper), ".IconPaper", R.drawable.ic_launcher_bg_paper, R.drawable.ic_launcher_fg_paper),

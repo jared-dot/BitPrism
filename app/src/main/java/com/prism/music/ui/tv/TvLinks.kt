@@ -21,8 +21,8 @@ fun tvLinkFor(uri: Uri): TvLink? {
     val list = uri.getQueryParameter("list")?.takeIf { it.isNotBlank() }
     val path = uri.pathSegments.orEmpty()
     return when {
-        uri.scheme == "prismglass" && uri.host == "player" -> TvLink.Page(TvRoute.Player)
-        uri.scheme == "prismglass" -> null
+        uri.scheme in setOf("prismglass", "prism") && uri.host == "player" -> TvLink.Page(TvRoute.Player)
+        uri.scheme in setOf("prismglass", "prism") -> null
         uri.host == "youtu.be" && path.isNotEmpty() -> TvLink.Song(path[0])
         v != null -> TvLink.Song(v)
         list != null -> TvLink.Page(TvRoute.Collection(PlaylistItem(list, "", "", null)))

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Hangulat neked</string>
+    <string name="bp_mood_energy_desc">Lendületes dalok, amelyek mozgásban tartanak.</string>
+    <string name="bp_mood_relax_desc">Nyugodt hangok a pihenéshez.</string>
+    <string name="bp_mood_blue_desc">Szomorú dalok, amikor szükséged van rájuk.</string>
+    <string name="bp_mood_focus_desc">Zene a koncentrációhoz.</string>
+    <string name="bp_mood_love_desc">Romantikus dalok a pillanathoz.</string>
+    <string name="bp_mood_good_desc">Vidám dalok, amelyek feldobják a napod.</string>
+    <string name="bp_mood_discover_desc">Fedezz fel zenét ehhez a hangulathoz.</string>
+</resources>

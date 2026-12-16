@@ -211,9 +211,10 @@ class ReorderListTest {
         val lists = sources.filter { f -> f.name != "Reorder.kt" && Regex("""\bReorderList\(""").containsMatchIn(f.readText()) }
         // The lists §2.8 names, so a rename doesn't leave this checking nothing.
         val names = lists.map { it.name }.toSet()
-        for (expected in listOf("CatalogueScreen.kt", "LibraryScreen.kt", "LocalMusicScreen.kt", "PlayerYourWay.kt", "TabsMiniPlayerPage.kt", "GesturesButtonsPage.kt", "LyricsSingParts.kt", "PlayerPage.kt", "SearchLanding.kt")) {
+        for (expected in listOf("CatalogueScreen.kt", "LibraryScreen.kt", "LocalMusicScreen.kt", "PlayerYourWay.kt", "GesturesButtonsPage.kt", "LyricsSingParts.kt", "PlayerPage.kt", "SearchLanding.kt")) {
             assertTrue("$expected builds a ReorderList", expected in names)
         }
+        assertFalse("fixed folding navigation has no tab reorder list", "TabsMiniPlayerPage.kt" in names)
         val gripless = lists.filter { f -> f.readText().split(Regex("""\bReorderList\(""")).drop(1).any { call -> "dragHandle()" !in rowLambda(call) } }
         assertEquals("ReorderLists whose rows show no grip", emptyList<String>(), gripless.map { it.name })
         assertFalse("OrderRow takes no arrows", File("src/main/java/com/prism/music/ui/screens/PlayerYourWay.kt").readText().contains("onUp"))

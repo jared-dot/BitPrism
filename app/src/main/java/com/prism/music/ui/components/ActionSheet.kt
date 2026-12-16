@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -81,20 +83,29 @@ fun SheetItem.toAction() = ActionItem(icon, label, danger = danger, onClick = on
 /**
  * The menus behind ⋯ and a long press, in the app's frosted look: the sheet wears the
  * artwork ([art]) as frosted glass, as the artist and album pages do, with its accent taken from
- * the picture. [content] gets a `close { … }` that slides the sheet away and then runs the action.
+ * the picture. [content] gets a `close { … }` callback. Sheets run the action after dismissal.
+ * Floating menus commit the action on selection and animate dismissal independently.
  */
 @Composable
 fun ActionSheet(
     art: String?,
     onDismiss: () -> Unit,
+    floating: Boolean = false,
+    anchor: androidx.compose.ui.unit.IntRect? = null,
     content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
 ) {
     val settings = LocalAppSettings.current
     val dark = LocalIsDark.current
     val frosted = settings.frostedPages
-    val palette = rememberArtPalette(art)
+    // Floating menus already have page ink when artwork page colors are disabled.
+    // Avoid decoding a second thumbnail solely for an unused accent.
+    val palette = rememberArtPalette(art.takeUnless { floating && !settings.pageColors })
     val scheme = MaterialTheme.colorScheme
     ArtworkAccent(palette) {
+        if (floating) {
+            AnchoredActionMenu(anchor, onDismiss, scheme.surfaceContainerLow, content)
+            return@ArtworkAccent
+        }
         PrismSheet(
             onDismiss,
             containerColor = if (settings.performanceMode) scheme.surfaceContainerLow else (if (frosted) palette?.settle(dark) ?: scheme.surfaceContainerLow else scheme.surfaceContainerLow).copy(alpha = settings.menuTint),
@@ -146,7 +157,7 @@ fun ActionHeader(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Artwork(art, Modifier.size(56.dp), shape, size = 544, placeholderIcon = placeholderIcon)
+        Artwork(art, Modifier.size(56.dp), shape, size = if (LocalAnchoredActionMenu.current) 226 else 544, placeholderIcon = placeholderIcon)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -176,7 +187,7 @@ fun SheetIconButton(icon: ImageVector, description: String, active: Boolean = fa
  * violet for four), its label under it.
  */
 @Composable
-fun QuickActions(items: List<ActionItem>, onPick: (ActionItem) -> Unit) {
+fun QuickActions(items: List<ActionItem>, flat: Boolean = false, onPick: (ActionItem) -> Unit) {
     if (items.isEmpty()) return
     val scheme = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
@@ -185,17 +196,17 @@ fun QuickActions(items: List<ActionItem>, onPick: (ActionItem) -> Unit) {
             val tile = hue.copy(alpha = if (a.active) 0.18f else 0.10f)
             val tileInk = com.prism.music.ui.theme.readableOn(hue, tile.compositeOver(scheme.surface))
             Column(
-                Modifier.weight(1f).clip(LocalUi.current.tile).actionTap(a) { onPick(a) }
+                Modifier.weight(1f).clip(LocalUi.current.tile).then(if (flat) Modifier.semantics { contentDescription = a.label } else Modifier).actionTap(a) { onPick(a) }
                     .padding(horizontal = 4.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 Box(
-                    Modifier.size(46.dp).clip(CircleShape).background(tile)
-                        .then(if (a.active) Modifier.spectrumRing(CircleShape) else Modifier),
+                    Modifier.size(if (flat) 32.dp else 46.dp).clip(CircleShape).background(if (flat) Color.Transparent else tile)
+                        .then(if (a.active && !flat) Modifier.spectrumRing(CircleShape) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) { Icon(a.icon, null, Modifier.size(23.dp), tint = tileInk) }
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(if (flat) 4.dp else 7.dp))
                 Text(
                     a.value ?: a.label, style = MaterialTheme.typography.labelMedium, color = if (a.danger) scheme.error else if (a.active) scheme.primary else scheme.onSurface,
                     // Two lines: "Remove download" (#471) and longer words in other languages weren't cut short.
@@ -211,9 +222,17 @@ fun QuickActions(items: List<ActionItem>, onPick: (ActionItem) -> Unit) {
 fun ActionGroup(title: String?, items: List<ActionItem>, onPick: (ActionItem) -> Unit) {
     if (items.isEmpty()) return
     val ui = LocalUi.current
+    if (LocalAnchoredActionMenu.current) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+            HorizontalDivider(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = .12f))
+            if (title != null) Eyebrow(title, Modifier.padding(start = 8.dp, top = 3.dp, bottom = 3.dp))
+            items.forEach { a -> ActionRow(a) { onPick(a) } }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp)) {
         if (title != null) Eyebrow(title, Modifier.padding(start = 8.dp, bottom = 8.dp))
-        Column(Modifier.fillMaxWidth().clip(ui.card).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .26f))) {
+        Column(Modifier.fillMaxWidth().clip(ui.card).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .12f))) {
             items.forEachIndexed { i, a ->
                 if (i > 0) HorizontalDivider(Modifier.padding(start = 54.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
                 ActionRow(a) { onPick(a) }
@@ -225,25 +244,28 @@ fun ActionGroup(title: String?, items: List<ActionItem>, onPick: (ActionItem) ->
 @Composable
 private fun ActionRow(a: ActionItem, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val floating = LocalAnchoredActionMenu.current
     val ink = when {
         a.danger -> scheme.error
         else -> scheme.onSurface
     }
     Row(
-        Modifier.fillMaxWidth().then(if (a.toggle != null) Modifier.actionTap(a, onClick) else Modifier.clickable(onClick = onClick))
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp).clip(RoundedCornerShape(14.dp))
+            .then(if (a.toggle != null) Modifier.actionTap(a, onClick) else Modifier.clickable(onClick = onClick))
+            .heightIn(min = 48.dp).padding(start = 12.dp, end = 12.dp, top = if (floating) 8.dp else 11.dp, bottom = if (floating) 8.dp else 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            a.icon, null, Modifier.size(22.dp),
+            a.icon, null, Modifier.size(21.dp),
             tint = when { a.danger -> scheme.error; a.active -> scheme.primary; else -> scheme.onSurface },
         )
-        Spacer(Modifier.width(16.dp))
-        Text(
-            a.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
-            color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        if (a.value != null) Text(
+        Spacer(Modifier.width(13.dp))
+        val metadata = floating && a.value != null && (a.icon == PrismIcons.Album || a.icon == PrismIcons.Person)
+        Column(Modifier.weight(1f)) {
+            Text(a.label, style = if (floating) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge, color = ink, maxLines = if (floating) 2 else 1, overflow = TextOverflow.Ellipsis)
+            if (metadata) Text(a.value.orEmpty(), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (a.value != null && !metadata) Text(
             a.value, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
             color = if (a.active) scheme.onSurface else scheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp),
         ) else if (a.active) Icon(PrismIcons.Check, null, Modifier.size(20.dp), tint = scheme.onSurface)

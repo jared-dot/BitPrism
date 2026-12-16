@@ -2,7 +2,15 @@
 
 What changed in each release. Older releases are described on the [Releases page](https://github.com/Yigder/Prism/releases).
 
-## 1.8.9
+## Prism Glass v1.0.7 — development revision
+
+- Coordinate playback rate and pitch as one request, coalesce slider changes, and remove automatic callback restoration loops.
+- Add a float PCM platform adjustment path, preserving the ordinary PCM Sonic path; unsupported rates are not retried indefinitely.
+- Avoid stale paired Canvas switch values and add missing Look labels using existing localized resources.
+- Synchronize Android and Windows version metadata and versioned CI artifacts.
+- Preserve the existing folding navigation, glass and artist layout. Android regression and device verification remain pending; this entry is not a release or release tag.
+
+## 1.8.9 (upstream)
 
 ### Lyrics, from everyone
 

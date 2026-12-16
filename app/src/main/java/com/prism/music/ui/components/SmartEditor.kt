@@ -17,8 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.prism.music.ui.components.PrismDropdownMenuItem as DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -239,7 +238,7 @@ fun SmartEditorSheet(listId: String?, onDismiss: () -> Unit) {
                 Text(tr(R.string.sort_by), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                 Box {
                     PrismChip(true, { sortMenu = true }, smartSortLabel(rules.sort), icon = PrismIcons.Sort)
-                    DropdownMenu(sortMenu, { sortMenu = false }) {
+                    com.prism.music.ui.components.PrismDropdownMenu(sortMenu, { sortMenu = false }) {
                         SmartSort.entries.forEach { s ->
                             DropdownMenuItem({ Text(smartSortLabel(s)) }, { rules = rules.copy(sort = s); sortMenu = false }, trailingIcon = { if (s == rules.sort) Icon(PrismIcons.Check, null) })
                         }
@@ -283,7 +282,7 @@ private fun AddRuleButton(onAdd: (SmartField) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         PrismChip(false, { open = true }, tr(R.string.add_a_rule), Modifier.testTag("addRule"), icon = PrismIcons.Add)
-        DropdownMenu(open, { open = false }) {
+        com.prism.music.ui.components.PrismDropdownMenu(open, { open = false }) {
             val groups = listOf(
                 tr(R.string.sound) to SmartField.entries.filter { it.sound },
                 tr(R.string.library) to listOf(SmartField.LIKED, SmartField.DOWNLOADED, SmartField.ON_PHONE, SmartField.TAG, SmartField.GENRE, SmartField.ARTIST, SmartField.ALBUM),
@@ -325,7 +324,7 @@ private fun RuleCard(r: SmartRule, index: Int, onChange: (SmartRule) -> Unit, on
                     var open by remember { mutableStateOf(false) }
                     Box {
                         PrismChip(true, { open = true }, CAMELOT.firstOrNull { it.first == r.text }?.let { "${it.first} · ${it.second}" } ?: r.text.orEmpty(), icon = PrismIcons.ChevronDown)
-                        DropdownMenu(open, { open = false }) {
+                        com.prism.music.ui.components.PrismDropdownMenu(open, { open = false }) {
                             CAMELOT.forEach { (code, keyName) -> DropdownMenuItem({ Text("$code · $keyName") }, { onChange(r.copy(text = code)); open = false }) }
                         }
                     }

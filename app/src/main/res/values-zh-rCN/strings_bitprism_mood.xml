@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">为你精选的心情</string>
+    <string name="bp_mood_energy_desc">充满能量的歌曲，让你动起来。</string>
+    <string name="bp_mood_relax_desc">舒缓的音乐，放慢生活节奏。</string>
+    <string name="bp_mood_blue_desc">需要时陪伴你的伤感歌曲。</string>
+    <string name="bp_mood_focus_desc">帮助你保持专注的音乐。</string>
+    <string name="bp_mood_love_desc">适合此刻的浪漫歌曲。</string>
+    <string name="bp_mood_good_desc">轻快的歌曲，点亮你的一天。</string>
+    <string name="bp_mood_discover_desc">探索适合这种心情的音乐。</string>
+</resources>

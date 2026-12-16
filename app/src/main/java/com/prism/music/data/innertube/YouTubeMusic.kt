@@ -1183,7 +1183,7 @@ class YouTubeMusic(
     suspend fun libraryPlaylists(): List<BrowseItem> = libraryItems("FEmusic_liked_playlists")
 
     /** A library page plus its continuations (they come 25 at a time). */
-    private suspend fun libraryItems(browseId: String, maxPages: Int = 20): List<BrowseItem> {
+    private suspend fun libraryItems(browseId: String, maxPages: Int = 20, requireComplete: Boolean = false): List<BrowseItem> {
         val out = mutableListOf<BrowseItem>()
         var res = browse(browseId)
         var pages = 0
@@ -1191,8 +1191,11 @@ class YouTubeMusic(
             out += res.findAll("musicTwoRowItemRenderer").mapNotNull { Parser.twoRow(it) }
             out += res.findAll("musicResponsiveListItemRenderer").mapNotNull { Parser.responsive(it) }
             val token = Parser.continuation(res) ?: break
-            if (++pages >= maxPages) break
-            res = runCatching { continueBrowse(token) }.getOrNull() ?: break
+            if (++pages >= maxPages) {
+                check(!requireComplete) { "Incomplete library pagination" }
+                break
+            }
+            res = if (requireComplete) continueBrowse(token) else runCatching { continueBrowse(token) }.getOrNull() ?: break
         }
         return out.distinctBy { it.id }
     }
@@ -1201,11 +1204,26 @@ class YouTubeMusic(
         libraryItems("FEmusic_liked_albums").filterIsInstance<com.prism.music.data.model.AlbumItem>()
 
     /** Artists of songs in the library, then artists the account subscribes to. */
-    suspend fun libraryArtists(): List<BrowseItem> {
-        val tracks = runCatching { libraryItems("FEmusic_library_corpus_track_artists") }.getOrDefault(emptyList())
-        val subs = runCatching { libraryItems("FEmusic_library_corpus_artists") }.getOrDefault(emptyList())
-        return (tracks + subs).filterIsInstance<com.prism.music.data.model.ArtistItem>().distinctBy { it.id }
+    suspend fun libraryArtists(): List<BrowseItem> = libraryArtistCollections().first
+
+    /** Keep the actual subscribed artists separate, without a second sync request. */
+    suspend fun libraryArtistCollections(): Pair<List<BrowseItem>, List<BrowseItem>?> {
+        val tracks = runCatching { libraryItems("FEmusic_library_corpus_track_artists") }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+        }.getOrDefault(emptyList())
+        // A failed or incomplete sync is NOT an authoritative empty list. Preserve offline
+        // subscriptions until every provider page succeeds, including an actual empty result.
+        val subs = runCatching { libraryItems("FEmusic_library_corpus_artists", requireComplete = true) }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+        }.getOrNull()?.filterIsInstance<com.prism.music.data.model.ArtistItem>()?.distinctBy { it.id }
+        return (tracks + subs.orEmpty()).filterIsInstance<com.prism.music.data.model.ArtistItem>().distinctBy { it.id } to subs
     }
+
+    /** First page only: a category preview must not fetch its entire song collection. */
+    suspend fun categoryArtwork(id: String, params: String?): String? =
+        Parser.shelves(browse(id, params)).asSequence().flatMap { it.items.asSequence() }
+            .filterIsInstance<com.prism.music.data.model.PlaylistItem>().firstNotNullOfOrNull { it.thumbnail }
+
 
     // ---------------------------------------------------------------- The listener's uploads (#332, #101)
     //

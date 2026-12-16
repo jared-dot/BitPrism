@@ -32,8 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.prism.music.ui.components.PrismDropdownMenuItem as DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -444,7 +443,7 @@ private fun SectionRow(
         com.prism.music.ui.components.DragGrip(grip, tr(R.string.drag, cfg.titled()))
         IconButton(onClick = { menu = true }) {
             Icon(PrismIcons.MoreVertical, tr(R.string.options_for, cfg.title), tint = scheme.onSurfaceVariant)
-            DropdownMenu(menu, { menu = false }) {
+            com.prism.music.ui.components.PrismDropdownMenu(menu, { menu = false }) {
                 SectionStyle.entries.forEach { st ->
                     DropdownMenuItem(
                         { Text(st.label) }, { onChange(cfg.copy(style = st, visible = true, tile = false)); menu = false },
@@ -506,7 +505,7 @@ private fun HeaderSample(kind: com.prism.music.data.prefs.HomeHeader) {
 @Composable
 private fun SectionNameDialog(cfg: HomeSectionConfig, onDismiss: () -> Unit, onSave: (String?) -> Unit) {
     var text by remember { mutableStateOf(cfg.name ?: cfg.title) }
-    androidx.compose.material3.AlertDialog(
+    com.prism.music.ui.components.PrismAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr(R.string.rename_section)) },
         text = {
@@ -535,7 +534,7 @@ private fun AddSectionSheet(available: List<HomeSectionConfig>, notLoaded: Boole
     val rules by androidx.compose.runtime.produceState(emptyList<HomeSectionConfig>()) {
         value = OwnSections.rules(c).filter { r -> settings.home.layout.none { it.key == r.key } }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.prism.music.ui.components.PrismSheet(onDismiss = onDismiss) { _ ->
         Text(tr(R.string.add_a_section), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp))
         val (prism, youtube) = available.partition { !it.key.startsWith(HomeSections.YT_PREFIX) }
         LazyColumn(Modifier.padding(bottom = 24.dp)) {
@@ -579,7 +578,7 @@ private fun PinPlaylistsSheet(onDismiss: () -> Unit) {
     val prismOptions = mine.filter { it.id !in pinnedIds }.map { it.id to it.title }
     val youtubeOptions = playlists.filter { it.id !in pinnedIds && mine.none { m -> m.id == it.id } }.map { it.id to it.title }
     val options = pinned + prismOptions + youtubeOptions
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.prism.music.ui.components.PrismSheet(onDismiss = onDismiss) { _ ->
         Text(tr(R.string.pinned_playlists), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
         Text(
             tr(R.string.shown_as_tiles_after_the_shortcuts), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

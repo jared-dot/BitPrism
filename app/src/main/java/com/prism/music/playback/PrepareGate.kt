@@ -155,6 +155,7 @@ internal class GatedMediaPeriod(
         }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.ExperimentalApi::class)
     internal fun admitPrepare() {
         if (isReleased || inner != null) return
         val p = mediaSource.createPeriod(id, allocator, startPositionUs)
@@ -207,6 +208,7 @@ internal class GatedMediaPeriod(
 
     override fun readDiscontinuity(): Long = inner?.readDiscontinuity() ?: C.TIME_UNSET
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.ExperimentalApi::class)
     override fun setUsesStreamPrerollFlags() {
         usesStreamPrerollFlags = true
         inner?.setUsesStreamPrerollFlags()

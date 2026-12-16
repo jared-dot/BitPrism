@@ -106,12 +106,12 @@ fun pendingTour(context: Context, returning: Boolean): TourPlan? = whatsNewPlan(
  * what's new" ([BackToWhatsNew]) is shown while this is set.
  */
 object WhatsNewReturn {
-    class Pending internal constructor(val plan: TourPlan, internal val from: String?, internal val run: CoachRun?, val hasMore: Boolean = true)
+    class Pending internal constructor(val plan: TourPlan, internal val from: String?, internal val run: CoachRun?, val hasMore: Boolean = true, internal val fromRoute: String? = null)
 
     var pending by mutableStateOf<Pending?>(null)
         private set
 
-    internal fun arm(plan: TourPlan, from: String?, run: CoachRun?, hasMore: Boolean = true) { pending = Pending(plan, from, run, hasMore) }
+    internal fun arm(plan: TourPlan, from: String?, run: CoachRun?, hasMore: Boolean = true, fromRoute: String? = null) { pending = Pending(plan, from, run, hasMore, fromRoute) }
 
     fun clear() { pending = null }
 }
@@ -125,7 +125,7 @@ const val WHATS_NEW_SHOW_ME_TAG = "whatsNew:showMe"
  * the coach's hole on the control when the card names one ([TourStep.coach]; not on a TV), else as it always did, and
  * the chip back to the next card is armed. [here] is the page showing now (to return to).
  */
-internal fun whatsNewShowMe(plan: TourPlan, page: Int, step: TourStep, here: String?, tv: Boolean, open: (String) -> Unit) {
+internal fun whatsNewShowMe(plan: TourPlan, page: Int, step: TourStep, here: String?, tv: Boolean, fromRoute: String? = null, open: (String) -> Unit) {
     val route = step.showMe ?: return
     val coach = step.coach
     val run = if (coach != null && !tv) {
@@ -135,7 +135,7 @@ internal fun whatsNewShowMe(plan: TourPlan, page: Int, step: TourStep, here: Str
         )
     } else null
     if (run == null) open(route)
-    WhatsNewReturn.arm(plan.at(page + 1), here, run, hasMore = page + 1 < plan.pages)
+    WhatsNewReturn.arm(plan.at(page + 1), here, run, hasMore = page + 1 < plan.pages, fromRoute = fromRoute)
 }
 
 /**
@@ -165,8 +165,10 @@ fun BackToWhatsNew(modifier: Modifier = Modifier, onReturn: (TourPlan) -> Unit) 
                 .clickable {
                     WhatsNewReturn.clear()
                     p.run?.let { if (Coach.run === it) Coach.skip() }
-                    if (p.from != null && nav.currentBackStack.value.any { it.id == p.from }) {
-                        while (nav.currentBackStackEntry?.id != p.from && nav.popBackStack()) Unit
+                    p.fromRoute?.let { route ->
+                        if (p.from != null && runCatching { nav.getBackStackEntry(route).id == p.from }.getOrDefault(false)) {
+                            nav.popBackStack(route, inclusive = false)
+                        }
                     }
                     onReturn(p.plan)
                 }
@@ -261,9 +263,9 @@ fun TourOverlay(plan: TourPlan, onOpen: (String) -> Unit, onDone: () -> Unit) {
                         more = if (page == pages - 1) plan.more else 0,
                         onShowMe = {
                             val step = plan.steps[page - 1]
-                            val here = nav.nav.currentBackStackEntry?.id
+                            val here = nav.nav.currentBackStackEntry
                             finish(WhatsNewClose.SHOW_ME)
-                            whatsNewShowMe(plan, page, step, here, tv, onOpen)
+                            whatsNewShowMe(plan, page, step, here?.id, tv, fromRoute = here?.destination?.route, open = onOpen)
                         },
                         onMore = { finish(WhatsNewClose.GUIDE); onOpen(com.prism.music.ui.Routes.GUIDE) },
                     )

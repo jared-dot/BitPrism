@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Tâm trạng dành cho bạn</string>
+    <string name="bp_mood_energy_desc">Những bài hát đầy năng lượng để bạn luôn vận động.</string>
+    <string name="bp_mood_relax_desc">Âm thanh êm dịu để thư giãn.</string>
+    <string name="bp_mood_blue_desc">Những bài hát buồn khi bạn cần.</string>
+    <string name="bp_mood_focus_desc">Âm nhạc giúp bạn tập trung.</string>
+    <string name="bp_mood_love_desc">Những bài hát lãng mạn cho khoảnh khắc này.</string>
+    <string name="bp_mood_good_desc">Những bài hát vui tươi làm ngày thêm rực rỡ.</string>
+    <string name="bp_mood_discover_desc">Khám phá âm nhạc cho tâm trạng này.</string>
+</resources>

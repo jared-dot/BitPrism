@@ -173,7 +173,7 @@ object BuiltInLooks {
     private fun everywhere(style: String) = Backgrounds.tag(listOf("HOME", "SEARCH", "LIBRARY", "REPLAY", "SETTINGS").associateWith { style })
 
     val all: List<Look> = listOf(
-        Look("prism", "Apple Glass", builtIn = true, note = "Prism Glass appearance", icons = LookIcons(likeStar = true), values = com.prism.music.data.prefs.PrismGlassAppearance.values),
+        Look("prism", tr(R.string.apple_glass), builtIn = true, note = tr(R.string.prism_glass_appearance), icons = LookIcons(likeStar = true), values = com.prism.music.data.prefs.SettingsRepository.defaultLookValues()),
         Look(
             "paper", tr(R.string.paper), builtIn = true, note = tr(R.string.light_serif_type_ink_instead_of),
             values = mapOf(
@@ -270,6 +270,9 @@ object BuiltInLooks {
 /** How a look setting and its value read in the undo bar and History ("Corners → Sharp"). */
 object LookLabels {
     private val titles = mapOf(
+        "adaptive_compact_navigation" to tr(R.string.shrink_while_scrolling),
+        "menu_tint" to tr(R.string.more_options) + " · " + tr(R.string.tint_strength), "menu_blur" to tr(R.string.more_options) + " · " + tr(R.string.glass_blur),
+        "glass_wash" to tr(R.string.glass) + " · " + tr(R.string.wash), "glass_highlights" to tr(R.string.glass) + " · " + tr(R.string.glow), "glass_shadow" to tr(R.string.glass) + " · " + tr(R.string.shadow),
         "glass_blur" to tr(R.string.glass_blur), "glass_frost" to tr(R.string.glass_frost), "glass_more" to tr(R.string.glass_on_more_of_the_screen), "player_gradient_depth" to tr(R.string.gradient_depth),
         "theme_mode" to tr(R.string.theme), "pure_black" to tr(R.string.pure_black), "color_source" to tr(R.string.accent_from), "accent" to tr(R.string.accent_color),
         "light_style" to tr(R.string.light), "accent_exact" to tr(R.string.exactly_as_picked), "accent_light" to tr(R.string.light_mode_accent), "spectrum_preset" to tr(R.string.spectrum),
@@ -423,7 +426,7 @@ object LookLabels {
     private val percent = setOf(
         "text_scale", "lyrics_scale", "backdrop_dim", "player_backdrop_show", "surface_tint_strength", "mesh_speed", "mesh_intensity", "player_blur",
         "scrubber_thickness", "mini_fill_strength", "lyrics_blur_amount", "lyrics_spacing", "lyrics_others_alpha", "lyrics_backing_size", "lyrics_extra_size",
-        "corner_scale", "glass_blur", "glass_frost", "player_gradient_depth",
+        "corner_scale", "glass_blur", "glass_frost", "glass_wash", "glass_highlights", "glass_shadow", "menu_tint", "player_gradient_depth",
     )
     private val colors = setOf("accent", "accent_light", "surface_color", "lyrics_sung_custom", "lyrics_other_custom", "lyrics_bg_color", "lyrics_bg_color2")
 

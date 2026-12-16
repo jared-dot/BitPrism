@@ -43,7 +43,11 @@ class Settings185Test {
 
     @Test
     fun eachSetterComesBackFromTheStore() = withStore { r ->
-        assertEquals(AppSettings().behavior, r.storedWhen { true }.behavior)
+        val expected = r.officialDefaults().behavior
+        assertEquals(expected, r.storedWhen { it.behavior == expected }.behavior)
+        // Finish the lyric is enabled in Prism Glass. Exercise a genuine off/on write too.
+        r.setFinishLyric(false)
+        r.storedWhen { !it.behavior.finishLyric }
         r.setRecapNotify(true)
         r.setMilestoneNotify(true)
         r.setFinishLyric(true)

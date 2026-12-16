@@ -1,5 +1,8 @@
 package com.prism.music.ui.player
 
+import androidx.compose.ui.unit.IntRect
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
 import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.trp
@@ -118,12 +121,14 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
     androidx.activity.compose.BackHandler(selecting) { selected = null }
     fun picked(): List<Int> = selected.orEmpty().let { uids -> queue.filter { it.uid in uids }.map { it.index } }
     var menuFor by remember { mutableStateOf<QueueEntry?>(null) }
+    var menuBounds by remember { mutableStateOf<IntRect?>(null) }
     var adding by remember { mutableStateOf<List<Song>?>(null) }
     // The current song can be picked too (to add to a playlist), but it never moves or goes.
     menuFor?.let { e ->
         val isNow = e.index == index
         com.prism.music.ui.components.SongActionsSheet(
             e.song,
+            anchor = menuBounds,
             extra = if (isNow) listOf(
                 com.prism.music.ui.components.SheetItem(PrismIcons.Delete, tr(R.string.clear_everything_after_this), danger = true) { pc.clearAfter(e.index) },
             ) else listOf(
@@ -259,7 +264,7 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
         LaunchedEffect(dragging.value) { if (dragging.value?.settled == true) { kotlinx.coroutines.delay(1_000); dragging.value = null } }
         LazyColumn(state = listState, modifier = Modifier.fillMaxWidth().nestedScroll(controlsOnScroll), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (!headings) item(key = "h-gap") { Spacer(Modifier.height(8.dp)) }
-            val rows = SectionRows(selected, toggle, startSelecting, { menuFor = it }, locked, onDragStart = onHidePlayer, settings.view.queueLengths, settings.view.queueTidy, dragging, listState)
+            val rows = SectionRows(selected, toggle, startSelecting, { entry, bounds -> menuBounds = bounds; menuFor = entry }, locked, onDragStart = onHidePlayer, settings.view.queueLengths, settings.view.queueTidy, dragging, listState)
             if (played.isNotEmpty()) {
                 if (headings) item(key = "h-played") { Heading(tr(R.string.played), Modifier.padding(top = 12.dp, bottom = 6.dp)) }
                 // #294, #331: "Move songs you've played": handles here too, moving only among themselves.
@@ -269,7 +274,7 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
                         entry.song, isCurrent = false, onClick = { if (selecting) toggle(entry) else pc.skipTo(entry.index) },
                         onRemove = if (selecting) null else { { remove(entry) } },
                         modifier = Modifier.alpha(0.6f),
-                        pick = selected?.let { entry.uid in it }, onLongClick = { startSelecting(entry) }, onMore = { menuFor = entry }, swipeable = !locked,
+                        pick = selected?.let { entry.uid in it }, onLongClick = { startSelecting(entry) }, onMoreAt = { menuBounds = it; menuFor = entry }, swipeable = !locked,
                         showLength = rows.lengths, removeButton = !rows.tidy, separator = entry.uid != played.lastOrNull()?.uid,
                     )
                 }
@@ -279,7 +284,7 @@ fun InlineQueue(onRevealPlayer: () -> Unit, onHidePlayer: () -> Unit, modifier: 
                 item(key = "now-" + now.uid) {
                     QueueRow(
                         now.song, isCurrent = true, onClick = { if (selecting) toggle(now) }, onRemove = null, badge = badge(now.song),
-                        pick = selected?.let { now.uid in it }, onLongClick = { startSelecting(now) }, onMore = { menuFor = now },
+                        pick = selected?.let { now.uid in it }, onLongClick = { startSelecting(now) }, onMoreAt = { menuBounds = it; menuFor = now },
                         showLength = rows.lengths,
                     )
                 }
@@ -318,7 +323,7 @@ private class SectionRows(
     val selected: Set<String>?,
     val toggle: (QueueEntry) -> Unit,
     val startSelecting: (QueueEntry) -> Unit,
-    val onMore: (QueueEntry) -> Unit,
+    val onMore: (QueueEntry, IntRect?) -> Unit,
     val locked: Boolean,
     val onDragStart: () -> Unit,
     /** #331: each song's length on its row. */
@@ -454,7 +459,7 @@ private fun LazyListScope.queueSection(
             modifier = Modifier.offset { IntOffset(0, drag.roundToInt()) }.then(if (played) Modifier.alpha(0.6f) else Modifier),
             pick = rows.selected?.let { entry.uid in it },
             onLongClick = { rows.startSelecting(entry) },
-            onMore = { rows.onMore(entry) },
+            onMoreAt = { rows.onMore(entry, it) },
             swipeable = !rows.locked,
             showLength = rows.lengths,
             removeButton = !rows.tidy,
@@ -558,7 +563,7 @@ private fun QueueWhy(text: String) {
             PrismIcons.Info, tr(R.string.mix_why_last_blend), tint = Color.White.copy(alpha = if (open) 1f else 0.7f),
             modifier = Modifier.testTag(QUEUE_DJ_WHY).size(30.dp).clip(CircleShape).clickable { open = !open }.padding(6.dp),
         )
-        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        com.prism.music.ui.components.PrismDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).width(240.dp))
         }
     }
@@ -626,6 +631,7 @@ internal fun QueueRow(
     /** #488, #559: the row's place in its section, for "Rows in lists" (null: plain). */
     position: Int? = null,
     separator: Boolean? = null,
+    onMoreAt: ((IntRect?) -> Unit)? = null,
 ) {
     val listRows = com.prism.music.ui.theme.LocalAppSettings.current.view.listRows
     // Swiped left past a third of the row, it slides out and goes (#149); short of that it springs back. Moved in the
@@ -678,7 +684,7 @@ internal fun QueueRow(
             Icon(PrismIcons.DragHandle, tr(R.string.drag_to_reorder), tint = Color.White.copy(alpha = 0.4f), modifier = Modifier.size(20.dp).offset(x = (-4).dp).then(dragHandle))
             Spacer(Modifier.width(4.dp))
         }
-        AsyncImage(hiRes(com.prism.music.data.PlaylistCovers.artOf(song), 226), null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.08f)))
+        com.prism.music.ui.components.Artwork(com.prism.music.data.PlaylistCovers.artOf(song), modifier = Modifier.size(44.dp), shape = com.prism.music.ui.theme.LocalUi.current.smallArt, size = 226)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             // #328: as the version picked to play in its place, if any.
@@ -705,8 +711,12 @@ internal fun QueueRow(
             Icon(PrismIcons.Equalizer, tr(R.string.widget_now_playing), tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
         }
-        if (onMore != null && pick == null) Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onMore), contentAlignment = Alignment.Center) {
-            Icon(PrismIcons.More, tr(R.string.more_for, song.title), tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
+        if ((onMore != null || onMoreAt != null) && pick == null) {
+            val menuAnchor = remember(song.id) { TrackMenuAnchor() }
+            Box(Modifier.size(32.dp).captureMenuBounds { menuAnchor.button = it }.clip(CircleShape)
+                .clickable { if (onMoreAt != null) onMoreAt(menuAnchor.button) else onMore?.invoke() }, contentAlignment = Alignment.Center) {
+                Icon(PrismIcons.More, tr(R.string.more_for, song.title), tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
+            }
         }
         if (onRemove != null && removeButton) Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onRemove), contentAlignment = Alignment.Center) {
             Icon(PrismIcons.Close, tr(R.string.remove), tint = Color.White.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))

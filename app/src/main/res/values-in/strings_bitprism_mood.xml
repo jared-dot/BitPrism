@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">Suasana hati untuk Anda</string>
+    <string name="bp_mood_energy_desc">Lagu penuh energi agar tetap bergerak.</string>
+    <string name="bp_mood_relax_desc">Suara menenangkan untuk bersantai.</string>
+    <string name="bp_mood_blue_desc">Lagu sedih saat Anda membutuhkannya.</string>
+    <string name="bp_mood_focus_desc">Musik untuk menjaga fokus.</string>
+    <string name="bp_mood_love_desc">Lagu romantis untuk saat ini.</string>
+    <string name="bp_mood_good_desc">Lagu ceria untuk mencerahkan hari.</string>
+    <string name="bp_mood_discover_desc">Jelajahi musik untuk suasana hati ini.</string>
+</resources>

@@ -91,7 +91,7 @@ import kotlin.math.roundToInt
 
 /** The look as the settings have it now, for the song playing (its cover's colors). */
 @Composable
-private fun lsLook(): LyricsLook = rememberLyricsLook(LocalAppSettings.current, LocalContainer.current.player.currentSong.value?.thumbnail)
+private fun lsLook(): LyricsLook = rememberLyricsLook(LocalAppSettings.current, LocalContainer.current.player.currentSong.collectAsState().value?.thumbnail)
 
 /** What's behind the lyrics page now, drawn small: Bold card's color, or the background picked. */
 @Composable

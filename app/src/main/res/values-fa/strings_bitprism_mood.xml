@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">حال‌وهوای مناسب شما</string>
+    <string name="bp_mood_energy_desc">آهنگ‌های پرانرژی برای حرکت.</string>
+    <string name="bp_mood_relax_desc">صداهای آرامش‌بخش برای استراحت.</string>
+    <string name="bp_mood_blue_desc">آهنگ‌های غمگین برای زمانی که نیاز دارید.</string>
+    <string name="bp_mood_focus_desc">موسیقی برای حفظ تمرکز.</string>
+    <string name="bp_mood_love_desc">آهنگ‌های عاشقانه برای این لحظه.</string>
+    <string name="bp_mood_good_desc">آهنگ‌های شاد برای روشن‌تر شدن روزتان.</string>
+    <string name="bp_mood_discover_desc">موسیقی این حال‌وهوا را کشف کنید.</string>
+</resources>

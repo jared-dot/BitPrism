@@ -30,9 +30,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.prism.music.ui.components.PrismAlertDialog as AlertDialog
+import com.prism.music.ui.components.PrismDropdownMenuItem as DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -189,7 +188,7 @@ internal class WholePagePrefetch(
         with(own) { onNestedPrefetch(firstVisibleItemIndex) }
 }
 
-private val BAR = 60.dp
+private val BAR = 56.dp
 private const val TITLE_KEY = "settings:page:title"
 private const val PREVIEW_KEY = "settings:page:preview"
 private const val JUMP_KEY = "settings:page:jump"
@@ -287,8 +286,8 @@ fun SettingsPageScaffold(
         ) {
             item(key = TITLE_KEY) {
                 Text(
-                    title, Modifier.padding(start = 4.dp, end = 4.dp, bottom = 14.dp).testTag(SettingsTags.PAGE_TITLE).semantics { heading() },
-                    style = pageTitleStyle(),
+                    title, Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 14.dp).testTag(SettingsTags.PAGE_TITLE).semantics { heading() },
+                    style = pageTitleStyle().copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                 )
             }
             if (hasPreview) item(key = PREVIEW_KEY) { Spacer(Modifier.height(full + 12.dp)) }
@@ -307,7 +306,7 @@ fun SettingsPageScaffold(
             }
             items(entries.size, key = { "entry:" + entries[it].key }) { i ->
                 val e = entries[i]
-                Box(Modifier.padding(bottom = 18.dp)) {
+                Box(Modifier.padding(bottom = 16.dp)) {
                     if (e.isGroup) SettingsGroup(e.title, info = e.info, highlight = mayGlow && found == i, content = e.content) else e.content()
                 }
             }
@@ -339,7 +338,7 @@ fun SettingsPageScaffold(
                 if (onSearch != null) RoundAction(PrismIcons.Search, tr(R.string.search_settings), Modifier.testTag(SettingsTags.PAGE_SEARCH), glass = true, onClick = onSearch)
                 if (reset != null || menu.isNotEmpty()) Box {
                     RoundAction(PrismIcons.More, tr(R.string.more), Modifier.testTag(SettingsTags.PAGE_MORE), glass = true) { menuOpen = true }
-                    DropdownMenu(menuOpen, { menuOpen = false }) {
+                    com.prism.music.ui.components.PrismDropdownMenu(menuOpen, { menuOpen = false }) {
                         if (reset != null) DropdownMenuItem(
                             text = { Text(tr(R.string.reset_this_page)) }, enabled = reset.changes.isNotEmpty(),
                             onClick = { menuOpen = false; asking = true }, modifier = Modifier.testTag(SettingsTags.RESET_ITEM),

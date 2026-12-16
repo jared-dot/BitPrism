@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">Filtrar a aba atual da biblioteca</string>
+    <string name="pg_library_categories">Categorias da biblioteca</string>
+    <string name="pg_reset_category_order">Redefinir a ordem das categorias</string>
+    <string name="pg_search_and_filters">Pesquisa e filtros</string>
+    <string name="pg_accent_preset">Predefinição da cor de destaque</string>
+</resources>

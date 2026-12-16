@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -68,6 +70,8 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
     private val folders = t(R.string.folders_in_local_files)
     private val sections = t(R.string.dd_sections_in_local_files)
     private val smart = t(R.string.smart_downloads)
+    private fun smartSwitch() = compose.onNode(rowIs(smart) and hasTestTag(SettingsTags.ROW_SWITCH))
+    private fun tapSmart() { smartSwitch().performSemanticsAction(SemanticsActions.OnClick); compose.waitForIdle() }
     private val space = t(R.string.space_to_use)
     private val clearSmart = t(R.string.clear_smart_downloads)
     private val saveCovers = t(R.string.save_with_downloads)
@@ -148,7 +152,7 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         assertEquals(t(R.string.every_folder_with_music), valueOf(folders))
         assertEquals(SettingsTags.ROW_LINK, typeOf(sections))
         assertEquals(LocalSection.entries.joinToString(" · ") { it.label }, valueOf(sections))
-        assertEquals(SettingsTags.ROW_SWITCH, typeOf(smart))
+        assertEquals(SettingsTags.ROW_SWITCH, smartSwitch().fetchSemanticsNode().config[SemanticsProperties.TestTag])
         assertEquals(SettingsTags.ROW_SLIDER, typeOf(space))
         assertEquals(formatGb(5f), valueOf(space))
         assertEquals(SettingsTags.ROW_LINK, typeOf(clearSmart))
@@ -159,11 +163,11 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         // ("Load ahead" is also a chip of "Use mobile data for": the row is the one that isn't that row.)
         val loadAheadRow = compose.onNode(rowIs(loadAhead) and !androidx.compose.ui.test.hasAnyDescendant(hasText(useFor))).fetchSemanticsNode()
         assertEquals(SettingsTags.ROW_CHOICE, loadAheadRow.config[SemanticsProperties.TestTag])
-        assertEquals(Preload.START.label, loadAheadRow.config[com.prism.music.ui.screens.settings.SettingsRowValue])
+        assertEquals(Preload.NEXT3.label, loadAheadRow.config[com.prism.music.ui.screens.settings.SettingsRowValue])
         // Data saver is its own switch; the other eight are chips of one row.
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(dataSaver))
         assertEquals(SettingsTags.ROW_CHOICE, typeOf(useFor))
-        assertEquals(MobileUse.LYRICS.label + " · " + MobileUse.ANIMATED_COVERS.label, valueOf(useFor))
+        assertEquals(MobileUse.entries.filter { it in mobileDataToMerged(MobileDataStored.of(container.settings.officialDefaults())) && it.label in chips(useFor) }.joinToString(" · ") { it.label }, valueOf(useFor))
         // The rows that only explained are gone, and no "… on mobile data" switch is left.
         for (id in listOf(R.string.load_ahead_on_mobile_data, R.string.lyrics_on_mobile_data, R.string.animated_covers_on_mobile_data, R.string.get_songs_ready_for_sing_on)) {
             assertEquals(t(id), 0, shown(t(id)))
@@ -174,7 +178,7 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
     @Test fun everyStoredSettingHasItsControl() {
         Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(LocalLossless.permission)
         show()
-        val d = AppSettings()
+        val d = container.settings.officialDefaults()
 
         // download_wifi_only, download_likes
         tap(wifiOnly)
@@ -210,8 +214,10 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         assertFalse(LocalSection.DOWNLOADS.label in valueOf(sections))
 
         // smart_downloads, offline_gb
-        tap(smart)
-        until("smart_downloads") { it.smartDownloads }
+        tapSmart()
+        until("smart_downloads off") { !it.smartDownloads }
+        tapSmart()
+        until("smart_downloads on") { it.smartDownloads }
         slide(space, 3f)
         until("offline_gb") { it.offlineGb == 2f }
         assertEquals(formatGb(2f), valueOf(space))
@@ -219,8 +225,8 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         tap(saveCovers)
         until("canvas_with_downloads") { !it.behavior.canvas.withDownloads }
         // preload
-        choose(loadAhead, Preload.NEXT3.label)
-        until("preload") { it.preload == Preload.NEXT3 }
+        choose(loadAhead, Preload.START.label)
+        until("preload") { it.preload == Preload.START }
         // data_saver: its own switch; no chip moved with it.
         val chipsBefore = MobileDataStored.of(stored)
         tap(dataSaver)
@@ -231,15 +237,15 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         chip(useFor, MobileUse.VIDEOS.label)
         until("no_video_on_data") { it.behavior.noVideoOnData }
         chip(useFor, MobileUse.LOAD_AHEAD.label)
-        until("preload_cellular") { it.preloadCellular }
+        until("preload_cellular") { !it.preloadCellular }
         chip(useFor, MobileUse.SMART_DOWNLOADS.label)
-        until("smart_downloads_cellular") { it.smartDownloadsCellular }
+        until("smart_downloads_cellular") { !it.smartDownloadsCellular }
         chip(useFor, MobileUse.LYRICS.label)
         until("lyrics_on_mobile_data") { !it.lyrics.onMobileData }
         chip(useFor, MobileUse.ANIMATED_COVERS.label)
         until("canvas_on_cellular") { !it.behavior.canvas.onCellular }
         chip(useFor, MobileUse.MEASURING.label)
-        until("mix_tempo_cellular") { it.mix.tempoOnCellular }
+        until("mix_tempo_cellular") { !it.mix.tempoOnCellular }
         chip(useFor, MobileUse.SING.label)
         until("sing_cellular") { it.singOnCellular }
         // canvas_with_downloads_cellular: its chip shows while covers are saved with downloads.
@@ -252,19 +258,23 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         until("canvas_with_downloads") { !it.behavior.canvas.withDownloads }
         assertTrue("a hidden chip keeps what it holds", stored.behavior.canvas.withDownloadsCellular)
 
-        // Every row with a setting now differs from how Prism comes, says so, and the page still fits.
+        // The root's line is live while Smart Downloads is enabled.
+        val line = downloadsLine()
+        assertTrue(line, formatGb(2f) in line && t(R.string.any_network) in line && dataSaver in line)
+        // The off/on exercise above returned Smart Downloads to its official default.
+        // Change it once more so all eleven resettable rows really differ from their defaults.
+        assertEquals(d.smartDownloads, stored.smartDownloads)
+        tapSmart()
+        until("smart_downloads differs from its default") { it.smartDownloads != d.smartDownloads }
         assertBudgets("everything changed")
         assertEquals(listOf(4, 4, 3, 3, 3), groupSizes())
         assertEquals(11, changedRows())
-        // The root's line is live.
-        val line = downloadsLine()
-        assertTrue(line, formatGb(2f) in line && t(R.string.any_network) in line && dataSaver in line)
 
         // Reset this page lists each of them and puts them all back; the kept playlists are the listener's own list.
         val lines = resetLines(confirm = true)
         assertEquals(lines.joinToString("\n"), 11, lines.size)
-        assertTrue(lines.toString(), lines.any { it.startsWith("$loadAhead: ${Preload.NEXT3.label} → ${Preload.START.label}") })
-        assertTrue(lines.toString(), lines.any { it.startsWith("$useFor: ") && it.endsWith("→ " + listOf(MobileUse.VIDEOS, MobileUse.LYRICS, MobileUse.ANIMATED_COVERS).joinToString(" · ") { u -> u.label }) })
+        assertTrue(lines.toString(), lines.any { it.startsWith("$loadAhead: ${Preload.START.label} → ${Preload.NEXT3.label}") })
+        assertTrue(lines.toString(), lines.any { it.startsWith("$useFor: ") && it.endsWith("→ " + MobileUse.entries.filter { it in mobileDataToMerged(MobileDataStored.of(d)) }.joinToString(" · ") { u -> u.label }) })
         until("the reset") {
             it.downloadWifiOnly == d.downloadWifiOnly && it.downloadLikes == d.downloadLikes && it.sound.ownLossyFiles == d.sound.ownLossyFiles &&
                 it.behavior.localSkipFolders == d.behavior.localSkipFolders && it.localSections == d.localSections && it.smartDownloads == d.smartDownloads &&
@@ -293,11 +303,16 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         fun live(name: String) = wm.getWorkInfosForUniqueWork(name).get().filter { !it.state.isFinished }
         assertEquals(1, live("smart_downloads").size)
         show()
+        // Turning Smart Downloads off must cancel its periodic work. Reset restores the
+        // supported Prism Glass default (on), and must schedule one worker, not duplicates.
+        tapSmart()
+        until("smart off") { !it.smartDownloads }
+        compose.waitUntil(5_000) { live("smart_downloads").isEmpty() }
         resetLines(confirm = true)
-        val d = AppSettings()
+        val d = container.settings.officialDefaults()
         until("the reset") { it.smartDownloads == d.smartDownloads && it.smartDownloadsCellular == d.smartDownloadsCellular && it.offlineGb == d.offlineGb }
-        assertEquals("the periodic worker stays cancelled", emptyList<androidx.work.WorkInfo>(), live("smart_downloads"))
-        assertEquals("no run was started", emptyList<androidx.work.WorkInfo>(), wm.getWorkInfosForUniqueWork("smart_downloads_now").get())
+        compose.waitUntil(5_000) { live("smart_downloads").size == 1 }
+        assertEquals("exactly one periodic worker", 1, live("smart_downloads").size)
     }
 
     private fun downloadsLine(): String = com.prism.music.ui.screens.settings.downloadsDataValue(stored, dark = true)
@@ -319,7 +334,7 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
         // As Prism comes, the chips whose switch was hidden are hidden: Videos (Data saver) and Smart Downloads.
         show()
         assertEquals(
-            listOf(MobileUse.LOAD_AHEAD, MobileUse.LYRICS, MobileUse.ANIMATED_COVERS, MobileUse.SAVING_COVERS, MobileUse.MEASURING, MobileUse.SING).map { it.label },
+            listOf(MobileUse.LOAD_AHEAD, MobileUse.SMART_DOWNLOADS, MobileUse.LYRICS, MobileUse.ANIMATED_COVERS, MobileUse.SAVING_COVERS, MobileUse.MEASURING, MobileUse.SING).map { it.label },
             chips(useFor),
         )
         container.settings.setDataSaver(true)
@@ -331,7 +346,8 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
 
         // Tick and untick each of the eight: the store is what the chips say, and only that chip's switch moved.
         var expected = mobileDataToMerged(MobileDataStored.of(stored))
-        assertEquals(setOf(MobileUse.VIDEOS, MobileUse.LYRICS, MobileUse.ANIMATED_COVERS), expected)
+        val initial = mobileDataToMerged(MobileDataStored.of(container.settings.officialDefaults()))
+        assertEquals(initial, expected)
         for (round in 0..1) for (use in MobileUse.entries) {
             expected = if (use in expected) expected - use else expected + use
             chip(useFor, use.label)
@@ -340,7 +356,7 @@ class DownloadsDataPageTest : ListeningPageHarness(SettingsPageId.DOWNLOADS_DATA
             assertEquals(MobileUse.entries.filter { it in expected }.joinToString(" · ") { it.label }, valueOf(useFor))
             assertTrue("Data saver stays as it was", stored.dataSaver)
         }
-        assertEquals(setOf(MobileUse.VIDEOS, MobileUse.LYRICS, MobileUse.ANIMATED_COVERS), mobileDataToMerged(MobileDataStored.of(stored)))
+        assertEquals(initial, mobileDataToMerged(MobileDataStored.of(stored)))
 
         // Search finds the row by the switches it took over, and by its chips.
         val entry = SettingsIndex.entries.single { it.title == useFor }

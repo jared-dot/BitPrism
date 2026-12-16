@@ -199,13 +199,13 @@ internal fun playerCoverRequest(context: android.content.Context, url: String?, 
  * player then has them in its first frame rather than taking them mid-slide. Only while Prism is on screen (nothing
  * here runs for a song that changes with the phone in a pocket). On the main thread, the work off it.
  */
-internal suspend fun warmPlayerArt(context: android.content.Context, art: String, fullBleed: Boolean, meshToo: Boolean, blurStrength: Float) {
+internal suspend fun warmPlayerArt(context: android.content.Context, art: String, fullBleed: Boolean, meshToo: Boolean, blurStrength: Float): Boolean {
     if (meshToo && meshCache[art] == null) buildMesh(context, art)
     val step = blurStep(blurStrength)
     val key = blurKey(art, step)
     if (blurCache[key] == null) buildBlur(context, art, step)?.let { blurCache[key] = it }
     // Last: a picture with one address whatever the size (a file's cover) keeps one copy in memory, the last one asked for.
-    SingletonImageLoader.get(context).execute(playerCoverRequest(context, hiRes(art, 1200), fullBleed))
+    return SingletonImageLoader.get(context).execute(playerCoverRequest(context, hiRes(art, 1200), fullBleed)) is SuccessResult
 }
 
 /**

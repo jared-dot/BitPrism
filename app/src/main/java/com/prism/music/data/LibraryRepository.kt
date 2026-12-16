@@ -79,6 +79,8 @@ class LibraryRepository(private val c: AppContainer) {
     val playlists = MutableStateFlow<List<BrowseItem>>(emptyList())
     val albums = MutableStateFlow<List<BrowseItem>>(emptyList())
     val artists = MutableStateFlow<List<BrowseItem>>(emptyList())
+    val subscriptions = MutableStateFlow<List<BrowseItem>>(emptyList())
+    @Volatile private var subscriptionsLoaded = false
     val syncState = MutableStateFlow(SyncState.IDLE)
     val lastError = MutableStateFlow<String?>(null)
 
@@ -97,24 +99,27 @@ class LibraryRepository(private val c: AppContainer) {
         // A restored copy signs out right after start ([forgetAccount] stops this, so the old account's lists don't
         // land after they were cleared).
         keptLoad = c.scope.launch(Dispatchers.IO) {
-            if (!c.settings.current.isLoggedIn) return@launch
+            val identity = c.settings.current
+            if (!identity.isLoggedIn) return@launch
             val saved = c.offline.library() ?: return@launch
             synchronized(this@LibraryRepository) {
-                if (!isActive) return@launch
+                val current = c.settings.current
+                if (!isActive || !current.isLoggedIn || current.authUser != identity.authUser || current.dataSyncId != identity.dataSyncId) return@launch
                 if (playlists.value.isEmpty()) playlists.value = saved.playlists
                 if (albums.value.isEmpty()) albums.value = saved.albums
                 if (artists.value.isEmpty()) artists.value = saved.artists
+                if (!subscriptionsLoaded && saved.subscriptionAccount == "${identity.authUser}:${identity.dataSyncId}") { subscriptions.value = saved.subscriptions; subscriptionsLoaded = true }
             }
         }
     }
 
     /** Signed out: the account's lists, and its playlists and albums kept for offline, are gone from the phone. */
     fun forgetAccount() {
-        synchronized(this) { keptLoad.cancel() }
+        synchronized(this) { keptLoad.cancel(); subscriptionsLoaded = true }
         synchronized(pending) { pending.clear(); followUps?.cancel() }
         // Likes waiting to land were the last account's: never sent to, or kept against, the next one.
         changeWaiting { emptyMap() }
-        playlists.value = emptyList(); albums.value = emptyList(); artists.value = emptyList()
+        playlists.value = emptyList(); albums.value = emptyList(); artists.value = emptyList(); subscriptions.value = emptyList()
         c.scope.launch(Dispatchers.IO) { c.offline.clear(); c.homeCache.clear() }
     }
 
@@ -137,11 +142,13 @@ class LibraryRepository(private val c: AppContainer) {
 
     /** Keeps the library's lists for offline, with their covers. */
     private fun persist() {
-        if (playlists.value.isEmpty() && albums.value.isEmpty() && artists.value.isEmpty()) return
-        c.offline.saveLibrary(playlists.value, albums.value, artists.value)
+        if (playlists.value.isEmpty() && albums.value.isEmpty() && artists.value.isEmpty() && !subscriptionsLoaded) return
+        val current = c.settings.current
+        if (!current.isLoggedIn) return
+        c.offline.saveLibrary(playlists.value, albums.value, artists.value, subscriptions.value.takeIf { subscriptionsLoaded }, "${current.authUser}:${current.dataSyncId}")
         c.scope.launch(Dispatchers.IO) {
             // List-sized (they're shown as tiles and rows), one at a time when the music isn't loading.
-            (playlists.value + albums.value).forEach { c.artwork.save(c.covers.art(it), size = 544) }
+            (playlists.value + albums.value + subscriptions.value).distinctBy { it.id }.forEach { c.artwork.save(c.covers.art(it), size = 544) }
         }
     }
 
@@ -251,6 +258,7 @@ class LibraryRepository(private val c: AppContainer) {
     suspend fun sync() = withContext(Dispatchers.IO) {
         if (!c.settings.current.isLoggedIn || syncState.value == SyncState.SYNCING) return@withContext
         syncState.value = SyncState.SYNCING
+        val subscriptionIdentity = c.settings.current.let { it.authUser to it.dataSyncId }
         try {
             val read = c.ytm.likedSongs()
             val fetched = read.songs
@@ -285,7 +293,19 @@ class LibraryRepository(private val c: AppContainer) {
             }
             reloadPlaylists()
             runCatching { albums.value = c.ytm.libraryAlbums() }
-            runCatching { artists.value = c.ytm.libraryArtists() }
+            runCatching {
+                val (all, subscribed) = c.ytm.libraryArtistCollections()
+                synchronized(this@LibraryRepository) {
+                    val current = c.settings.current
+                    if (current.isLoggedIn && subscriptionIdentity == (current.authUser to current.dataSyncId)) {
+                        if (subscribed != null) {
+                            subscriptions.value = subscribed.distinctBy { it.id }
+                            subscriptionsLoaded = true
+                        }
+                        artists.value = (all + subscriptions.value).distinctBy { it.id }
+                    }
+                }
+            }
             runCatching {
                 c.ytm.accountInfo()?.let { c.settings.saveAccountInfo(it.name, it.email, it.avatar) }
             }
@@ -506,8 +526,19 @@ class LibraryRepository(private val c: AppContainer) {
         if (on && artists.value.none { it.id == artist.id }) {
             artists.value = listOf(ArtistItem(artist.id, artist.name, "Artist", artist.thumbnail)) + artists.value
         }
+        val identity = c.settings.current.let { it.authUser to it.dataSyncId }
         if (c.settings.current.isLoggedIn && channelId != null) c.scope.launch(Dispatchers.IO) {
-            runCatching { c.ytm.subscribe(channelId, on) }.onFailure { lastError.value = tr(R.string.couldn_t_update_on_youtube_music, artist.name, it.friendlyMessage()) }
+            runCatching { c.ytm.subscribe(channelId, on) }.onSuccess {
+                val current = c.settings.current
+                if (current.isLoggedIn && identity == (current.authUser to current.dataSyncId)) {
+                    synchronized(this@LibraryRepository) {
+                        subscriptions.value = if (on) (listOf(ArtistItem(artist.id, artist.name, tr(R.string.favorite), artist.thumbnail)) + subscriptions.value).distinctBy { it.id }
+                        else subscriptions.value.filterNot { it.id == artist.id }
+                        subscriptionsLoaded = true
+                    }
+                    persist()
+                }
+            }.onFailure { lastError.value = tr(R.string.couldn_t_update_on_youtube_music, artist.name, it.friendlyMessage()) }
         }
     }
 

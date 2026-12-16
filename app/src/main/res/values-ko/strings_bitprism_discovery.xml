@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_top_picks">나를 위한 추천</string>
+    <string name="bp_find_your_mood">기분에 맞는 음악 찾기</string>
+    <string name="bp_subscriptions">구독</string>
+</resources>

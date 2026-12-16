@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">वर्तमान लाइब्रेरी टैब फ़िल्टर करें</string>
+    <string name="pg_library_categories">लाइब्रेरी की श्रेणियाँ</string>
+    <string name="pg_reset_category_order">श्रेणियों का क्रम रीसेट करें</string>
+    <string name="pg_search_and_filters">खोज और फ़िल्टर</string>
+    <string name="pg_accent_preset">एक्सेंट रंग प्रीसेट</string>
+</resources>

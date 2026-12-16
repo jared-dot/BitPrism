@@ -95,6 +95,9 @@ class PlayerEditorTest {
     @Test fun oldSwitchesStillReadAsTheyWere() {
         runBlocking {
             store.editNow {
+                it[booleanPreferencesKey("mix")] = false // explicit legacy playback configuration
+                it[booleanPreferencesKey("crossfade_mark")] = false
+                it[booleanPreferencesKey("blend_covers")] = false
                 it[booleanPreferencesKey("player_handle")] = false
                 it[booleanPreferencesKey("show_playing_from")] = false
                 it[booleanPreferencesKey("lyrics_on_player")] = false
@@ -108,12 +111,13 @@ class PlayerEditorTest {
                 it[stringPreferencesKey("player_buttons")] = "QUEUE,SLEEP,DJ"
             }
         }
-        val s = settled { !it.player.handle }
+        val s = settled { !it.player.handle && it.player.times == PlayerTimes.NONE &&
+            !it.view.crossfadeMark && !it.view.blendCovers && it.player.shuffleRepeat }
         val hidden = PlayerPart.entries.filter { !s.shows(it) }.toSet()
         assertEquals(
             setOf(
                 PlayerPart.HANDLE, PlayerPart.FROM_ALBUM, PlayerPart.LYRIC_LINE, PlayerPart.QUALITY, PlayerPart.BEST_PART, PlayerPart.OUTPUT, PlayerPart.NAV_BAND, PlayerPart.TIMES,
-                // Off by default, as before (shown only while Crossfade is on).
+                // Explicit historical choices, independent of the current Prism Glass defaults.
                 PlayerPart.CROSSFADE_MARK, PlayerPart.BLEND_COVERS,
             ),
             hidden,
@@ -253,7 +257,7 @@ class PlayerEditorTest {
      */
     @Test fun coverAndVideoEdgeToEdgeAreSeparate() {
         runBlocking { store.editNow { it[booleanPreferencesKey("video_full_bleed")] = true; it[booleanPreferencesKey("full_bleed_artwork")] = false } }
-        var s = settled { it.videoFullBleed }
+        var s = settled { it.videoFullBleed && !it.fullBleedArtwork }
         assertFalse("the video's switch leaves the cover alone", s.fullBleedArtwork)
         // The button on a playing video changes only the video.
         store.setVideoFullBleed(false)

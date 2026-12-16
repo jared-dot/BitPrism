@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
+import androidx.compose.ui.unit.IntRect
 import com.prism.music.ui.collectionArtworkMotion
 import dev.chrisbanes.haze.hazeSource
 
@@ -321,8 +324,8 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
             var tools by remember { mutableStateOf(false) }
             Box {
                 com.prism.music.ui.components.RoundAction(PrismIcons.More, tr(R.string.more), glass = true) { tools = true }
-                androidx.compose.material3.DropdownMenu(expanded = tools, onDismissRequest = { tools = false }) {
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(tr(R.string.widget_recognize_empty)) }, onClick = { tools = false; nav.go(com.prism.music.ui.Routes.RECOGNIZE) })
+                com.prism.music.ui.components.PrismDropdownMenu(expanded = tools, onDismissRequest = { tools = false }) {
+                    com.prism.music.ui.components.PrismDropdownMenuItem(text = { Text(tr(R.string.widget_recognize_empty)) }, onClick = { tools = false; nav.go(com.prism.music.ui.Routes.RECOGNIZE) })
                 }
             }
         }
@@ -425,7 +428,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
         }
         if (external == null) {
         val footerHaze = dev.chrisbanes.haze.rememberHazeState()
-        val sampleFooter = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass)
+        val sampleFooter = com.prism.music.ui.theme.glassSamplesThePage(settings, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
         val footerBackground = MaterialTheme.colorScheme.background
         Box(Modifier.fillMaxWidth()) {
         if (sampleFooter) Box(Modifier.matchParentSize().hazeSource(footerHaze).background(footerBackground))
@@ -443,7 +446,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
                 Icon(PrismIcons.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text(if (voice.listening) "Listening…" else "Search music", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (query.isEmpty()) Text(if (voice.listening) tr(R.string.listening_4) else tr(R.string.search_music), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     BasicTextField(
                         value = query,
                         onValueChange = { query = it },
@@ -467,7 +470,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
                 }
                 IconButton(onClick = { if (!voice.listening) keyboard?.hide(); voice.toggle() }) {
                     Icon(if (voice.listening) PrismIcons.Close else PrismIcons.Mic,
-                        if (voice.listening) "Cancel listening" else voice.message ?: "Voice search",
+                        if (voice.listening) tr(R.string.cancel_listening) else voice.message ?: tr(R.string.voice_search),
                         tint = if (voice.listening) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.graphicsLayer { if (voice.listening) { scaleX = 1f + voice.level * .12f; scaleY = scaleX } })
                 }
@@ -678,24 +681,26 @@ private fun TopCard(item: BrowseItem, onClick: () -> Unit, onPlay: () -> Unit) {
     }
     val ui = com.prism.music.ui.theme.LocalUi.current
     // Long-pressed, the same menu as the rows under it: a song's actions, or an album's / playlist's / artist's play menu.
-    val playMenu = rememberPlayMenu()
-    var songMenu by remember { mutableStateOf(false) }
-    if (songMenu && item is SongItem) com.prism.music.ui.components.SongActionsSheet(item.song) { songMenu = false }
-    val longPress: (() -> Unit)? = if (item is SongItem) ({ songMenu = true }) else item.playable()?.let { p -> { playMenu(p) } }
+    val anchor = remember(item.id) { TrackMenuAnchor() }
+    val playMenu = rememberPlayMenu { anchor.row }
+    var songMenu by remember(item.id) { mutableStateOf(false) }
+    var openedAnchor by remember(item.id) { mutableStateOf<IntRect?>(null) }
+    if (songMenu && item is SongItem) com.prism.music.ui.components.SongActionsSheet(item.song, anchor = openedAnchor) { songMenu = false }
+    val longPress: (() -> Unit)? = if (item is SongItem) ({ openedAnchor = anchor.row; songMenu = true }) else item.playable()?.let { p -> { playMenu(p) } }
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
-            .clip(ui.card).background(scheme.surface.copy(alpha = .20f))
+            .captureMenuBounds { anchor.row = it }.clip(ui.card).background(scheme.surface.copy(alpha = .20f))
             .combinedClickable(onClick = onClick, onLongClick = longPress).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(
-            LocalContainer.current.covers.art(item), Modifier.size(96.dp), when (item) { is ArtistItem -> ui.artistArt; is SongItem -> ui.songArt; else -> ui.albumArt }, size = 544,
+            LocalContainer.current.covers.art(item), Modifier.size(80.dp), when (item) { is ArtistItem -> ui.artistArt; is SongItem -> ui.songArt; else -> ui.albumArt }, size = 544,
             placeholderIcon = if (item is ArtistItem) PrismIcons.Person else PrismIcons.Album,
         )
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(tr(R.string.top_result), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
-            Text(item.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOf(kind, detail).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // What this card started is playing: the button pauses and resumes it rather than starting it over (issue #5).
@@ -712,7 +717,7 @@ private fun TopCard(item: BrowseItem, onClick: () -> Unit, onPlay: () -> Unit) {
         val playing = mine && isPlaying
         // The play disc, edged in split light like the player's (one ring, no gap).
         Box(
-            Modifier.size(50.dp).clip(CircleShape).background(scheme.onSurface)
+            Modifier.size(44.dp).clip(CircleShape).background(scheme.onSurface)
                 .clickable { if (mine) c.player.togglePlay() else onPlay() },
             contentAlignment = Alignment.Center,
         ) {
@@ -741,7 +746,8 @@ private fun SuggestionRow(
 }
 
 @Composable
-fun ResultRow(item: BrowseItem, onLongClick: (() -> Unit)? = null, swipe: Boolean = false, separator: Boolean = false, onClick: () -> Unit) {
+fun ResultRow(item: BrowseItem, onLongClick: (() -> Unit)? = null, swipe: Boolean = false, separator: Boolean = false,
+              onLongClickAt: ((IntRect?) -> Unit)? = null, onClick: () -> Unit) {
     if (item is SongItem) {
         val row = @Composable {
             SongRow(item.song, separator = separator, trailingInfo = if (item.song.isLive) tr(R.string.live_3) else if (item.song.isEpisode) tr(R.string.episode) else if (item.song.isVideo) tr(R.string.video) else null, onClick = onClick)
@@ -752,15 +758,17 @@ fun ResultRow(item: BrowseItem, onLongClick: (() -> Unit)? = null, swipe: Boolea
         return
     }
     val ui = com.prism.music.ui.theme.LocalUi.current
-    val menu = rememberPlayMenu()
-    val longPress = onLongClick ?: item.playable()?.let { p -> { menu(p) } }
+    val anchor = remember(item.id) { TrackMenuAnchor() }
+    val menu = rememberPlayMenu { anchor.row }
+    val longPress = if (onLongClickAt != null) ({ onLongClickAt(anchor.row) })
+        else onLongClick ?: item.playable()?.let { p -> { menu(p) } }
     val origin = com.prism.music.ui.rememberArtworkOrigin(item, onClick)
     Row(
-        Modifier.fillMaxWidth().insetSeparator(separator, MaterialTheme.colorScheme.background, 86.dp).combinedClickable(onClick = origin.open, onLongClick = longPress).padding(horizontal = 16.dp, vertical = ui.gap(7.dp)),
+        Modifier.fillMaxWidth().captureMenuBounds { anchor.row = it }.insetSeparator(separator, MaterialTheme.colorScheme.background, 80.dp).combinedClickable(onClick = origin.open, onLongClick = longPress).padding(horizontal = 16.dp, vertical = ui.gap(7.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(
-            LocalContainer.current.covers.art(item), Modifier.size(56.dp).collectionArtworkMotion(sourceToken = origin.token),
+            LocalContainer.current.covers.art(item), Modifier.size(52.dp).collectionArtworkMotion(sourceToken = origin.token),
             when (item) { is ArtistItem -> ui.artistArt; is SongItem -> ui.songArt; else -> ui.albumArt }, size = 226,
             placeholderIcon = when (item) {
                 is ArtistItem -> PrismIcons.Person
@@ -768,13 +776,13 @@ fun ResultRow(item: BrowseItem, onLongClick: (() -> Unit)? = null, swipe: Boolea
                 else -> PrismIcons.QueueMusic
             },
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 if (item is com.prism.music.data.model.PodcastItem) listOf(tr(R.string.podcast), item.subtitle).filter { it.isNotBlank() }.joinToString(" • ")
                 else item.subtitle.ifBlank { when (item) { is ArtistItem -> tr(R.string.artist); is AlbumItem -> tr(R.string.album); is PlaylistItem -> tr(R.string.playlist); else -> "" } },
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }

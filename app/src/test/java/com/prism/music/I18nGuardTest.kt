@@ -21,13 +21,26 @@ class I18nGuardTest {
         assertTrue("Text written in the code instead of strings.xml:\n" + found.joinToString("\n"), found.isEmpty())
     }
 
+    @Test fun prismGlassLabelsExistInEveryLocale() {
+        val res = File("src/main/res")
+        val name = "strings_prism_regression.xml"
+        fun keys(file: File): Set<String> = Regex("""<string name="([^"]+)"""" ).findAll(file.readText()).map { it.groupValues[1] }.toSet()
+        val english = keys(File(res, "values/$name"))
+        assertTrue(english.size == 5)
+        for (folder in res.listFiles().orEmpty().filter { it.name.startsWith("values-") && File(it, "strings.xml").exists() }) {
+            val file = File(folder, name)
+            assertTrue("${folder.name}: missing localized Prism Glass labels", file.exists())
+            org.junit.Assert.assertEquals(folder.name, english, keys(file))
+        }
+    }
+
     companion object {
         /** Moved into strings.xml so far (1.7.9, section T). */
         val CONVERTED = listOf(
             "ui/components", "ui/screens", "ui/player", "ui/tour",
             "MainActivity.kt", "widget", "playback/MediaTree.kt", "playback/DjMode.kt", "playback/together/Together.kt",
             "playback/PlayTileService.kt",
-            "data/prefs/Settings.kt", "data/looks", "data/Errors.kt", "data/Notifications.kt", "data/Updates.kt", "data/Backup.kt",
+            "data/prefs/Settings.kt", "data/looks", "data/Errors.kt", "data/Notifications.kt", "data/Backup.kt",
             "download/DownloadFailures.kt", "data/ModelStore.kt", "ui/theme/Backdrops.kt", "ui/theme/ArtistType.kt",
             "ui/theme/AppIcons.kt", "ui/theme/Spectrum.kt", "ui/theme/PrismAvatars.kt", "AppShortcuts.kt", "data/foryou",
             "data/ReplayStats.kt", "data/Rewind.kt", "data/Rewinds.kt", "ui/theme/PrismIcons.kt", "ui/theme/Tokens.kt",

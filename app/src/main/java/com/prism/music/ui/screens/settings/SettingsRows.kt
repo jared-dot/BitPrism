@@ -172,23 +172,28 @@ private fun RowFrame(
     val scheme = MaterialTheme.colorScheme
     var open by rememberSaveable(title, type) { mutableStateOf(false) }
     // The page-spacing setting still scales rows; never under a finger's reach.
-    val min = if (stacked) 44.dp else ui.gap(if (value != null) 64.dp else 56.dp).coerceAtLeast(48.dp)
+    val min = if (stacked) 48.dp else ui.gap(if (value != null) 62.dp else 54.dp).coerceAtLeast(48.dp)
     Column(
-        modifier.fillMaxWidth().then(HairlineInset(if (icon != null) 56.dp else 16.dp))
+        modifier.fillMaxWidth().then(HairlineInset(if (icon != null) 62.dp else 16.dp))
             .testTag(type).semantics { settingsRowValue = spoken; settingsRowChanged = changed }
             .then(interaction).then(if (enabled) Modifier else Modifier.alpha(0.38f)),
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = min).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) { Icon(icon, null, Modifier.size(24.dp), tint = scheme.onSurfaceVariant); Spacer(Modifier.width(16.dp)) }
+            if (icon != null) {
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(scheme.onSurface.copy(alpha = .05f)), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, Modifier.size(20.dp), tint = scheme.onSurface)
+                }
+                Spacer(Modifier.width(14.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // No line limit: at large text the title wraps and the row grows.
-                    Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, color = if (accentTitle) scheme.primary else scheme.onSurface)
+                    Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, color = if (accentTitle) scheme.primary else scheme.onSurface)
                     if (dot && value == null) ChangedDot()
                     if (info != null) InfoMark(open, title) { open = !open }
                 }
                 if (value != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(value, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface.copy(alpha = 0.7f))
+                    Text(value, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = scheme.onSurface.copy(alpha = 0.7f))
                     if (dot) ChangedDot()
                 }
             }
@@ -251,7 +256,7 @@ fun PickRow(
                 Box(Modifier.size(44.dp, 30.dp).clip(frame).border(1.dp, scheme.hairline, frame), contentAlignment = Alignment.Center) { thumbnail() }
                 Spacer(Modifier.width(8.dp))
             }
-            Icon(PrismIcons.ChevronRight, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
+            Icon(PrismIcons.ChevronRight, null, Modifier.size(16.dp), tint = scheme.onSurfaceVariant.copy(alpha = .72f))
         },
     )
 }
@@ -305,7 +310,7 @@ fun SliderRow(
                 enabled = enabled,
                 defaultValue = defaultValue, valueRange = range, steps = steps, onValueChangeFinished = { dragging = false; onSave(v); saves++ },
             )
-            if (defaultValue != null) Text("Default ${valueText(defaultValue)}",
+            if (defaultValue != null) Text(tr(R.string.default_text_2, valueText(defaultValue)),
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         },

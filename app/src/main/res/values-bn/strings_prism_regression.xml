@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">বর্তমান লাইব্রেরি ট্যাব ফিল্টার করুন</string>
+    <string name="pg_library_categories">লাইব্রেরির বিভাগ</string>
+    <string name="pg_reset_category_order">বিভাগের ক্রম রিসেট করুন</string>
+    <string name="pg_search_and_filters">অনুসন্ধান ও ফিল্টার</string>
+    <string name="pg_accent_preset">অ্যাকসেন্ট রঙের প্রিসেট</string>
+</resources>

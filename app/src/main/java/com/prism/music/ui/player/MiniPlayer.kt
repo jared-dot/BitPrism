@@ -1,5 +1,9 @@
 package com.prism.music.ui.player
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import com.prism.music.ui.components.menuRect
+
 import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.ui.theme.PrismIcons
@@ -65,6 +69,15 @@ import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.LocalUi
 import com.prism.music.ui.theme.hairline
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import com.prism.music.ui.tour.TourAnchor
 import com.prism.music.ui.tour.tourAnchor
 import kotlinx.coroutines.launch
@@ -81,11 +94,15 @@ fun MiniPlayer(
     tabletDock: Boolean = false,
     tabletCompressed: Boolean = false,
     tabletCompression: Float = if (tabletCompressed) 1f else 0f,
+    foldingChrome: Boolean = false,
     onOpen: () -> Unit,
 ) {
     val pc = LocalContainer.current.player
     val song by pc.currentSong.collectAsState()
     val playing by pc.isPlaying.collectAsState()
+    val buffering by pc.buffering.collectAsState()
+    var previousPulse by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var nextPulse by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val s = song ?: return
     val settings = LocalAppSettings.current
     val ui = LocalUi.current
@@ -97,9 +114,11 @@ fun MiniPlayer(
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
     val haptics = com.prism.music.ui.theme.rememberHaptics()
-    val style = MiniPlayerStyle.PILL
+    val style = if (foldingChrome || tabletDock) MiniPlayerStyle.PILL else settings.miniPlayerStyle
     var menu by remember { mutableStateOf(false) }
-    if (menu) com.prism.music.ui.components.SongActionsSheet(s) { menu = false }
+    val menuAnchor = remember { com.prism.music.ui.components.TrackMenuAnchor() }
+    var openedMenuAnchor by remember { mutableStateOf<androidx.compose.ui.unit.IntRect?>(null) }
+    if (menu) com.prism.music.ui.components.SongActionsSheet(s, anchor = openedMenuAnchor) { menu = false }
     val container = LocalContainer.current
     var sleep by remember { mutableStateOf(false) }
     if (sleep) SleepTimerDialog { sleep = false }
@@ -113,7 +132,7 @@ fun MiniPlayer(
             PlayerGesture.PLAY_PAUSE -> pc.togglePlay()
             PlayerGesture.LIKE -> container.library.toggleLike(s)
             PlayerGesture.SLEEP -> sleep = true
-            PlayerGesture.MENU -> menu = true
+            PlayerGesture.MENU -> { openedMenuAnchor = menuAnchor.row; menu = true }
             PlayerGesture.STOP -> pc.stop()
             // The ones about the full player open it.
             PlayerGesture.OPEN, PlayerGesture.QUEUE, PlayerGesture.LYRICS, PlayerGesture.VIDEO, PlayerGesture.SING -> onOpen()
@@ -121,17 +140,22 @@ fun MiniPlayer(
         }
     }
 
+    val latestGesture by androidx.compose.runtime.rememberUpdatedState<(PlayerGesture) -> Unit>(::runMiniGesture)
     // Card: the full-width piece of glass over the tab bar, its progress line along the bottom.
     val bar = style == MiniPlayerStyle.CARD
     val height = chromeHeight ?: if (compactNavigation) 64.dp else when (style) { MiniPlayerStyle.CARD -> 64.dp; MiniPlayerStyle.SLIM -> 54.dp; MiniPlayerStyle.PILL -> 56.dp }
+    val currentHeight by androidx.compose.runtime.rememberUpdatedState(height)
     val shape = if (tabletDock) RoundedCornerShape(50) else when (style) {
         MiniPlayerStyle.CARD -> ui.card
         MiniPlayerStyle.SLIM -> ui.shape(16.dp)
         MiniPlayerStyle.PILL -> RoundedCornerShape(50)
     }
     val morph = compactProgress.coerceIn(0f, 1f)
-    val artSize = if (tabletDock) 40.dp else miniArtSize(style, settings.view.miniLargeCover) - 4.dp * morph
-    val artShape = if (style == MiniPlayerStyle.PILL) ui.smallArt else if (bar) ui.smallArt else ui.shape(9.dp)
+    val artSize = if (tabletDock) 40.dp else if (foldingChrome) {
+        val expanded = if (settings.view.miniLargeCover) 44.dp else 40.dp
+        (expanded + (32.dp - expanded) * morph).coerceAtMost((height - 8.dp).coerceAtLeast(1.dp))
+    } else (if (chromeHeight != null && !settings.view.miniLargeCover) 40.dp else miniArtSize(style, settings.view.miniLargeCover)) - 4.dp * morph
+    val artShape = if (foldingChrome) ui.shape(8.dp - 2.dp * morph) else if (style == MiniPlayerStyle.PILL && chromeHeight != null && !tabletDock) ui.shape(8.dp) else if (style == MiniPlayerStyle.PILL) ui.smallArt else if (bar) ui.smallArt else ui.shape(9.dp)
     // The shown song's length with its shown place (the chosen song's during a skip-blend, Q0), not the one fading out's.
     fun fraction() = (position.value.toFloat() / pc.shownDuration.coerceAtLeast(1)).coerceIn(0f, 1f)
     val dark = com.prism.music.ui.theme.LocalIsDark.current
@@ -149,25 +173,29 @@ fun MiniPlayer(
         modifier
             .fillMaxWidth()
             .height(height)
-            .testTag("miniPlayer")
+            .testTag("miniPlayer").onGloballyPositioned { menuAnchor.row = it.boundsInWindow().menuRect() }
             .tourAnchor(TourAnchor.MINI_PLAYER)
             .offset { IntOffset(drag.value.roundToInt(), pull.value.roundToInt()) }
             .then(if (tabletDock) Modifier else Modifier.pointerInput(Unit) {
-                val stopAt = height.toPx() * 0.9f
+                var stopAt = currentHeight.toPx() * 0.9f
                 // Up (#149, 1.7.7): the card lifts a little against the finger (a third of the drag, at most a third of its
                 // height) and opens the player, or does what's set, once lifted past [upAt].
-                val upAt = -height.toPx() * 0.22f
-                val upMost = -height.toPx() * 0.34f
+                var upAt = -currentHeight.toPx() * 0.22f
+                var upMost = -currentHeight.toPx() * 0.34f
                 var raw = 0f
                 detectVerticalDragGestures(
-                    onDragStart = { raw = pull.value },
+                    onDragStart = {
+                        val h = currentHeight.toPx()
+                        stopAt = h * .9f; upAt = -h * .22f; upMost = -h * .34f
+                        raw = pull.value
+                    },
                     onDragEnd = {
                         scope.launch {
                             val up = container.settings.current.gestures.miniSwipeUp
                             if (pull.value <= upAt && up != PlayerGesture.NONE) {
                                 haptics.gestureEnd()
-                                runMiniGesture(up)
-                                pull.animateTo(0f)
+                                latestGesture(up)
+                                pull.animateTo(0f, if (container.settings.current.reduceMotion) snap() else spring())
                                 return@launch
                             }
                             // Pulled down: stop (#59) or whatever's set in Settings → Player → Gestures (1.7.4).
@@ -175,17 +203,17 @@ fun MiniPlayer(
                             if (pull.value > stopAt && down != PlayerGesture.NONE) {
                                 haptics.gestureEnd()
                                 if (down == PlayerGesture.STOP) {
-                                    pull.animateTo(height.toPx() * 1.6f)
+                                    pull.animateTo(stopAt / .9f * 1.6f, if (container.settings.current.reduceMotion) snap() else spring())
                                     pc.stop()
                                     pull.snapTo(0f)
                                 } else {
-                                    runMiniGesture(down)
-                                    pull.animateTo(0f)
+                                    latestGesture(down)
+                                    pull.animateTo(0f, if (container.settings.current.reduceMotion) snap() else spring())
                                 }
-                            } else pull.animateTo(0f)
+                            } else pull.animateTo(0f, if (container.settings.current.reduceMotion) snap() else spring())
                         }
                     },
-                    onDragCancel = { scope.launch { pull.animateTo(0f) } },
+                    onDragCancel = { scope.launch { pull.animateTo(0f, if (container.settings.current.reduceMotion) snap() else spring()) } },
                 ) { change, d ->
                     change.consume()
                     raw += d
@@ -212,8 +240,8 @@ fun MiniPlayer(
                                 drag.value > 140 -> now.gestures.miniSwipeRight
                                 else -> PlayerGesture.NONE
                             }
-                            if (g != PlayerGesture.NONE) { haptics.gestureEnd(); runMiniGesture(g) }
-                            drag.animateTo(0f)
+                            if (g != PlayerGesture.NONE) { haptics.gestureEnd(); latestGesture(g) }
+                            drag.animateTo(0f, if (container.settings.current.reduceMotion) snap() else spring())
                         }
                     },
                 ) { _, d ->
@@ -255,12 +283,15 @@ fun MiniPlayer(
                 .padding(start = if (style == MiniPlayerStyle.PILL) 12.dp - 4.dp * morph else if (bar) (if (settings.view.miniLargeCover) 8.dp else 16.dp) else 8.dp, end = if (style == MiniPlayerStyle.PILL) 8.dp - 4.dp * morph else if (bar) 8.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(com.prism.music.data.PlaylistCovers.artOf(s), with(CoverFlight) { Modifier.size(artSize).then(if (tabletDock) Modifier.tabletCapsuleClick("Open player", onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).testTag("miniCover").miniCover(ui.r(if (style == MiniPlayerStyle.SLIM) 9.dp else 10.dp)).graphicsLayer { alpha = if (flying) 0f else 1f } }, artShape, size = 226)
-            Spacer(Modifier.width(if (tabletDock) 12.dp - 6.dp * tabletCompression.coerceIn(0f, 1f) else 12.dp - 6.dp * morph))
+            Artwork(com.prism.music.data.PlaylistCovers.artOf(s), with(CoverFlight) { Modifier.size(artSize).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.open_player), onLongClick = { haptics.click(); openedMenuAnchor = menuAnchor.row; menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); openedMenuAnchor = menuAnchor.row; menu = true })).testTag("miniCover").miniCover(ui.r(if (foldingChrome) 8.dp - 2.dp * morph else if (style == MiniPlayerStyle.SLIM) 9.dp else 10.dp)).graphicsLayer { alpha = if (flying) 0f else 1f } }, artShape, size = 226)
+            Spacer(Modifier.width(if (tabletDock) 12.dp - 6.dp * tabletCompression.coerceIn(0f, 1f) else 10.dp - 4.dp * morph))
             AnimatedContent(
                 s,
-                transitionSpec = { (slideInHorizontally { it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 } + fadeOut()) },
-                modifier = with(CoverFlight) { Modifier.weight(1f).then(if (tabletDock) Modifier.tabletCapsuleClick("Open player", onLongClick = { haptics.click(); menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); menu = true })).creditBounds(s.id, MaterialTheme.typography.titleSmall,
+                transitionSpec = {
+                    if (settings.reduceMotion) (fadeIn(snap()) togetherWith fadeOut(snap()))
+                    else (slideInHorizontally(tween(220)) { it / 4 } + fadeIn(tween(180))) togetherWith (slideOutHorizontally(tween(180)) { -it / 4 } + fadeOut(tween(140)))
+                },
+                modifier = with(CoverFlight) { Modifier.weight(1f).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.open_player), onLongClick = { haptics.click(); openedMenuAnchor = menuAnchor.row; menu = true }, onClick = onOpen) else Modifier.combinedClickable(onClick = onOpen, onLongClick = { haptics.click(); openedMenuAnchor = menuAnchor.row; menu = true })).creditBounds(s.id, if (tabletDock) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     MaterialTheme.typography.bodySmall, scheme.onSurface, scheme.onSurfaceVariant, full = false)
                     .graphicsLayer { alpha = if (creditFlying(s.id)) 0f else 1f } },
                 label = "mini",
@@ -272,38 +303,51 @@ fun MiniPlayer(
                         PlayerMarquee(song.title, MaterialTheme.typography.titleSmall, scheme.onSurface, !settings.reduceMotion)
                         PlayerMarquee(song.artistText, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant, !settings.reduceMotion, delayMs = 5000)
                     } else {
-                        Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = marqueeTextStyle(song.title, MaterialTheme.typography.titleSmall))
-                        if (style != MiniPlayerStyle.SLIM || song.artistText.isNotBlank()) Text(
-                            song.artistText, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
-                        )
+                        MiniFadingText(song.title, if (foldingChrome) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), scheme.onSurface)
+                        if (style != MiniPlayerStyle.SLIM || song.artistText.isNotBlank()) {
+                            if (foldingChrome) {
+                                // Auris retains title size and removes the secondary line as the
+                                // accessory folds inline. Keep the same artwork and title node.
+                                val artistHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
+                                    MaterialTheme.typography.bodySmall.lineHeight.toDp()
+                                }.coerceAtLeast(16.dp)
+                                if (morph < .999f) Box(Modifier.height(artistHeight * (1f - morph)).clipToBounds()
+                                    .graphicsLayer { alpha = (1f - morph * 1.5f).coerceIn(0f, 1f) }) {
+                                    MiniFadingText(song.artistText, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant)
+                                }
+                            } else MiniFadingText(song.artistText, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant)
+                        }
                     }
                 }
             }
             if (!tabletDock && settings.miniPrevButton && morph < 1f) {
-                MiniMorphButton(morph, { haptics.click(); pc.previous() }) { Icon(PrismIcons.Previous, tr(R.string.widget_previous)) }
+                MiniMorphButton(morph, { haptics.click(); previousPulse++; pc.previous() }) { SkipMotion(PrismIcons.Backward, tr(R.string.widget_previous), previousPulse, Modifier.size(24.dp), scheme.onSurface) }
             }
             // Play / pause can be left off (Reddit, 1.8.1): a tap still opens the player.
             if (!tabletDock && !settings.view.miniPlayButton) {
                 if (!settings.miniSkipButtons) Spacer(Modifier.width(8.dp))
             } else if (style == MiniPlayerStyle.PILL) {
                 Box(
-                    Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.play_pause)) { haptics.click(); pc.togglePlay() } else Modifier.clickable { haptics.click(); pc.togglePlay() }),
+                    Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).then(if (tabletDock) Modifier.tabletCapsuleClick(tr(R.string.play_pause)) { haptics.click(); pc.togglePlay() } else Modifier.clickable(onClickLabel = tr(R.string.play_pause)) { haptics.click(); pc.togglePlay() }),
                     contentAlignment = Alignment.Center,
-                ) { Icon(if (playing) PrismIcons.Pause else PrismIcons.Play, tr(R.string.play_pause), Modifier.size(24.dp), tint = scheme.onSurface) }
+                ) {
+                    if (buffering) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), color = scheme.onSurface, strokeWidth = 2.dp)
+                    else PlayPauseMotion(playing, null, Modifier.size(if (tabletDock) 24.dp else if (foldingChrome) 32.dp - 8.dp * morph else 30.dp), scheme.onSurface)
+                }
             } else {
                 IconButton(onClick = { haptics.click(); pc.togglePlay() }, modifier = Modifier.size(44.dp)) {
-                    Icon(if (playing) PrismIcons.Pause else PrismIcons.Play, tr(R.string.play_pause), Modifier.size(if (style == MiniPlayerStyle.SLIM) 26.dp else 28.dp))
+                    if (buffering) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), color = scheme.onSurface, strokeWidth = 2.dp)
+                    else PlayPauseMotion(playing, tr(R.string.play_pause), Modifier.size(if (style == MiniPlayerStyle.SLIM) 26.dp else 28.dp), scheme.onSurface)
                 }
             }
             if (tabletDock) {
                 val nextWidth = 48.dp * (1f - tabletCompression.coerceIn(0f, 1f))
                 if (nextWidth > 0.dp) Box(Modifier.width(nextWidth).height(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                    .tabletCapsuleClick(tr(R.string.widget_next), enabled = tabletCompression < .05f) { haptics.click(); pc.next() }, contentAlignment = Alignment.Center) {
-                    if (nextWidth >= 24.dp) Icon(PrismIcons.Next, tr(R.string.widget_next), Modifier.size(24.dp), tint = scheme.onSurface)
+                    .tabletCapsuleClick(tr(R.string.widget_next), enabled = tabletCompression < .05f) { haptics.click(); nextPulse++; pc.next() }, contentAlignment = Alignment.Center) {
+                    if (nextWidth >= 24.dp) SkipMotion(PrismIcons.Forward, tr(R.string.widget_next), nextPulse, Modifier.size(24.dp), scheme.onSurface)
                 }
             } else if (settings.miniSkipButtons && morph < 1f) {
-                MiniMorphButton(morph, { haptics.click(); pc.next() }) { Icon(PrismIcons.Next, tr(R.string.widget_next)) }
+                MiniMorphButton(morph, { haptics.click(); nextPulse++; pc.next() }) { SkipMotion(PrismIcons.Forward, tr(R.string.widget_next), nextPulse, Modifier.size(24.dp), scheme.onSurface) }
             }
         }
         if (settings.miniProgress == MiniProgress.LINE) {
@@ -356,4 +400,27 @@ internal fun miniArtSize(style: MiniPlayerStyle, largeCover: Boolean): androidx.
     MiniPlayerStyle.CARD -> if (largeCover) 52.dp else 44.dp
     MiniPlayerStyle.SLIM -> 40.dp
     MiniPlayerStyle.PILL -> 44.dp
+}
+/** Draw a small trailing fade only when the one-line credit actually overflows. */
+@Composable
+private fun MiniFadingText(text: String, style: androidx.compose.ui.text.TextStyle, color: Color) {
+    var overflow by remember(text) { mutableStateOf(false) }
+    var rtl by remember(text) { mutableStateOf(false) }
+    Text(text, style = marqueeTextStyle(text, style), color = color, maxLines = 1, softWrap = false,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { result ->
+            overflow = result.hasVisualOverflow
+            rtl = text.isNotEmpty() && result.getParagraphDirection(0) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+        },
+        modifier = Modifier.fillMaxWidth().then(if (!overflow) Modifier else Modifier.graphicsLayer {
+            compositingStrategy = CompositingStrategy.Offscreen
+        }.drawWithContent {
+            drawContent()
+            val fade = 18.dp.toPx().coerceAtMost(size.width)
+            if (fade > 0f) drawRect(Brush.horizontalGradient(
+                colors = if (rtl) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent),
+                startX = if (rtl) 0f else size.width - fade,
+                endX = if (rtl) fade else size.width,
+            ), blendMode = BlendMode.DstIn)
+        }))
 }

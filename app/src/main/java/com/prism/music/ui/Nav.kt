@@ -25,6 +25,7 @@ object Routes {
     const val HOME = "home"
     const val SEARCH = "search"
     const val LIBRARY = "library"
+    fun libraryDetail(category: String) = "library/collections/${Uri.encode(category)}"
     const val REPLAY = "replay"
     const val SETTINGS = "settings"
     const val EQ = "eq"
@@ -49,6 +50,7 @@ object Routes {
     const val UPLOADS = "uploads"
     const val SAVED = "saved_while_playing"
     const val EXPLORE = "explore"
+    const val RADIO = "radio"
     /** Release Radar's page: new albums, singles and EPs from the listener's artists. */
     const val NEW_RELEASES = "new_releases"
     /** "Pick artists you like" (after the welcome screen, or Settings → Home screen → Your artists). */

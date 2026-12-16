@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
+import androidx.compose.ui.unit.IntRect
 import kotlinx.coroutines.flow.runningFold
 import com.prism.music.ui.collectionForegroundMotion
 import com.prism.music.R
@@ -45,10 +48,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import com.prism.music.ui.components.PrismAlertDialog as AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.prism.music.ui.components.PrismDropdownMenuItem as DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -404,6 +406,7 @@ internal fun removeSongsFromPlaylist(
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal fun CollectionContent(type: CollectionType, live: LiveCollection, initialGenre: String?, bottomPadding: Dp, reload: () -> Unit) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
@@ -843,6 +846,9 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     LaunchedEffect(live.page.title) { title = live.page.title }
     var description by remember(page.id) { mutableStateOf(page.description) }
     var pageMenu by remember { mutableStateOf(false) }
+    val headerMenuAnchor = remember { TrackMenuAnchor() }
+    val primaryMenuAnchor = remember { TrackMenuAnchor() }
+    var openedMenuAnchor by remember { mutableStateOf<IntRect?>(null) }
     fun shareTarget(): ShareTarget = when (type) {
         CollectionType.ALBUM -> ShareTarget(title, page.artists.joinToString(", ") { it.name }.ifBlank { page.subtitle }, page.releaseKind ?: tr(R.string.album), art, ShareLinks.album(page.id))
         CollectionType.PLAYLIST -> ShareTarget(
@@ -910,7 +916,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
     val likesSyncing = c.library.syncState.collectAsState().value == com.prism.music.data.SyncState.SYNCING
     val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
     val headerHaze = dev.chrisbanes.haze.rememberHazeState()
-    val sampleHeader = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, settings.liquidGlass, settings.frostedGlass)
+    val sampleHeader = com.prism.music.ui.theme.glassSamplesThePage(settings, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
 
     val topDark = if (hero) albumTransition?.darkTop ?: (palette?.dominant?.let { com.prism.music.ui.components.collectionInk(it) == Color.White } ?: dark)
         else com.prism.music.ui.components.collectionInk(collectionBackground) == Color.White
@@ -943,7 +949,8 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                 PlayShufflePills(
                     saved = primarySaved,
                     onSaved = if (localAlbum || localPlaylist) toggleSavedHere else toggleSaved,
-                    onMore = { pageMenu = true },
+                    onMore = { openedMenuAnchor = primaryMenuAnchor.button; pageMenu = true },
+                    moreModifier = Modifier.captureMenuBounds { primaryMenuAnchor.button = it },
                     enabled = playable.isNotEmpty(),
                     onPlay = { c.player.playQueue(playable, 0, source) },
                     onShuffle = { c.player.playQueue(playable, 0, source, shuffle = true) },
@@ -1059,7 +1066,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                     item(key = "search") {
                     Column {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Search & filters", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text(tr(R.string.pg_search_and_filters), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                         PrismTextButton(onClick = { query = ""; genreFilter = null; downloadKind = DownloadKind.ALL; collectionTools = false }) { Text(tr(R.string.done)) }
                     }
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1083,7 +1090,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                                     tint = if (sort != SortMode.DEFAULT || groupByGenre) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            DropdownMenu(sortMenu, { sortMenu = false }) {
+                            com.prism.music.ui.components.PrismDropdownMenu(sortMenu, { sortMenu = false }) {
                                 SortMode.entries.filter { (it != SortMode.OLDEST || type in REVERSIBLE) && (it != SortMode.GENRE || showGenres) }.forEach { m ->
                                     DropdownMenuItem({ Text(sortLabel(m, type, page.owned)) }, { pickSort(m); sortMenu = false }, trailingIcon = { if (m == sort) Icon(PrismIcons.Check, null) })
                                 }
@@ -1227,12 +1234,14 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             com.prism.music.ui.theme.StatusBarIcons(lightBar = if (solid < .5f) !topDark else com.prism.music.ui.components.collectionInk(collectionBackground) == Color.Black)
             if (tabletChrome != null) CollectionTabletHeaderActions(
                 Modifier.align(Alignment.TopCenter), onBack = { nav.back() },
-                onShare = { sharing = true }, onMore = { pageMenu = true },
+                onShare = { sharing = true }, onMore = { openedMenuAnchor = headerMenuAnchor.button; pageMenu = true },
+                moreModifier = Modifier.captureMenuBounds { headerMenuAnchor.button = it },
             ) else CollectionTopBar(
                 title, { solid },
                 showMore = hasPrimarySave || emptyDownloads || primaryActionsOffscreen,
                 onShare = { sharing = true },
-                onMore = { pageMenu = true },
+                onMore = { openedMenuAnchor = headerMenuAnchor.button; pageMenu = true },
+                moreModifier = Modifier.captureMenuBounds { headerMenuAnchor.button = it },
             )
             }
         }
@@ -1243,7 +1252,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             val excludedLists by c.exclusions.playlists.collectAsState()
             val downloadsItems = if (type == CollectionType.DOWNLOADS) downloadsSheetItems { text, action -> confirm = text to action } else emptyList()
             val items = buildList {
-                if (canSearch || sortable || kindChips) add(SheetItem(PrismIcons.Search, "Search & filters") { collectionTools = true })
+                if (canSearch || sortable || kindChips) add(SheetItem(PrismIcons.Search, tr(R.string.pg_search_and_filters)) { collectionTools = true })
                 // D54: always here while the playing song is one of the songs shown.
                 locate.go?.let { go -> add(SheetItem(PrismIcons.Song, tr(R.string.go_to_the_playing_song)) { go() }) }
                 if (radioId != null) add(SheetItem(PrismIcons.Radio, tr(R.string.start_radio)) { startRadio() })
@@ -1315,6 +1324,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
             ) { queue to source }
             com.prism.music.ui.components.PlayActionsSheet(
                 target, items,
+                anchor = openedMenuAnchor,
                 extraTitle = when (type) { CollectionType.ALBUM -> tr(R.string.this_album); CollectionType.DOWNLOADS -> tr(R.string.downloads); else -> tr(R.string.this_playlist) },
             ) { pageMenu = false }
         }
@@ -1431,7 +1441,7 @@ private fun rememberTellApart(items: List<com.prism.music.data.model.BrowseItem>
 
 /** Play and Shuffle side by side, as wide pills. */
 @Composable
-internal fun PlayShufflePills(enabled: Boolean, onPlay: () -> Unit, onShuffle: () -> Unit, saved: Boolean? = null, onSaved: () -> Unit = {}, onMore: () -> Unit) {
+internal fun PlayShufflePills(enabled: Boolean, onPlay: () -> Unit, onShuffle: () -> Unit, saved: Boolean? = null, onSaved: () -> Unit = {}, moreModifier: Modifier = Modifier, onMore: () -> Unit) {
     if (com.prism.music.ui.theme.LocalTabletBrowsingChrome.current != null) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
             val playWidth = com.prism.music.ui.theme.AdaptivePlayerPolicy.compactCollectionPlay(maxWidth.value).dp
@@ -1442,12 +1452,13 @@ internal fun PlayShufflePills(enabled: Boolean, onPlay: () -> Unit, onShuffle: (
                 Pill(PrismIcons.Play, tr(R.string.widget_play), primary = true, enabled = enabled, modifier = Modifier.width(playWidth).testTag("collectionPlay"), onClick = onPlay)
                 CollectionGlassAction(if (saved == null) PrismIcons.More else if (saved) PrismIcons.LibraryAdded else PrismIcons.LibraryAdd,
                     if (saved == null) tr(R.string.more) else if (saved) tr(R.string.remove_from_library) else tr(R.string.add_to_library),
-                    size = 40.dp, touchSize = 48.dp, onClick = if (saved == null) onMore else onSaved)
+                    size = 40.dp, touchSize = 48.dp, modifier = if (saved == null) moreModifier.testTag("collectionPlayMore") else Modifier, onClick = if (saved == null) onMore else onSaved)
             } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 CollectionSideAction(PrismIcons.Shuffle, tr(R.string.shuffle), enabled, onShuffle)
                 Pill(PrismIcons.Play, tr(R.string.widget_play), primary = true, enabled = enabled, modifier = Modifier.width(narrowPlayWidth).testTag("collectionPlay"), onClick = onPlay)
-                CollectionSideAction(if (saved == null) PrismIcons.More else if (saved) PrismIcons.LibraryAdded else PrismIcons.LibraryAdd,
-                    if (saved == null) tr(R.string.more) else if (saved) tr(R.string.remove_from_library) else tr(R.string.add_to_library), onClick = if (saved == null) onMore else onSaved)
+                CollectionGlassAction(if (saved == null) PrismIcons.More else if (saved) PrismIcons.LibraryAdded else PrismIcons.LibraryAdd,
+                    if (saved == null) tr(R.string.more) else if (saved) tr(R.string.remove_from_library) else tr(R.string.add_to_library),
+                    modifier = if (saved == null) moreModifier.testTag("collectionPlayMore") else Modifier, onClick = if (saved == null) onMore else onSaved)
             }
         }
     } else Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1455,7 +1466,7 @@ internal fun PlayShufflePills(enabled: Boolean, onPlay: () -> Unit, onShuffle: (
         Pill(PrismIcons.Play, tr(R.string.widget_play), primary = true, enabled = enabled, modifier = Modifier.weight(1f).testTag("collectionPlay"), onClick = onPlay)
         if (saved != null) CollectionSideAction(if (saved) PrismIcons.LibraryAdded else PrismIcons.LibraryAdd,
             if (saved) tr(R.string.remove_from_library) else tr(R.string.add_to_library), onClick = onSaved)
-        else CollectionSideAction(PrismIcons.More, tr(R.string.more), onClick = onMore)
+        else CollectionGlassAction(PrismIcons.More, tr(R.string.more), modifier = moreModifier.testTag("collectionPlayMore"), onClick = onMore)
     }
 }
 
@@ -1498,6 +1509,7 @@ private fun CollectionTopBar(
     showMore: Boolean,
     onShare: () -> Unit,
     onMore: () -> Unit,
+    moreModifier: Modifier = Modifier,
 ) {
     val nav = LocalNavigator.current
     Box(Modifier.fillMaxWidth()) {
@@ -1509,7 +1521,7 @@ private fun CollectionTopBar(
             )
             CollectionHeaderCapsule { ink ->
                 CollectionHeaderGlyph(PrismIcons.Share, tr(R.string.share), ink, onShare)
-                if (showMore) CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), ink, onMore)
+                if (showMore) CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), ink, moreModifier, onMore)
             }
         }
     }
@@ -1550,19 +1562,20 @@ private fun Header(type: CollectionType, page: CollectionPage, art: String?, cov
  * Under the title: the artists (each opens their page) or the playlist's owner, a line of facts
  * (release type and year, explicit, visibility), the library bookmark, and the description.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: String?, saved: Boolean?, onSaved: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val align = if (centred) TextAlign.Center else TextAlign.Start
     val nav = LocalNavigator.current
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = if (centred) 24.dp else 20.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         val privacyLabel = when (privacy) { "PRIVATE" -> tr(R.string.private_text); "UNLISTED" -> tr(R.string.unlisted); "PUBLIC" -> tr(R.string.public_text); else -> null }
         val linked = page.artists.filter { it.id != null }
         if (linked.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.Center) {
                 page.artistThumbnail?.let {
                     Artwork(it, Modifier.size(22.dp), CircleShape, size = 120, placeholderIcon = PrismIcons.Person)
                     Spacer(Modifier.width(6.dp))
@@ -1599,7 +1612,7 @@ private fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: Strin
             }
             Text(
                 (listOfNotNull(privacyLabel) + facts).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant, textAlign = align,
+                color = scheme.onSurfaceVariant, textAlign = align, maxLines = 3, overflow = TextOverflow.Ellipsis,
             )
         }
         if (saved != null) {
@@ -1627,6 +1640,7 @@ private fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: Strin
  * cards follow the songs' order by title, artist or age.
  */
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 private fun DownloadedCollections(visible: List<Song>, sort: SortMode, query: String, filtered: Boolean) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
@@ -1749,7 +1763,7 @@ private fun CoverSheet(key: String, title: String, songs: List<Song>, onDismiss:
         }
     }
     val covers = remember(songs) { songs.mapNotNull { it.thumbnail }.distinctBy { hiRes(it, 120) }.take(30) }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.prism.music.ui.components.PrismSheet(onDismiss = onDismiss) { _ ->
         Column(Modifier.padding(bottom = 28.dp)) {
             Text(tr(R.string.playlist_picture), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp))
             Spacer(Modifier.height(8.dp))
@@ -2016,6 +2030,7 @@ private fun sizeText(bytes: Long): String =
 
 /** Under the Downloads header: space used, saved lyrics, and anything still downloading. */
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 private fun DownloadsInfo(songs: List<Song>, ask: (String, () -> Unit) -> Unit) {
     val c = LocalContainer.current
     val scheme = MaterialTheme.colorScheme
@@ -2085,6 +2100,7 @@ fun downloadStateText(d: com.prism.music.download.DownloadInfo, waitingForNetwor
  * data, and failed ones can be tried again (they're also retried by themselves when the phone is back online).
  */
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun DownloadQueueStatus(unfinished: Collection<com.prism.music.download.DownloadInfo>) {
     val c = LocalContainer.current
     val scheme = MaterialTheme.colorScheme
@@ -2111,6 +2127,7 @@ fun DownloadQueueStatus(unfinished: Collection<com.prism.music.download.Download
  * before Prism kept the reason say so.
  */
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun FailedDownloadsSheet(onDismiss: () -> Unit) {
     val c = LocalContainer.current
     val scheme = MaterialTheme.colorScheme
@@ -2164,6 +2181,7 @@ private const val MAX_FAILED_ROWS = 60
 
 /** Downloads' ⋯ menu entries: lyrics and bulk deletes. */
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 private fun downloadsSheetItems(ask: (String, () -> Unit) -> Unit): List<SheetItem> {
     val c = LocalContainer.current
     val all by c.downloadState.collectAsState()

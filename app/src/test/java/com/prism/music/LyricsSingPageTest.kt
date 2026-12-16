@@ -329,7 +329,7 @@ class LyricsSingPageTest {
         assertFalse(has(tr(R.string.text_size)))
         // The lyrics font is here now.
         assertEquals(SettingsTags.ROW_PICK, row(tr(R.string.lyrics_font)).fetchSemanticsNode().config[SemanticsProperties.TestTag])
-        assertEquals(tr(R.string.app_font), valueOf(tr(R.string.lyrics_font)))
+        assertEquals(com.prism.music.ui.screens.settings.lsFontText(container.settings.officialDefaults().lyrics.font, container.settings.officialDefaults().lyrics.fontName), valueOf(tr(R.string.lyrics_font)))
     }
 
     /** Reddit (1.8.8): a switch for Sing's button on the lyrics, in Sing's group, on as it comes, its why behind the ⓘ. */

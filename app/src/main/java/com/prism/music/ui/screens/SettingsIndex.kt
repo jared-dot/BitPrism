@@ -3,6 +3,7 @@ package com.prism.music.ui.screens
 import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.data.innertube.SearchRank
+import com.prism.music.ui.screens.settings.SettingsMap
 import com.prism.music.ui.screens.settings.SettingsPageId
 import com.prism.music.ui.screens.settings.index
 import com.prism.music.ui.screens.settings.rootIndex
@@ -78,28 +79,8 @@ object SettingsIndex {
     private fun pageEntry(page: SettingsPageId) = SettingEntry(page, "", page.title, page.oldNames + " " + page.words)
 
     val entries: List<SettingEntry> by lazy {
-        val pages = SettingsPageId.entries.filter { it != SettingsPageId.LOOKS }
-        rootIndex.filter { it.page != SettingsPageId.LOOKS } + pages.map { pageEntry(it) } + pages.flatMap { page ->
-            when (page) {
-                SettingsPageId.TEXT_ICONS -> listOf(SettingEntry(page, "Text size", tr(R.string.app_text_size)))
-                SettingsPageId.THEME_COLORS -> listOf(
-                    SettingEntry(page, tr(R.string.tl_theme_and_motion), tr(R.string.theme)),
-                    SettingEntry(page, tr(R.string.tl_theme_and_motion), tr(R.string.reduce_motion)),
-                    SettingEntry(page, tr(R.string.accent), "Accent preset"),
-                    SettingEntry(page, tr(R.string.accent), tr(R.string.accent_color)),
-                    SettingEntry(page, "Accessibility", tr(R.string.text_contrast)),
-                    SettingEntry(page, tr(R.string.glass), "Glass tint"),
-                    SettingEntry(page, tr(R.string.glass), "Glass blur"),
-                    SettingEntry(page, "Menu glass", "Menu tint"),
-                    SettingEntry(page, "Menu glass", "Menu blur"))
-                SettingsPageId.TABS_MINI_PLAYER -> listOf(
-                    SettingEntry(page, tr(R.string.navigation_bar), "Adaptive compact navigation"),
-                    SettingEntry(page, tr(R.string.tabs), "Third navigation destination"),
-                    SettingEntry(page, tr(R.string.mini_player), tr(R.string.mini_player_buttons)),
-                    SettingEntry(page, tr(R.string.pages), tr(R.string.status_bar)))
-                else -> page.index
-            }
-        }
+        val pages = SettingsMap.groups.flatMap { it.second }
+        rootIndex.filter { it.page != SettingsPageId.LOOKS } + pages.map { pageEntry(it) } + pages.flatMap { it.index }
     }
 
     /**

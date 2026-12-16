@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">나를 위한 분위기</string>
+    <string name="bp_mood_energy_desc">계속 움직이게 하는 에너지 넘치는 곡.</string>
+    <string name="bp_mood_relax_desc">여유를 되찾게 하는 편안한 음악.</string>
+    <string name="bp_mood_blue_desc">슬픈 기분에 함께하는 노래.</string>
+    <string name="bp_mood_focus_desc">집중력을 유지해 주는 음악.</string>
+    <string name="bp_mood_love_desc">이 순간을 위한 로맨틱한 노래.</string>
+    <string name="bp_mood_good_desc">하루를 밝게 해 주는 경쾌한 노래.</string>
+    <string name="bp_mood_discover_desc">이 분위기에 맞는 음악을 찾아보세요.</string>
+</resources>

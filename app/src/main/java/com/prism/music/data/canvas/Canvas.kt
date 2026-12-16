@@ -64,7 +64,8 @@ private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/53
  * video covers, then a community index. Every answer is re-checked against the
  * track, because a wrong clip is worse than none; any failure is just "no canvas".
  */
-class CanvasRepository(private val http: OkHttpClient) {
+class CanvasRepository(private val http: OkHttpClient, artistMetadataFile: java.io.File? = null) {
+    internal val artistArtwork = ArtistArtworkSource(http, artistMetadataFile)
     /**
      * Songs whose animated cover you've switched off from the player ("Animated cover" in the ⋯ menu), and apart from
      * them (1.8.6) songs whose Canvas loop from the music video you've switched off ("Canvas"); set up by the app

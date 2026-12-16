@@ -102,11 +102,12 @@ fun TextIconsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = t
     val s = LocalAppSettings.current
     val prefs = LocalContainer.current.settings
     val d = prefs.officialDefaults()
-    SettingsPageScaffold("Accessibility", bottomPadding, showBack = showBack, onSearch = onSearch, find = find,
-        reset = PageReset(listOf("Restore default text size")) { prefs.setTextScale(d.textScale) }) {
-        group("Text size") {
+    SettingsPageScaffold(page.title, bottomPadding, showBack = showBack, onSearch = onSearch, find = find,
+        reset = PageReset(if (s.textScale == d.textScale) emptyList() else
+            listOf(resetLine(tr(R.string.app_text_size), percent(s.textScale), percent(d.textScale)))) { prefs.setTextScale(d.textScale) }) {
+        group(tr(R.string.text_size)) {
             SliderRow(tr(R.string.app_text_size), s.textScale, 0.85f..1.25f, ::percent, steps = 7,
-                info = tr(R.string.on_top_of_your_phone_s)) { prefs.setTextScale(it) }
+                info = tr(R.string.on_top_of_your_phone_s), changed = s.textScale != d.textScale) { prefs.setTextScale(it) }
         }
     }
 }
@@ -213,7 +214,7 @@ private fun FontRow(s: AppSettings, hasFile: Boolean, changed: Boolean) {
 }
 
 /** The root's line for Text & icons: the font, and the text size when it isn't the usual. */
-fun textIconsValue(s: AppSettings, dark: Boolean): String = SettingsSection.TEXT.summary(s, dark)
+fun textIconsValue(s: AppSettings, dark: Boolean): String = tr(R.string.app_text_size) + " · " + percent(s.textScale)
 
 /**
  * The look settings "Reset this page" puts back (the icon style, kept apart from the settings, goes back with them, and
@@ -221,18 +222,16 @@ fun textIconsValue(s: AppSettings, dark: Boolean): String = SettingsSection.TEXT
  * player's cover shape is Player's: they left with their rows.
  */
 val textIconsLookKeys: List<String> = listOf(
-    "font_choice", "text_scale", "type_classic", "type_weight", "type_spacing", "title_font",
+    "font_choice", "text_scale", 
     "corners", "corner_scale", "cover_shape_songs", "cover_shape_albums", "cover_shape_artists",
     "button_shape", "play_outlined", "controls_classic",
 )
 
 /** Old group titles → this page's group keys (a group's key is its title): the nine old groups are four now. */
 val textIconsOldGroups: Map<String, String> by lazy {
-    mapOf(
-        tr(R.string.type) to tr(R.string.text), tr(R.string.weight_and_spacing) to tr(R.string.text), tr(R.string.titles) to tr(R.string.text),
-        tr(R.string.app_icon) to tr(R.string.icons),
-        tr(R.string.shape) to tr(R.string.text_icons_shapes), tr(R.string.covers_shapes) to tr(R.string.text_icons_shapes),
-    )
+    listOf(R.string.text, R.string.type, R.string.weight_and_spacing, R.string.titles, R.string.icons,
+        R.string.shape, R.string.covers_shapes, R.string.text_icons_shapes, R.string.buttons)
+        .associate { tr(it) to tr(R.string.text_size) }
 }
 
 /**
@@ -240,37 +239,6 @@ val textIconsOldGroups: Map<String, String> by lazy {
  * words ("text size", "corners"); the old Rounded switch, part of Icon weight now, keeps a line that says so.
  */
 val textIconsIndex: List<SettingEntry> by lazy {
-    val text = tr(R.string.text)
-    val icons = tr(R.string.icons)
-    val shapes = tr(R.string.text_icons_shapes)
-    val buttons = tr(R.string.buttons)
-    val covers = tr(R.string.cover_shape_circle_squircle_flower_cookie) + " " + tr(R.string.covers_shapes)
-    listOf(
-        SettingEntry(page, text, tr(R.string.font), tr(R.string.typeface_custom_ttf_otf_outfit_prism)),
-        // In the font's sheet.
-        SettingEntry(page, text, tr(R.string.use_a_font_from_your_phone), tr(R.string.typeface_custom_ttf_otf_outfit_prism)),
-        SettingEntry(page, text, tr(R.string.installed_fonts), tr(R.string.installed_fonts_keywords)),
-        SettingEntry(page, text, tr(R.string.remove_your_font)),
-        SettingEntry(page, text, tr(R.string.app_text_size), tr(R.string.font_size_scale_bigger_smaller) + " " + tr(R.string.text_size)),
-        SettingEntry(page, text, tr(R.string.type), tr(R.string.classic_1_6_bold_headings_titles) + " " + tr(R.string.classic_type)),
-        SettingEntry(page, text, tr(R.string.weight), tr(R.string.bold_light_heavy_text_weight) + " " + tr(R.string.weight_and_spacing)),
-        SettingEntry(page, text, tr(R.string.letter_spacing), tr(R.string.tracking_wide_tight_letters)),
-        SettingEntry(page, text, tr(R.string.titles), tr(R.string.title_font_headings_different_font)),
-        SettingEntry(page, icons, tr(R.string.icon_style), tr(R.string.fill) + " " + tr(R.string.outline) + " " + tr(R.string.duotone) + " " + tr(R.string.filled)),
-        SettingEntry(page, icons, tr(R.string.pack), tr(R.string.icon_style_cupertino_apple)),
-        SettingEntry(page, icons, tr(R.string.icon_weight), tr(R.string.icon_thin_bold)),
-        // The old Rounded switch is part of Icon weight.
-        SettingEntry(page, icons, tr(R.string.rounded), tr(R.string.icon_corners), shown = tr(R.string.search_shown_as, tr(R.string.icon_weight), tr(R.string.rounded))),
-        SettingEntry(page, icons, tr(R.string.likes_as_stars), tr(R.string.heart_star_like_favourite_favorite_icon)),
-        SettingEntry(page, icons, tr(R.string.app_icon), tr(R.string.launcher_home_screen_icon_logo)),
-        SettingEntry(page, icons, tr(R.string.restart_prism_to_see_them)),
-        SettingEntry(page, shapes, tr(R.string.card_and_cover_corners), tr(R.string.rounded_square_shape_radius_slider) + " " + tr(R.string.corners)),
-        SettingEntry(page, shapes, tr(R.string.songs_covers), covers),
-        SettingEntry(page, shapes, tr(R.string.albums_covers), covers),
-        SettingEntry(page, shapes, tr(R.string.artists_pictures), covers),
-        SettingEntry(page, shapes, tr(R.string.square_video_covers), tr(R.string.video_thumbnail_crop_black_bars_letterbox)),
-        SettingEntry(page, buttons, tr(R.string.shape), tr(R.string.button_shape_pill_rounded_square) + " " + buttons),
-        SettingEntry(page, buttons, tr(R.string.play_on_album_and_playlist_pages), tr(R.string.play_button_outlined_filled)),
-        SettingEntry(page, buttons, tr(R.string.switches_sliders_and_buttons), tr(R.string.classic_controls_1_6_material_switch)),
-    )
+    listOf(SettingEntry(page, tr(R.string.text_size), tr(R.string.app_text_size),
+        tr(R.string.font_size_scale_bigger_smaller) + " " + tr(R.string.text_size)))
 }

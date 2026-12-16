@@ -428,7 +428,9 @@ private fun TitleRow(c: LockScreenContent, heart: Boolean) {
 @Composable
 private fun Heart(c: LockScreenContent, size: Dp) {
     Glyph(
-        if (c.liked) PrismIcons.HeartFilled else PrismIcons.Heart,
+        if (c.look == null) {
+            if (c.liked) PrismIcons.lockHeartFilled else PrismIcons.lockHeart
+        } else if (c.liked) PrismIcons.HeartFilled else PrismIcons.Heart,
         tr(if (c.liked) R.string.lock_screen_unlike else R.string.widget_like), size, 0.9f, LockTags.LIKE,
     ) { it.onLike() }
 }

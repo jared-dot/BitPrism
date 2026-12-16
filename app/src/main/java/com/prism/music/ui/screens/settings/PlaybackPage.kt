@@ -76,7 +76,10 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
     val fade: (Int) -> String = { if (it < 1) tr(R.string.off) else seconds(it) }
 
     // What differs from how Prism comes, for the rows' dots and for Reset this page (top to bottom, as the page).
-    val queueEndChanged = reset.add(tr(R.string.when_the_queue_ends), queueEnd, SoundChoices.queueEnd(d), { it.label }) { SoundChoices.setQueueEnd(prefs, it) }
+    val queueEndChanged = reset.add(
+        tr(R.string.when_the_queue_ends), queueEnd to s.autoplaySource, SoundChoices.queueEnd(d) to d.autoplaySource,
+        { (choice, source) -> if (choice == QueueEnd.STOP) "${choice.label} · ${source.label}" else choice.label },
+    ) { prefs.setAutoplayPolicy(d.autoplay, d.autoplaySource) }
     val ownInMixChanged = reset.add(tr(R.string.own_in_mix), s.behavior.ownInMix, d.behavior.ownInMix, { it.label }) { prefs.setOwnInMix(it) }
     val noRepeatsChanged = reset.add(tr(R.string.no_repeats_title), s.behavior.autoplayNoRepeats, d.behavior.autoplayNoRepeats, onOff) { prefs.setAutoplayNoRepeats(it) }
     val longestChanged = reset.add(tr(R.string.longest_song_for_autoplay), s.behavior.autoplayMaxMinutes, d.behavior.autoplayMaxMinutes, minutes) { prefs.setAutoplayMaxMinutes(it) }
@@ -219,6 +222,9 @@ fun PlaybackPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = tr
                 }
             }
         }
+        group(tr(R.string.bp_neural_group)) {
+            NeuralMixRows()
+        }
         group(tr(R.string.stopping_and_pausing)) {
             SliderRow(
                 tr(R.string.sleep_timer_fades_out), s.sound.sleepFadeSeconds.toFloat(), 0f..60f, { fade(it.roundToInt()) }, steps = 11,
@@ -332,6 +338,7 @@ val playbackIndex: List<SettingEntry> by lazy {
     val next = tr(R.string.what_plays_next)
     val shuffle = tr(R.string.playback_queue_and_shuffle)
     val between = tr(R.string.playback_song_to_song)
+    val stems = tr(R.string.bp_neural_group)
     val stopping = tr(R.string.stopping_and_pausing)
     with(SettingNeeds) {
         listOf(
@@ -362,6 +369,12 @@ val playbackIndex: List<SettingEntry> by lazy {
             SettingEntry(page, between, tr(R.string.match_tempo_and_beats_dj_style), tr(R.string.bpm_beatmatch), needs = crossfade),
             SettingEntry(page, between, tr(R.string.keep_an_album_s_songs_whole), tr(R.string.keep_albums_keywords), needs = crossfade),
             SettingEntry(page, between, tr(R.string.how_they_cross), tr(R.string.curve_equal_power_linear_s_curve)),
+            SettingEntry(page, stems, stems),
+            SettingEntry(page, stems, tr(R.string.bp_neural_mode), tr(R.string.bp_neural_detail)),
+            SettingEntry(page, stems, tr(R.string.bp_neural_install_two)),
+            SettingEntry(page, stems, tr(R.string.bp_neural_install_four)),
+            SettingEntry(page, stems, tr(R.string.bp_remove_four)),
+            SettingEntry(page, stems, tr(R.string.cancel), tr(R.string.bp_neural_mode)),
             SettingEntry(page, stopping, stopping),
             SettingEntry(page, stopping, tr(R.string.sleep_timer_fades_out), tr(R.string.sleep_fade_out_bedtime)),
             SettingEntry(page, stopping, tr(R.string.fade_on_pause_and_play), tr(R.string.pause_fade_gentle_soft)),

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
@@ -177,7 +178,6 @@ class SettingsKitAdoptionTest {
         val own = mapOf(
             "DownloadsDataPage.kt" to "Keep playlists downloaded: a searchable list of playlists with their checks, not rows",
             "TextIconsParts.kt" to "the font's sheet: the font cards and three rows under them, and it closes before opening a file or the installed fonts",
-            "ThemeColorsPage.kt" to "Your own colors: the light's colour stops to edit and reorder, not rows",
             "PlayerParts.kt" to "UntitledSheet: RowsSheet without its title, for the buttons editor that heads itself",
         )
         val dir = File("src/main/java/com/prism/music/ui/screens/settings")
@@ -196,6 +196,7 @@ class SettingsKitAdoptionTest {
     /** Opens [row]'s sheet on [page] (dark, a 360 dp phone) and saves it to `build/settings-pages/kit-adopt/<name>.png`. */
     private fun drawSheet(page: SettingsPageId, row: String, name: String) {
         show(page) { it.copy(themeMode = ThemeMode.DARK) }
+        compose.onNodeWithTag(SettingsTags.PAGE_LIST).performScrollToNode(rowIs(row))
         compose.onNode(rowIs(row)).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(SettingsTags.SHEET)).fetchSemanticsNodes().size == 1 }
         compose.waitForIdle()

@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
+import androidx.compose.ui.unit.IntRect
 import com.prism.music.ui.collectionArtworkMotion
 import com.prism.music.ui.components.supportingCard
 
@@ -76,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.lifecycle.compose.currentStateAsState
 import com.prism.music.data.ArtistOpened
 import com.prism.music.data.FavoriteArtist
 import com.prism.music.data.ShareLinks
@@ -183,7 +187,8 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
     val c = LocalContainer.current
     val fromYouTube = opened.page
     // The listener's own photo of the artist (1.7.6), everywhere on the page, when they've picked one.
-    val page = c.covers.custom(c.covers.artistKey(fromYouTube.id))?.let { fromYouTube.copy(thumbnail = it) } ?: fromYouTube
+    val customArtwork = c.covers.custom(c.covers.artistKey(fromYouTube.id))
+    val page = customArtwork?.let { fromYouTube.copy(thumbnail = it) } ?: fromYouTube
     val nav = LocalNavigator.current
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -206,13 +211,29 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
     // An uploaded artist's page (#332) has no mixes, shuffles or links of YouTube's: what plays is what it lists.
     val uploads = com.prism.music.data.innertube.Parser.isUploadArtist(page.id)
     val list = rememberLazyListState()
-    val palette = androidx.compose.runtime.key(page.id, page.thumbnail) { rememberArtPalette(page.thumbnail) }
+    val artistSettings = com.prism.music.ui.theme.LocalAppSettings.current
+    val metered by c.network.metered.collectAsState()
+    val motionPrefs = artistSettings.behavior.canvas
+    val dataAllowed = !offline && (!metered || (!artistSettings.dataSaver && motionPrefs.onCellular))
+    val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val hiddenByPlayer = com.prism.music.ui.components.LocalHiddenByPlayer.current
+    val activePage = lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && !hiddenByPlayer()
+    val apple by androidx.compose.runtime.key(page.id, customArtwork, dataAllowed) {
+        produceState<com.prism.music.data.canvas.ArtistArtwork?>(null, page.id, activePage, dataAllowed, uploads, opened.fromPhone) {
+            if (activePage && dataAllowed && !uploads && !opened.fromPhone && customArtwork == null)
+                value = c.canvas.artistArtwork.find(fromYouTube)
+        }
+    }
+    // Keep Prism's original (including user-selected) photo and palette as the static
+    // fallback. Apple supplies motion/wordmark only; it does not replace Prism's colors.
+    val heroUrl = page.thumbnail
+    val palette = androidx.compose.runtime.key(page.id, heroUrl) { rememberArtPalette(heroUrl) }
     val viewport = com.prism.music.ui.theme.LocalCollectionViewport.current
     val actualWindow = com.prism.music.ui.theme.LocalWindowLayout.current
     val tabletChrome = com.prism.music.ui.theme.LocalTabletBrowsingChrome.current
     val cinematic = tabletChrome != null && viewport?.large == true
     val cinematicRatio = if (cinematic && viewport != null) com.prism.music.ui.theme.AdaptivePlayerPolicy.cinematicHeight(viewport.widthDp, viewport.heightDp) / viewport.widthDp.coerceAtLeast(1f) else null
-    val transition = rememberPrismaArtistArt(page.thumbnail, cinematicRatio ?: viewport?.artRatio(ArtistTransitionGeometry.ARTIST_HEIGHT_RATIO) ?: ArtistTransitionGeometry.ARTIST_HEIGHT_RATIO, viewport?.large == true)
+    val transition = rememberPrismaArtistArt(heroUrl, cinematicRatio ?: viewport?.artRatio(ArtistTransitionGeometry.ARTIST_HEIGHT_RATIO) ?: ArtistTransitionGeometry.ARTIST_HEIGHT_RATIO, viewport?.large == true)
     val dark = LocalIsDark.current
 
     // The name's typeface depends on the artist's genre; it's written on once that's known (cached after the first visit).
@@ -348,21 +369,27 @@ private fun ArtistContent(opened: ArtistOpened, bottomPadding: Dp) {
     val ownColors by c.artistPrefs.colors.collectAsState()
     val ownColor = ownColors[page.id]?.let { Color(it) }
 
-    val pageBackground = com.prism.music.ui.components.rememberCollectionBackground(palette, dark)
-    val topDark = transition?.darkTop ?: (palette?.dominant?.let { com.prism.music.ui.components.collectionInk(it) == Color.White } ?: dark)
+    val motionAllowed = activePage && dataAllowed && motionPrefs.enabled && motionPrefs.covers && !artistSettings.reduceMotion &&
+        !artistSettings.performancePauses(com.prism.music.data.prefs.PerformancePart.CANVAS)
+    val heroVisible by remember(list, heroPx) { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < heroPx * .88f } }
+    val artistMotion = apple?.video?.takeIf { motionAllowed && heroVisible }
+    val artworkPalette = palette
+    val pageBackground = com.prism.music.ui.components.rememberCollectionBackground(artworkPalette, dark)
+    val topDark = transition?.darkTop ?: (artworkPalette?.dominant?.let { com.prism.music.ui.components.collectionInk(it) == Color.White } ?: dark)
     val headerHaze = dev.chrisbanes.haze.rememberHazeState()
     val appearance = com.prism.music.ui.theme.LocalAppSettings.current
-    val sampleHeader = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, appearance.liquidGlass, appearance.frostedGlass)
+    val sampleHeader = com.prism.music.ui.theme.glassSamplesThePage(appearance, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
     val featured = latestRelease(sections)?.takeIf { !offline || it.id in reachable }
     val splitFeatured = viewport?.large == true && pageWidth >= (if (cinematic) 700.dp else 720.dp) && featured != null && sections.topSongs != null
-    com.prism.music.ui.components.CollectionColors(palette, pageBackground, override = ownColor) {
+    com.prism.music.ui.components.CollectionColors(artworkPalette, pageBackground, override = ownColor) {
         Box(Modifier.fillMaxSize().onSizeChanged { with(density) { pageHeight = it.height.toDp(); measuredPageWidth = it.width.toDp() } }) {
             Box(Modifier.fillMaxSize().background(pageBackground))
             LazyColumn(state = list, modifier = Modifier.fillMaxSize().then(if (sampleHeader) Modifier.hazeSource(headerHaze).background(pageBackground) else Modifier), contentPadding = PaddingValues(bottom = bottomPadding + 32.dp)) {
                 item("hero") {
                     Hero(
                         page, type, typeReady, heroHeight, transition, pageBackground, minTitleTop = statusTop + 68.dp, cinematic = cinematic,
-                        scrollProgress = scrollProgress,
+                        scrollProgress = scrollProgress, artworkUrl = heroUrl, motionUrl = artistMotion,
+                        logo = apple?.logo?.takeIf { signatures[page.id] == null }, logoAspect = apple?.logoAspect ?: 1f,
                         favorite = favorite,
                         onInfo = { showInfo = true },
                         onPlay = playTop,
@@ -493,22 +520,35 @@ private fun Hero(
     transition: PrismaArtistArt?, pageBackground: Color, minTitleTop: Dp,
     favorite: Boolean, onInfo: () -> Unit, onPlay: () -> Unit, onShuffle: () -> Unit, onFavorite: () -> Unit,
     onSignature: () -> Unit, featured: @Composable () -> Unit, scrollProgress: () -> Float,
-    cinematic: Boolean = false,
+    cinematic: Boolean = false, artworkUrl: String? = page.thumbnail, motionUrl: String? = null,
+    logo: String? = null, logoAspect: Float = 1f, onArtworkError: () -> Unit = {},
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     var titleHeight by remember(page.id) { mutableStateOf(64.dp) }
     val dark = LocalIsDark.current
     val controlHaze = dev.chrisbanes.haze.rememberHazeState()
     val appearance = com.prism.music.ui.theme.LocalAppSettings.current
-    val sampleControls = com.prism.music.ui.theme.glassSamplesThePage(android.os.Build.VERSION.SDK_INT, appearance.liquidGlass, appearance.frostedGlass)
+    val sampleControls = com.prism.music.ui.theme.glassSamplesThePage(appearance, com.prism.music.ui.components.LocalHiddenByPlayer.current.invoke())
     Box(Modifier.fillMaxWidth()) {
-        CollectionArtwork(transition, page.thumbnail, height, pageBackground, Modifier.matchParentSize().then(if (sampleControls) Modifier.hazeSource(controlHaze).background(pageBackground) else Modifier), scrollProgress = scrollProgress)
+        CollectionArtwork(transition, artworkUrl, height, pageBackground, Modifier.matchParentSize().then(if (sampleControls) Modifier.hazeSource(controlHaze).background(pageBackground) else Modifier), scrollProgress = scrollProgress,
+            motionUrl = motionUrl, onArtworkError = onArtworkError)
         androidx.compose.runtime.CompositionLocalProvider(LocalCollectionControlHaze provides controlHaze.takeIf { sampleControls }) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height((if (cinematic) (height.value * .82f - titleHeight.value / 2f).coerceAtLeast(minTitleTop.value) else ArtistTransitionGeometry.titleTop(height.value, titleHeight.value, minTitleTop.value)).dp))
-            ArtistSignature(page.name, type, typeReady,
-                Modifier.fillMaxWidth().collectionForegroundMotion().padding(horizontal = 22.dp).onSizeChanged { with(density) { titleHeight = it.height.toDp() } },
-                onLongPress = onSignature)
+            val titleModifier = Modifier.fillMaxWidth().collectionForegroundMotion().padding(horizontal = 22.dp)
+                .onSizeChanged { with(density) { titleHeight = it.height.toDp() } }
+            var logoReady by remember(logo) { mutableStateOf(false) }
+            var logoFailed by remember(logo) { mutableStateOf(false) }
+            if (logo != null && !logoFailed) {
+                Box(titleModifier, contentAlignment = Alignment.Center) {
+                    if (!logoReady) ArtistSignature(page.name, type, typeReady, onLongPress = onSignature)
+                    AsyncImage(logo, if (logoReady) page.name else null, contentScale = ContentScale.Fit,
+                        onSuccess = { logoReady = true }, onError = { logoFailed = true },
+                        modifier = Modifier.fillMaxWidth(.78f).heightIn(max = 100.dp).aspectRatio(logoAspect.coerceIn(.5f, 8f))
+                            .alpha(if (logoReady) 1f else 0f)
+                            .combinedClickable(onClick = {}, onLongClick = onSignature))
+                }
+            } else ArtistSignature(page.name, type, typeReady, titleModifier, onLongPress = onSignature)
             page.subscribers?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center, modifier = Modifier.collectionForegroundMotion().padding(top = 4.dp)) }
             Spacer(Modifier.height(14.dp))
@@ -569,6 +609,8 @@ internal fun ArtistTopBar(
     // Shared with the solid pages' asks: Home's solid page closing after this one came in leaves these icons be.
     com.prism.music.ui.theme.StatusBarIcons(lightBar = !lightIcons)
     var menu by remember { mutableStateOf(false) }
+    val headerMenuAnchor = remember { TrackMenuAnchor() }
+    var openedMenuAnchor by remember { mutableStateOf<IntRect?>(null) }
     val c = com.prism.music.ui.theme.LocalContainer.current
     // A photo of your own for the artist (1.7.6), on their page and in Library. The picker lives here, not in the ⋯
     // menu: the menu closes as the gallery opens, and a picker inside it was gone when the photo came back (#615).
@@ -582,7 +624,8 @@ internal fun ArtistTopBar(
         }
     }
     if (com.prism.music.ui.theme.LocalTabletBrowsingChrome.current != null) {
-        CollectionTabletHeaderActions(modifier, onBack = { nav.back() }, onShare = onShare.takeIf { shareable }, onMore = { menu = true })
+        CollectionTabletHeaderActions(modifier, onBack = { nav.back() }, onShare = onShare.takeIf { shareable }, onMore = { openedMenuAnchor = headerMenuAnchor.button; menu = true },
+            moreModifier = Modifier.captureMenuBounds { headerMenuAnchor.button = it })
     } else Box(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().statusBarsPadding().height(60.dp)) {
             Text(
@@ -593,7 +636,7 @@ internal fun ArtistTopBar(
             Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) {
                 CollectionHeaderCapsule { ink ->
                     if (shareable) CollectionHeaderGlyph(PrismIcons.Share, tr(R.string.share_artist), ink, onShare)
-                    CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), ink) { menu = true }
+                    CollectionHeaderGlyph(PrismIcons.More, tr(R.string.more), ink, Modifier.captureMenuBounds { headerMenuAnchor.button = it }) { openedMenuAnchor = headerMenuAnchor.button; menu = true }
                 }
 
             }
@@ -616,7 +659,7 @@ internal fun ArtistTopBar(
                 c.exclusions.setArtist(com.prism.music.data.foryou.Excluded(page.id, page.name, page.thumbnail), !out)
             })
         }
-        com.prism.music.ui.components.ActionSheet(page.thumbnail, { menu = false }) { close ->
+        com.prism.music.ui.components.ActionSheet(page.thumbnail, { menu = false }, floating = true, anchor = openedMenuAnchor) { close ->
             com.prism.music.ui.components.ActionHeader(page.thumbnail, page.name, page.subscribers, shape = LocalUi.current.artistArt, placeholderIcon = PrismIcons.Person)
             com.prism.music.ui.components.ActionGroup(null, actions) { action -> close(action.onClick) }
         }
@@ -707,6 +750,7 @@ private fun TopSongsGrid(songs: List<Song>, title: String, ready: Set<String>? =
     val columns = remember(songs, perColumn) { songs.chunked(perColumn) }
     val state = rememberLazyListState()
     var menuFor by remember { mutableStateOf<Song?>(null) }
+    var openedSongAnchor by remember { mutableStateOf<IntRect?>(null) }
     androidx.compose.foundation.layout.BoxWithConstraints {
     // A column nearly the page's width, the next peeking in; on a wide window several fit side by side.
     val width = if (large) com.prism.music.ui.theme.ShelfDensityPolicy.shelf((maxWidth - inset * 2).value,
@@ -724,8 +768,9 @@ private fun TopSongsGrid(songs: List<Song>, title: String, ready: Set<String>? =
                     val index = col * perColumn + i
                     // Offline: only what's on the phone plays, and only that goes in the queue; the rest is dimmed.
                     val out = ready != null && s.id !in ready
+                    val anchor = remember(s.id) { TrackMenuAnchor() }
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(if (out) Modifier.alpha(0.4f) else Modifier)
+                        Modifier.fillMaxWidth().captureMenuBounds { anchor.row = it }.clip(RoundedCornerShape(8.dp)).then(if (out) Modifier.alpha(0.4f) else Modifier)
                             .combinedClickable(
                                 onClick = {
                                     if (ready == null) c.player.playTapped(songs, index, QueueSource(QueueKind.OTHER, title))
@@ -733,7 +778,7 @@ private fun TopSongsGrid(songs: List<Song>, title: String, ready: Set<String>? =
                                     else songs.filter { it.id in ready }.let { q -> c.player.playTapped(q, q.indexOfFirst { it.id == s.id }.coerceAtLeast(0), QueueSource(QueueKind.OTHER, title)) }
                                 },
                                 // Held, a top song offers the same menu as a song anywhere else.
-                                onLongClick = { menuFor = s },
+                                onLongClick = { openedSongAnchor = anchor.row; menuFor = s },
                             )
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -750,7 +795,7 @@ private fun TopSongsGrid(songs: List<Song>, title: String, ready: Set<String>? =
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        IconButton(onClick = { menuFor = s }, Modifier.size(36.dp)) {
+                        IconButton(onClick = { openedSongAnchor = anchor.button; menuFor = s }, Modifier.size(36.dp).captureMenuBounds { anchor.button = it }) {
                             Icon(PrismIcons.More, tr(R.string.more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -760,38 +805,42 @@ private fun TopSongsGrid(songs: List<Song>, title: String, ready: Set<String>? =
         }
     }
     }
-    menuFor?.let { s -> SongActionsSheet(s) { menuFor = null } }
+    menuFor?.let { s -> SongActionsSheet(s, anchor = openedSongAnchor) { menuFor = null } }
 }
 
 /** A row of Apple-style cards: artwork, then a title and a quiet second line (the year for releases). */
 @Composable
 private fun CardRow(items: List<BrowseItem>, width: Dp, aspect: Float = 1f, round: Boolean = false, open: (BrowseItem) -> Unit, dim: (BrowseItem) -> Boolean = { false }) {
     val ui = LocalUi.current
-    val menu = rememberPlayMenu()
+    val menuAnchor = remember { TrackMenuAnchor() }
+    val menu = rememberPlayMenu { menuAnchor.row }
     val tablet = com.prism.music.ui.theme.LocalTabletBrowsingChrome.current != null
-    val inset = com.prism.music.ui.theme.tabletContentInset(20.dp)
+    val inset = com.prism.music.ui.theme.tabletContentInset(16.dp)
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val distinct = items.distinctBy { it.id + it.title }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val kind = if (round) com.prism.music.ui.theme.ShelfDensityPolicy.Kind.ARTIST else if (aspect > 1f) com.prism.music.ui.theme.ShelfDensityPolicy.Kind.WIDE else com.prism.music.ui.theme.ShelfDensityPolicy.Kind.SQUARE
-    val cardWidth = if (tablet) com.prism.music.ui.theme.ShelfDensityPolicy.shelf((maxWidth - inset * 2).value, kind, distinct.size, fontScale).width.dp else width
-    LazyRow(contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(if (tablet) 12.dp else 14.dp)) {
+    val cardWidth = if (tablet) com.prism.music.ui.theme.ShelfDensityPolicy.shelf((maxWidth - inset * 2).value, kind, distinct.size, fontScale).width.dp else if (aspect == 1f) com.prism.music.ui.components.ReferencePageLayout.shelfWidth(width.value).dp else width
+    LazyRow(contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(distinct, key = { it.id + it.title }) { item ->
             val origin = com.prism.music.ui.rememberArtworkOrigin(item) { open(item) }
+            val anchor = remember(item.id) { TrackMenuAnchor() }
             Column(
-                Modifier.width(cardWidth).clip(ui.shape(10.dp)).then(if (dim(item)) Modifier.alpha(0.4f) else Modifier)
-                    .combinedClickable(onClick = origin.open, onLongClick = item.playable()?.let { p -> { menu(p) } }),
+                Modifier.width(cardWidth).captureMenuBounds { anchor.row = it }.clip(ui.shape(10.dp)).then(if (dim(item)) Modifier.alpha(0.4f) else Modifier)
+                    .combinedClickable(onClick = origin.open, onLongClick = item.playable()?.let { p -> { menuAnchor.row = anchor.row; menu(p) } }),
                 horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start,
             ) {
+                Box(Modifier.fillMaxWidth().aspectRatio(aspect)) {
                 Artwork(
-                    LocalContainer.current.covers.art(item), Modifier.fillMaxWidth().aspectRatio(aspect).collectionArtworkMotion(sourceToken = origin.token),
+                    LocalContainer.current.covers.art(item), Modifier.matchParentSize().collectionArtworkMotion(sourceToken = origin.token),
                     if (round) ui.artistArt else ui.albumArt,
                     size = if (aspect > 1f) 720 else 544,
                     placeholderIcon = if (item is ArtistItem) PrismIcons.Person else PrismIcons.Play,
                 )
-                Spacer(Modifier.height(6.dp))
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                    item.title, style = MaterialTheme.typography.titleMedium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = if (round) TextAlign.Center else TextAlign.Start,
                 )
                 val second = when (item) {
@@ -802,7 +851,7 @@ private fun CardRow(items: List<BrowseItem>, width: Dp, aspect: Float = 1f, roun
                     else -> com.prism.music.data.model.shownKinds(item.subtitle)
                 }
                 if (second.isNotBlank()) Text(
-                    second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    second, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -1123,26 +1172,29 @@ private fun androidx.compose.foundation.lazy.LazyListScope.cardGrid(shelf: Shelf
 private fun ReleaseCard(item: BrowseItem, modifier: Modifier, open: (BrowseItem) -> Unit, showArtist: Boolean = false) {
     val origin = com.prism.music.ui.rememberArtworkOrigin(item) { open(item) }
     val ui = LocalUi.current
-    val menu = rememberPlayMenu()
+    val anchor = remember(item.id) { TrackMenuAnchor() }
+    val menu = rememberPlayMenu { anchor.row }
     Column(
-        modifier.clip(ui.shape(10.dp))
+        modifier.captureMenuBounds { anchor.row = it }.clip(ui.shape(10.dp))
             .combinedClickable(onClick = origin.open, onLongClick = item.playable()?.let { p -> { menu(p) } }),
     ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
         Artwork(
-            LocalContainer.current.covers.art(item), Modifier.fillMaxWidth().aspectRatio(1f).collectionArtworkMotion(sourceToken = origin.token), ui.albumArt,
+            LocalContainer.current.covers.art(item), Modifier.matchParentSize().collectionArtworkMotion(sourceToken = origin.token), ui.albumArt,
             size = 720, placeholderIcon = PrismIcons.Play,
         )
-        Spacer(Modifier.height(8.dp))
+        }
+        Spacer(Modifier.height(10.dp))
         Text(
-            item.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            item.title, style = MaterialTheme.typography.titleMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         // "Single • 2024" reads as "2024 · Single"; plain albums just show the year.
         val kind = item.subtitle.split(" • ").firstOrNull { it in setOf("Album", "Single", "EP") }?.let { com.prism.music.data.model.kindName(it) }
         val year = yearOf(item).takeIf { it > 0 }?.toString()
         Text(
             (if (showArtist) listOfNotNull(kind, releaseArtist(item), year) else listOfNotNull(year, kind)).joinToString(" · ").ifBlank { item.subtitle },
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 4.dp),
         )
     }

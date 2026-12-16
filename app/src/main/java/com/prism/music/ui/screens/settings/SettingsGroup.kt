@@ -77,7 +77,7 @@ fun SettingsGroup(
     content: @Composable () -> Unit,
 ) {
     val ui = LocalUi.current
-    val shape = ui.shape(20.dp)
+    val shape = ui.shape(14.dp)
     val scheme = MaterialTheme.colorScheme
     var open by rememberSaveable(title, "settings-group") { mutableStateOf(false) }
     val glow = remember { Animatable(0f) }
@@ -87,8 +87,8 @@ fun SettingsGroup(
         if (ui.reduceMotion) glow.snapTo(0f) else glow.animateTo(0f, tween(800))
     }
     Column(modifier.fillMaxWidth().testTag(SettingsTags.GROUP)) {
-        if (!title.isNullOrBlank()) Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = if (info != null) 1.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+        if (!title.isNullOrBlank()) Row(Modifier.padding(start = 16.dp, end = 8.dp, bottom = if (info != null) 2.dp else 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f, fill = false).semantics { heading() }, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
             if (info != null) InfoMark(open, title) { open = !open }
         }
         Column(

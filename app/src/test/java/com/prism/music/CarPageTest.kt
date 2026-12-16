@@ -60,18 +60,18 @@ class CarPageTest : ListeningPageHarness(SettingsPageId.CAR) {
         assertBudgets("defaults")
         // The ledger's five: Lyrics in the car, Style, Long lines, Covers in a grid, Buttons in the car.
         assertEquals(listOf(auto, bluetoothCar), groupTitles())
-        assertEquals(listOf(5, 1), groupSizes())
+        assertEquals(listOf(6, 1), groupSizes())
         assertEquals(0, changedRows())
         assertTrue(groupTitles().none { it == SettingsPageId.CAR.title })
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(lyrics))
         assertEquals(SettingsTags.ROW_PICK, typeOf(style))
-        assertEquals(CarLyricsStyle.TEXT.label, valueOf(style))
+        assertEquals(CarLyricsStyle.KARAOKE.label, valueOf(style))
         assertEquals(SettingsTags.ROW_CHOICE, typeOf(longLines))
         assertEquals(CarLyricsLines.ONE_LINE.label, valueOf(longLines))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(grid))
         assertEquals(SettingsTags.ROW_LINK, typeOf(carButtons))
-        // With "Title only" there is no song title to keep.
-        assertFalse(hasRow(keepTitle))
+        // The default karaoke card keeps the title; wrapping is disabled until that is changed.
+        assertTrue(hasRow(keepTitle))
         // What the old page also held is other pages' now: the Connections list, Sharing, and "On this phone too".
         for (id in listOf(R.string.connections, R.string.sharing_and_links, R.string.on_this_phone_too, R.string.speakers_tvs_browser, R.string.discord)) {
             assertFalse(t(id), hasRow(t(id)) || t(id) in groupTitles())
@@ -83,22 +83,27 @@ class CarPageTest : ListeningPageHarness(SettingsPageId.CAR) {
     /** Principle 8: every stored setting the ledger gives Car has its control here, and the control stores it. */
     @Test fun everyStoredSettingHasItsControl() {
         show()
-        val d = AppSettings()
+        val d = container.settings.officialDefaults()
 
         // car_lyrics_style: in its pick sheet, one card a style.
         tap(style)
         assertEquals(CarLyricsStyle.entries.size, compose.onAllNodes(hasTestTag(SettingsTags.SHEET_OPTION)).fetchSemanticsNodes().size)
         swipeSheetAway()
         assertEquals("a sheet swiped away changes nothing", d.carLyricsStyle, stored.carLyricsStyle)
-        pick(style, CarLyricsStyle.KARAOKE.label)
-        until("car_lyrics_style") { it.carLyricsStyle == CarLyricsStyle.KARAOKE }
-        assertEquals(CarLyricsStyle.KARAOKE.label, valueOf(style))
+        pick(style, CarLyricsStyle.LINES.label)
+        until("car_lyrics_style") { it.carLyricsStyle == CarLyricsStyle.LINES }
+        assertEquals(CarLyricsStyle.LINES.label, valueOf(style))
+        // Enable wrapping by first turning off the kept title.
+        tap(keepTitle)
+        until("title not kept") { !it.carLyricsKeepTitle }
         // car_lyrics_lines (new in 1.8.4)
         choose(longLines, CarLyricsLines.WRAP_TWO.label)
         until("car_lyrics_lines") { it.behavior.carLyricsLines == CarLyricsLines.WRAP_TWO }
         // car_lyrics_keep_title: with a lyric card on the cover.
         tap(keepTitle)
         until("car_lyrics_keep_title") { it.carLyricsKeepTitle }
+        tap(keepTitle)
+        until("title changed for reset") { !it.carLyricsKeepTitle }
         // auto_grid
         tap(grid)
         until("auto_grid") { it.autoGrid != d.autoGrid }
@@ -111,7 +116,7 @@ class CarPageTest : ListeningPageHarness(SettingsPageId.CAR) {
         assertEquals(auto, SettingsPageId.CAR.value(stored))
         tap(lyrics)
         until("car_lyrics on") { it.carLyrics }
-        assertTrue(SettingsPageId.CAR.value(stored), CarLyricsStyle.KARAOKE.label in SettingsPageId.CAR.value(stored))
+        assertTrue(SettingsPageId.CAR.value(stored), CarLyricsStyle.LINES.label in SettingsPageId.CAR.value(stored))
         tap(lyrics)
         until("car_lyrics off") { !it.carLyrics }
 
@@ -124,7 +129,7 @@ class CarPageTest : ListeningPageHarness(SettingsPageId.CAR) {
                 it.behavior.carLyricsLines == d.behavior.carLyricsLines && it.autoGrid == d.autoGrid
         }
         assertEquals(0, changedRows())
-        assertEquals(listOf(5, 1), groupSizes())
+        assertEquals(listOf(6, 1), groupSizes())
     }
 
     /**
@@ -132,8 +137,10 @@ class CarPageTest : ListeningPageHarness(SettingsPageId.CAR) {
      * "Lyrics in the notification" on (they were nested under "Lyrics in the car").
      */
     @Test fun theLyricRowsShowWithOnlyTheNotificationSwitchOn() {
+        container.settings.setCarLyricsStyle(CarLyricsStyle.TEXT)
+        container.settings.setCarLyricsKeepTitle(false)
         container.settings.setCarLyrics(false)
-        until("car lyrics off") { !it.carLyrics }
+        until("car lyrics off") { !it.carLyrics && it.carLyricsStyle == CarLyricsStyle.TEXT && !it.carLyricsKeepTitle }
         show()
         assertFalse(hasRow(style) || hasRow(keepTitle) || hasRow(longLines))
         container.settings.setCarLyricsOnPhone(true)
@@ -164,6 +171,8 @@ class CarPageTest : ListeningPageHarness(SettingsPageId.CAR) {
 
     /** PR #400: "Long lines" is new, One line as Prism was, and greyed while the song's own title is kept. */
     @Test fun longLinesIsNewAndRestsWhileTheTitleIsKept() {
+        container.settings.setCarLyricsStyle(CarLyricsStyle.TEXT)
+        until("title only") { it.carLyricsStyle == CarLyricsStyle.TEXT }
         show()
         assertEquals("Long lines", longLines)
         assertEquals(CarLyricsLines.ONE_LINE, stored.behavior.carLyricsLines)
@@ -250,7 +259,7 @@ class CarPageTest : ListeningPageHarness(SettingsPageId.CAR) {
         assertEquals(SettingsTags.ROW_LINK, typeOf(mark))
         assertEquals(t(R.string.car_mark_none), valueOf(mark))
         assertFalse("nothing to forget yet", hasRow(forget))
-        assertEquals(listOf(5, 2), groupSizes())
+        assertEquals(listOf(6, 2), groupSizes())
         // The test's phone plays through no Bluetooth device: it says so and marks nothing.
         tap(mark)
         compose.waitForIdle()
@@ -262,7 +271,7 @@ class CarPageTest : ListeningPageHarness(SettingsPageId.CAR) {
         compose.waitForIdle()
         assertEquals(tr(R.string.car_marked, "My Car"), valueOf(mark))
         assertTrue(hasRow(forget))
-        assertEquals(listOf(5, 3), groupSizes())
+        assertEquals(listOf(6, 3), groupSizes())
         assertBudgets("a car marked")
         tap(forget)
         until("forgotten") { it.behavior.carDeviceKey.isEmpty() && it.behavior.carDeviceName.isEmpty() }

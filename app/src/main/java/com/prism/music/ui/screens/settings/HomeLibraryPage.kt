@@ -89,7 +89,7 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
     val onOff: (Boolean) -> String = { ListeningResets.onOff(it) }
 
     // What differs from how Prism comes, for the rows' dots and for Reset this page (top to bottom, as the page).
-    val headerChanged = reset.add("Home header", s.home.header, d.home.header, { it.label }) { prefs.setHomeHeader(it) }
+    val headerChanged = reset.add(tr(R.string.home_header), s.home.header, d.home.header, { it.label }) { prefs.setHomeHeader(it) }
     val continueChanged = reset.add(tr(R.string.continue_line), s.home.continueLine, d.home.continueLine, onOff) { prefs.setHomeContinue(it) }
     val recentChanged = reset.add(tr(R.string.recently_played_shows), s.behavior.recentShows, d.behavior.recentShows, { it.label }) { prefs.setRecentShows(it) }
     val topButtons = HomeChoices.topButtons(s)
@@ -107,8 +107,8 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
         prefs.setLibraryTiles(tiles); prefs.setLibraryPlaylistsFirst(first)
     }
     val views = libraryViewsToMerged(s.library.views, s.library.view)
-    // Back to one view for every tab: Prism's (the tabs' own go, and what they fall back on is put back).
-    val viewChanged = reset.add(tr(R.string.hl_view), views, libraryViewsToMerged(d.library.views, d.library.view), ::libraryViewsText) { prefs.setLibraryView(d.library.view) }
+    // Restore the official base view and any official per-tab overrides together.
+    val viewChanged = reset.add(tr(R.string.hl_view), views, libraryViewsToMerged(d.library.views, d.library.view), ::libraryViewsText) { prefs.resetLibraryViews(d.library) }
     val columnsChanged = reset.add(tr(R.string.covers_across), s.library.columns, d.library.columns, { it.label }) { prefs.setLibraryColumns(it) }
     val detailsChanged = reset.add(tr(R.string.details_under_each_one), s.library.subtitles, d.library.subtitles, onOff) { prefs.setLibrarySubtitles(it) }
     val tabs = libraryTabs
@@ -141,8 +141,8 @@ fun HomeLibraryPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
         group(HlGroups.home) {
             // Sections, the top of Home, the shortcut tiles and Home's options: a screen of its own (plan §2.6).
             LinkRow(tr(R.string.customize_home), value = tr(R.string.sections_the_top_of_home_shortcuts), icon = PrismIcons.Customize) { nav.go(Routes.CATALOGUE) }
-            PickListRow("Home header", HomeHeader.entries, s.home.header, { it.label },
-                info = "Home only hides the date, greeting and Continue/Rewind line; top buttons stay visible.", changed = headerChanged) { prefs.setHomeHeader(it) }
+            PickListRow(tr(R.string.home_header), HomeHeader.entries, s.home.header, { it.label },
+                info = tr(R.string.home_only_hides_the_date_greeting), changed = headerChanged) { prefs.setHomeHeader(it) }
             SwitchRow(tr(R.string.continue_line), s.home.continueLine, info = tr(R.string.the_album_you_were_last_playing), changed = continueChanged) { prefs.setHomeContinue(it) }
             ChoiceRow(
                 tr(R.string.recently_played_shows), RecentShows.entries, s.behavior.recentShows, { it.label },
@@ -359,7 +359,7 @@ fun homeLibraryValue(s: AppSettings, dark: Boolean): String {
  */
 val homeLibraryLookKeys: List<String> = listOf(
     "replay_card", "replay_card_graph", "library_view", "library_views", "library_columns", "library_subtitles",
-    "playlist_hero_cover", "album_hero_cover", "downloads_albums", "list_rows",
+    "downloads_albums", "list_rows",
 )
 
 /** Old group titles → this page's groups: "Liked songs" (on Recommendations before 1.8.4) held what is in Library now. */
@@ -388,7 +388,7 @@ val homeLibraryIndex: List<SettingEntry> by lazy {
     val notYouTubeOnly = Needs(tr(R.string.turn_off) + " · " + tr(R.string.speed_dial_youtube_music_s_only)) { !it.speedDialYouTubeOnly }
     listOf(
         // Home
-        SettingEntry(page, g.home, "Home header", "Home only title greeting date compact buttons"),
+        SettingEntry(page, g.home, tr(R.string.home_header), tr(R.string.home_only_title_greeting_date_compact)),
         SettingEntry(page, g.home, customizeHome, tr(R.string.sections_order_shortcuts_quick_picks_speed)),
         SettingEntry(page, g.home, tr(R.string.continue_line), tr(R.string.continue_album_resume_greeting_hide_context)),
         SettingEntry(page, g.home, tr(R.string.recently_played_shows), tr(R.string.recently_played_albums_playlists_songs_home)),

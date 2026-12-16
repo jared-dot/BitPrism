@@ -88,7 +88,7 @@ private val page = SettingsPageId.PLAYER
 fun PlayerPage(bottomPadding: Dp, find: String? = null, showBack: Boolean = true, onSearch: (() -> Unit)? = null) {
     val s = LocalAppSettings.current
     val prefs = LocalContainer.current.settings
-    val changed = playerSettings.filter { it.changed(s) }
+    val changed = (playerSettings + playerBackgroundSettings).filter { it.changed(s) }
     SettingsPageScaffold(
         page.title, bottomPadding, showBack = showBack, onSearch = onSearch,
         reset = PageReset(changed.map { it.line(s) }) { resetPlayerPage(prefs, s) },
@@ -190,6 +190,7 @@ internal fun PlayerLayoutRows() {
                 tr(R.string.which_background),
                 value = if (own == null) tr(R.string.same_as_home_darkened, com.prism.music.ui.theme.Backdrop.parse(s.backdrops[com.prism.music.ui.theme.BackdropScreen.HOME.name]).first.label)
                 else com.prism.music.ui.theme.Backdrop.parse(own).first.label + tr(R.string.darkened_2),
+                changed = playerBackgroundSettings.first { "backdrops" in it.keys }.changed(s),
             ) { nav.go(Routes.BACKGROUNDS + "?player=true") }
             ShowBackgroundRow()
         }
@@ -322,7 +323,7 @@ internal fun PlayerCoverRows() {
     SwitchRow(
         tr(R.string.animated_covers), kinds.covers, value = animatedCoversHeldWords(s, powerSave),
         info = tr(R.string.motion_artwork_and_video_covers_turn), changed = ch("canvas_covers"),
-    ) { prefs.setCanvasKinds(covers = it, videos = kinds.videos) }
+    ) { prefs.setCanvasKinds(covers = it) }
     SheetRow(
         tr(R.string.canvas), canvasWords(s, powerSave),
         changed = listOf("canvas_use_videos", "canvas_videos_cellular", "canvas_video_first", "canvas_lighter", "canvas_fills_background", "canvas_keep_controls", "canvas_lyrics", "canvas_spotify_first", "canvas_moves_in_saver").any { ch(it) },
@@ -354,7 +355,7 @@ internal fun CanvasOptions() {
     val kinds = CanvasKinds.shown(s)
     SwitchRow(
         tr(R.string.canvas_loops_from_videos), kinds.videos, info = tr(R.string.canvas_use_videos_info), changed = ch("canvas_use_videos"),
-    ) { prefs.setCanvasKinds(covers = kinds.covers, videos = it) }
+    ) { prefs.setCanvasKinds(videos = it) }
     // 1.8.7.6 (owner, 2026-11-16): Spotify's own canvas first, for those signed in to Spotify with the session sign-in
     // (hidden otherwise), whatever Canvas and "Animated covers" say: it works with both off. Its loops follow the
     // mobile-data switch below, which then shows too.
@@ -405,7 +406,7 @@ internal fun PlayerOnItRows() {
     val c = LocalContainer.current
     val prefs = c.settings
     var editMenu by remember { mutableStateOf(false) }
-    SwitchRow("Mixing indicator", s.showMixing, info = "Show during active AutoMix transitions.") { prefs.setShowMixing(it) }
+    SwitchRow(tr(R.string.mixing_indicator), s.showMixing, info = tr(R.string.show_during_active_automix_transitions), changed = ch("show_mixing")) { prefs.setShowMixing(it) }
     // The player drawn as it is: every part a tap to hide or show it.
     SheetRow(
         tr(R.string.what_s_on_the_player), hiddenPartsWords(s), info = tr(R.string.tap_a_part_of_the_player_to_hide_or_show_it),
@@ -681,6 +682,7 @@ val playerLookKeys: List<String> = listOf(
     "immersive_background", "lock_screen_player_look",
     // The player's cover shape came from Text & icons, which let go of it.
     "cover_shape_player",
+    "backdrops", "backdrop_dim", "backdrop_motion", "backdrop_fade",
 )
 
 /** Old group titles → this page's groups, so links and tour steps of before the rework land where the setting is now. */
@@ -808,7 +810,7 @@ val playerIndex: List<SettingEntry> by lazy {
                     tr(R.string.codec_bitrate_nerd_stats) + " " + tr(R.string.skip_chorus_hook_highlight_most_replayed) + " " + tr(R.string.bluetooth_speaker_headphones) + " " +
                     tr(R.string.player_handle_keywords) + " " + tr(R.string.nav_band_keywords) + " " + tr(R.string.crossfade_songs) + " " + tr(R.string.lyrics_line),
             ),
-            SettingEntry(page, g.onIt, "Mixing indicator", "AutoMix active transition"),
+            SettingEntry(page, g.onIt, tr(R.string.mixing_indicator), tr(R.string.automix_active_transition)),
             SettingEntry(page, g.onIt, tr(R.string.under_the_title), tr(R.string.order_arrange_rearrange_move_current_lyric)),
             // One line for the row (1.8.4: it was listed twice), with both lines' search words.
             SettingEntry(

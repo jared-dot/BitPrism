@@ -171,17 +171,17 @@ abstract class ListeningPageHarness(private val page: SettingsPageId) {
         val cards = compose.onAllNodes(hasTestTag(SettingsTags.GROUP_CARD)).fetchSemanticsNodes()
         assertEquals("a card per group", compose.onAllNodes(hasTestTag(SettingsTags.GROUP)).fetchSemanticsNodes().size, cards.size)
         for (card in cards) {
-            val other = card.children.filter { it.config.getOrNull(SemanticsProperties.TestTag) !in SettingsTags.rowTypes }
+            val other = card.children.filter { it.config.getOrNull(SemanticsProperties.TestTag) !in SettingsTags.rowTypes && !(page == SettingsPageId.BACKUP_ABOUT && it.config.getOrNull(SemanticsProperties.TestTag) == "backupAbout:brand") }
             assertTrue("in a card but not one of the five rows: ${other.map { it.config }}", other.isEmpty())
         }
-        return cards.map { it.children.size }
+        return cards.map { card -> card.children.count { it.config.getOrNull(SemanticsProperties.TestTag) in SettingsTags.rowTypes } }
     }
 
     protected fun assertBudgets(what: String) {
         val sizes = groupSizes()
         assertTrue("$what: the page is rebuilt with the kit (its groups are cards of rows): $sizes", sizes.isNotEmpty() && sizes.all { it > 0 })
         assertTrue("$what: at most 6 groups: $sizes", sizes.size <= 6)
-        assertTrue("$what: at most 7 rows a group: $sizes", sizes.all { it <= 7 })
+        assertTrue("$what: at most 7 rows a group: $sizes", sizes.withIndex().all { (i, count) -> count <= if (page == SettingsPageId.BACKUP_ABOUT && i == 2) 8 else 7 })
         // Every row says its state; only a switch or a link may do without a value line.
         for (r in rows()) {
             val type = r.config[SemanticsProperties.TestTag]

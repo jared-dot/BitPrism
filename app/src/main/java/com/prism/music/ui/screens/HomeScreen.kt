@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import androidx.compose.ui.unit.IntRect
+import com.prism.music.ui.components.TrackMenuAnchor
+import com.prism.music.ui.components.captureMenuBounds
 import com.prism.music.R
 import com.prism.music.tr
 import com.prism.music.data.db.mergeUploads
@@ -295,10 +298,10 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
         (fresh + kept).also { homeShelfCache.value = it }
     }
     // The last Home (from this session, else kept on the phone) shows until the new one is in: no spinner at start.
-    val lastHome by produceState(homeShelfCache.value.ifEmpty { null }) {
+    val lastHome by produceState(homeShelfCache.collectAsState().value.ifEmpty { null }) {
         if (value == null) value = c.homeCache.read()?.also { if (homeShelfCache.value.isEmpty()) homeShelfCache.value = it }
     }
-    val moods = rememberLoad(c.ytm.moodsLoadKey()) { c.taste.rank(runCatching { c.ytm.moodsAndGenres() }.getOrDefault(emptyList())) }
+    val moods = rememberLoad(c.ytm.moodsLoadKey()) { c.taste.rank(c.ytm.moodsAndGenres()) }
     LaunchedEffect(signIn) { if (signInChanged) home.reload(false) }
     val recent by c.library.recent.collectAsState()
     val liked by c.library.likedShown.collectAsState()
@@ -331,7 +334,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
     // Kept across tab switches, so the session's Quick picks aren't made again on the way back to Home.
     var refreshes by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     val seed = recent.firstOrNull()?.takeIf { picks == null && home.state is Load.Ok }
-    val standIn by produceState(standInPicks.value, seed?.id, refreshes) {
+    val standIn by produceState(standInPicks.collectAsState().value, seed?.id, refreshes) {
         // One stand-in per session (a pull to refresh asks again): each new play swapped the whole section before.
         if (seed == null || standInPicks.value.isNotEmpty()) return@produceState
         val heard = recent.take(50).map { it.id }.toSet()
@@ -340,7 +343,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
             .also { standInPicks.value = it }
     }
     val lastPlayed = recent.firstOrNull()?.id
-    val dialMine by produceState(speedDialMine.value, lastPlayed, dialOn) {
+    val dialMine by produceState(speedDialMine.collectAsState().value, lastPlayed, dialOn) {
         if (!dialOn) return@produceState
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { speedDialFromHistory(c) }.getOrDefault(emptyList()) }
             .also { speedDialMine.value = it }
@@ -365,7 +368,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
     // #371: not waiting for all of Home when YouTube's picks are in already (kept from last time, or this load's first
     // page): they're one in five of the set, and all of Home first was most of the 5 s the section took to come.
     val canMakePicks = homeSettled || youtubePicks.isNotEmpty()
-    val curated by produceState(curatedPicks.value, canMakePicks, refreshes, onlineNow, picksFromYouTube, signIn) {
+    val curated by produceState(curatedPicks.collectAsState().value, canMakePicks, refreshes, onlineNow, picksFromYouTube, signIn) {
         if (picksFromYouTube || !onlineNow || (curatedPicks.value.isNotEmpty() && curatedAt.value == refreshes)) return@produceState
         val day = java.time.LocalDate.now().toString()
         val whose = c.settings.current.let { "${it.authUser}|${it.dataSyncId}|${it.accountName}" }
@@ -401,7 +404,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
     }
     // Never waiting for long: after a few seconds YouTube's own show. Kept as the pull to refresh it waited for:
     // produceState keeps its value when the keys change, so a plain "waited" stayed true after a refresh.
-    val waitedFor by produceState(if (picksTried.value == refreshes) refreshes else -1, refreshes) {
+    val waitedFor by produceState(if (picksTried.collectAsState().value == refreshes) refreshes else -1, refreshes) {
         if (picksTried.value != refreshes) kotlinx.coroutines.delay(QUICK_PICKS_WAIT_MS)
         value = refreshes
     }
@@ -431,7 +434,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
     LaunchedEffect(online) { if (online && home.state is Load.Err) { home.reload(false); moods.reload(false) } }
     val offline: (Song) -> Boolean = { online || c.availableOffline(it.id) }
     val wantsYours = !online || layout.any { it.key in YOURS_KEYS }
-    val yours by produceState(lastYours.value, recent.firstOrNull()?.id, online, refreshes, wantsYours) {
+    val yours by produceState(lastYours.collectAsState().value, recent.firstOrNull()?.id, online, refreshes, wantsYours) {
         if (!wantsYours) return@produceState
         value = runCatching { c.yourMusic.sections(offlineOnly = !online) }.getOrNull()?.also { lastYours.value = it }
     }
@@ -521,21 +524,18 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                         HomeSections.ON_THIS_DAY -> OnThisDaySection(cfg, online)
                         HomeSections.REPLAY -> ReplaySection(cfg, recap)
                         HomeSections.GENRES -> TopGenresSection(cfg)
-                        HomeSections.MOODS -> if (online) {
-                            val m = (moods.state as? Load.Ok)?.value?.picks?.take(12)
-                            if (!m.isNullOrEmpty()) {
-                                SectionHeader(cfg.titled(), strapline = tr(R.string.picked_for_you), onMore = { nav.go(Routes.MOODS) })
-                                if (cfg.style != SectionStyle.GRID) StyledEntries(cfg.style, m.map { mood ->
-                                    val col = Color(mood.color or 0xFF000000).lit()
-                                    HomeEntry(mood.id + mood.params, mood.title, fill = Brush.linearGradient(listOf(col, col.copy(alpha = 0.6f).compositeOver(Color.Black))), onFill = true, icon = PrismIcons.Mood) { openItem(mood) }
-                                }) else LazyHorizontalGrid(
-                                    GridCells.Fixed(2), Modifier.height(150.dp),
-                                    contentPadding = PaddingValues(horizontal = 16.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    items(m) { mood -> MoodTile(mood, Modifier.width(150.dp).height(68.dp)) { openItem(mood) } }
+                        HomeSections.MOODS -> {
+                            val ranked = (moods.state as? Load.Ok)?.value
+                            if (ranked != null && ranked.picks.isNotEmpty()) {
+                                if (!online) Text(tr(R.string.you_re_offline), Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                                HomeMoodDiscovery(ranked.picks, ranked.sections.flatMap { it.second }, cfg.titled(tr(R.string.bp_find_your_mood)), cfg.style) { openItem(it) }
+                            } else if (online) {
+                                when (val state = moods.state) {
+                                    Load.Loading -> com.prism.music.ui.components.LoadingState()
+                                    is Load.Err -> com.prism.music.ui.components.ErrorState(state.message) { moods.reload(false) }
+                                    else -> Text(tr(R.string.no_results), Modifier.padding(20.dp))
                                 }
-                            }
+                            } else Text(tr(R.string.nothing_here_yet), Modifier.padding(20.dp))
                         }
                         // Your own (1.7.6): a pinned album, playlist, artist or mix, or a rule over your listening.
                         else -> if (cfg.tile && OwnSections.canTile(cfg.key)) {
@@ -685,8 +685,14 @@ private fun OfflineNote() {
 
 @Composable
 private fun HomeTopBar() {
-    val nav = LocalNavigator.current
     val settings = LocalAppSettings.current
+    val header = settings.home.header
+    // No clock, date formatter or minute ticker is needed for either title-only style.
+    if (header == com.prism.music.data.prefs.HomeHeader.TITLE_ONLY || header == com.prism.music.data.prefs.HomeHeader.NONE) {
+        val title = if (header == com.prism.music.data.prefs.HomeHeader.TITLE_ONLY) tr(R.string.home) else ""
+        com.prism.music.ui.components.ScreenHeader(title) { HomeHeaderActions() }
+        return
+    }
     // The hour and the day, looked at again when Prism comes back on screen and each minute while it's shown (1.7.9.3:
     // left open overnight, Home still said "Friday … Good evening" on Saturday morning). Only a change redraws.
     var hour by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
@@ -706,12 +712,6 @@ private fun HomeTopBar() {
     val today = remember(day) {
         val locale = java.util.Locale.getDefault()
         java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, tr(R.string.eeeedmmmm)), locale).format(java.util.Date())
-    }
-    val ui = com.prism.music.ui.theme.LocalUi.current
-    val header = settings.home.header
-    if (header == com.prism.music.data.prefs.HomeHeader.TITLE_ONLY) {
-        com.prism.music.ui.components.ScreenHeader(tr(R.string.home)) { HomeHeaderActions() }
-        return
     }
     // A picture behind the greeting (1.7.6): it runs up under the status bar and fades into the page at its foot.
     if (header == com.prism.music.data.prefs.HomeHeader.PICTURE || header == com.prism.music.data.prefs.HomeHeader.NOW_PLAYING) {
@@ -733,9 +733,7 @@ private fun HomeTopBar() {
         }
         return
     }
-    if (header == com.prism.music.data.prefs.HomeHeader.NONE) {
-        com.prism.music.ui.components.ScreenHeader("") { HomeHeaderActions() }
-    } else HomeTopRow(greeting, today, showGreeting = true)
+    HomeTopRow(greeting, today, showGreeting = true)
 }
 
 /** What's behind a picture header: a background design or your photo, or the playing cover frosted. */
@@ -788,9 +786,9 @@ private fun HomeHeaderActions() {
         // Podcasts live a tap away from Home (as on Spotify's), in the same quiet round button as Customize.
         // With the top Customize button off, Podcasts moves over into its place, beside the account.
         // Settings → Home screen → "Podcasts button" off (#28): Podcasts opens from Library instead.
-        if (settings.home.podcastsButton) com.prism.music.ui.components.RoundAction(PrismIcons.Podcasts, tr(R.string.podcasts)) { nav.go(Routes.PODCASTS) }
+        if (settings.home.podcastsButton) com.prism.music.ui.components.RoundAction(PrismIcons.Podcasts, tr(R.string.podcasts), glass = true) { nav.go(Routes.PODCASTS) }
         if (settings.home.customizeTopButton) {
-            com.prism.music.ui.components.RoundAction(PrismIcons.Customize, tr(R.string.customize_home_2)) { nav.go(Routes.CATALOGUE) }
+            com.prism.music.ui.components.RoundAction(PrismIcons.Customize, tr(R.string.customize_home_2), glass = true) { nav.go(Routes.CATALOGUE) }
         }
         // 1.8.8: with no Settings tab in the bar, this is where the coach's "Everything can look your way" points.
         val settingsMark = if (com.prism.music.data.prefs.NavTab.SETTINGS in settings.navTabs) null else com.prism.music.ui.tour.TourAnchor.SETTINGS_TAB
@@ -892,7 +890,8 @@ private fun GreetingSection(cfg: HomeSectionConfig, recent: List<Song>) {
                 })
             }
     }
-    val menu = rememberPlayMenu()
+    val menuAnchor = remember { TrackMenuAnchor() }
+    val menu = rememberPlayMenu { menuAnchor.row }
     if (tiles.isEmpty()) return
     val ui = com.prism.music.ui.theme.LocalUi.current
     val scheme = MaterialTheme.colorScheme
@@ -905,7 +904,7 @@ private fun GreetingSection(cfg: HomeSectionConfig, recent: List<Song>) {
                 "tile:$i:${t.title}", t.title, image = t.image, icon = t.icon,
                 fill = if (t.playable == Playable.Liked) com.prism.music.ui.theme.PrismTokens.spectrumRing() else glass,
                 onFill = t.playable == Playable.Liked,
-                onLongClick = t.playable?.let { p -> { menu(p) } }, onClick = t.onClick,
+                onLongClickAt = t.playable?.let { p -> { bounds: IntRect? -> menuAnchor.row = bounds; menu(p) } }, onClick = t.onClick,
             )
         })
         Spacer(Modifier.height(ui.gap(8.dp)))
@@ -915,9 +914,10 @@ private fun GreetingSection(cfg: HomeSectionConfig, recent: List<Song>) {
         tiles.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { t ->
+                    val anchor = remember(t.title) { TrackMenuAnchor() }
                     Row(
-                        Modifier.weight(1f).height(58.dp).supportingCard(ui.tile)
-                            .combinedClickable(onClick = t.onClick, onLongClick = t.playable?.let { p -> { menu(p) } }),
+                        Modifier.weight(1f).height(58.dp).captureMenuBounds { anchor.row = it }.supportingCard(ui.tile)
+                            .combinedClickable(onClick = t.onClick, onLongClick = t.playable?.let { p -> { menuAnchor.row = anchor.row; menu(p) } }),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Liked songs wears the prism's colors; the other pages a tile of stronger glass.
@@ -964,10 +964,10 @@ internal fun SongSection(
         // Grid (#44): two rows of covers, where List is four rows of songs.
         // One or two songs sit in a single row rather than a column of two.
         SectionStyle.GRID -> LazyHorizontalGrid(
-            GridCells.Fixed(if (songs.size > 2) 2 else 1), Modifier.height(if (songs.size > 2) 2 * 212.dp else 212.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp),
+            GridCells.Fixed(if (songs.size > 2) 2 else 1), Modifier.height((150.dp + 68.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)) * if (songs.size > 2) 2 else 1),
+            contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(songs.size) { i -> ItemCard(SongItem(songs[i]), (if (i == 0) firstAnchor?.mark else null) ?: Modifier, width = 140.dp) { start(i) } }
+            items(songs.size) { i -> ItemCard(SongItem(songs[i]), (if (i == 0) firstAnchor?.mark else null) ?: Modifier, width = 150.dp) { start(i) } }
         }
         SectionStyle.LIST -> {
             val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -1099,12 +1099,14 @@ internal fun SpeedDialPages(items: List<BrowseItem>, open: (BrowseItem) -> Unit,
     val pages = remember(items, keepShortPage) { speedDialPages(items, keepShortPage) }
     val pager = androidx.compose.foundation.pager.rememberPagerState { pages.size }
     val ui = com.prism.music.ui.theme.LocalUi.current
-    val plainMenu = rememberPlayMenu()
+    val menuAnchor = remember { TrackMenuAnchor() }
+    val plainMenu = rememberPlayMenu { menuAnchor.row }
+    var openedBounds by remember { mutableStateOf<IntRect?>(null) }
     // #521: Home's own Speed dial offers "Remove from Speed dial" under the tile's usual actions.
     var held by remember { mutableStateOf<Pair<BrowseItem, com.prism.music.ui.components.Playable>?>(null) }
     held?.let { (item, pl) ->
         com.prism.music.ui.components.PlayActionsSheet(
-            pl, extra = listOf(com.prism.music.ui.components.SheetItem(PrismIcons.Hidden, tr(R.string.remove_from_speed_dial)) { onRemove?.invoke(item) }),
+            pl, anchor = openedBounds, extra = listOf(com.prism.music.ui.components.SheetItem(PrismIcons.Hidden, tr(R.string.remove_from_speed_dial)) { onRemove?.invoke(item) }),
         ) { held = null }
     }
     val menuFor: (BrowseItem, com.prism.music.ui.components.Playable) -> Unit = { item, pl -> if (onRemove != null) held = item to pl else plainMenu(pl) }
@@ -1122,7 +1124,8 @@ internal fun SpeedDialPages(items: List<BrowseItem>, open: (BrowseItem) -> Unit,
                 pages[p].chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { item ->
-                            SpeedDialTile(item, Modifier.weight(1f), ui.shape(14.dp), { open(item) }, item.playable()?.let { pl -> { menuFor(item, pl) } })
+                            val anchor = remember(item.id) { TrackMenuAnchor() }
+                            SpeedDialTile(item, Modifier.weight(1f).captureMenuBounds { anchor.row = it }, ui.shape(14.dp), { open(item) }, item.playable()?.let { pl -> { menuAnchor.row = anchor.row; openedBounds = anchor.row; menuFor(item, pl) } })
                         }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -1172,7 +1175,8 @@ private fun SpeedDialTile(item: BrowseItem, modifier: Modifier, shape: androidx.
 @Composable
 internal fun HeroRow(items: List<BrowseItem>, open: (BrowseItem) -> Unit) {
     val ui = com.prism.music.ui.theme.LocalUi.current
-    val menu = rememberPlayMenu()
+    val menuAnchor = remember { TrackMenuAnchor() }
+    val menu = rememberPlayMenu { menuAnchor.row }
     val c = LocalContainer.current
     val context = androidx.compose.ui.platform.LocalContext.current
     // #507: the circle plays the card straight away, as the long press's Play does (a song's card plays already, and
@@ -1190,9 +1194,10 @@ internal fun HeroRow(items: List<BrowseItem>, open: (BrowseItem) -> Unit) {
         com.prism.music.ui.theme.ShelfDensityPolicy.Kind.WIDE, items.take(10).size, fontScale).width.dp else 300.dp
     LazyRow(contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(items.take(10)) { item ->
+            val anchor = remember(item.id) { TrackMenuAnchor() }
             Box(
-                Modifier.width(cardWidth).aspectRatio(if (tablet) 16f / 9f else 1.25f).clip(ui.shape(24.dp))
-                    .combinedClickable(onClick = { open(item) }, onLongClick = item.playable()?.let { p -> { menu(p) } }),
+                Modifier.width(cardWidth).aspectRatio(if (tablet) 16f / 9f else 1.25f).captureMenuBounds { anchor.row = it }.clip(ui.shape(24.dp))
+                    .combinedClickable(onClick = { open(item) }, onLongClick = item.playable()?.let { p -> { menuAnchor.row = anchor.row; menu(p) } }),
             ) {
                 Artwork(LocalContainer.current.covers.art(item), Modifier.fillMaxSize(), RoundedCornerShape(0.dp), size = 900)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))))
@@ -1271,7 +1276,7 @@ private fun ReplayTeaser(cfg: HomeSectionConfig, now: Long) {
     val nav = LocalNavigator.current
     val graph = LocalAppSettings.current.view.replayGraph
     val counted by c.imports.counted.collectAsState()
-    val kept by produceState(yearSoFar.value?.takeIf { it.graph == graph && it.counted == counted }, graph, counted) {
+    val kept by produceState(yearSoFar.collectAsState().value?.takeIf { it.graph == graph && it.counted == counted }, graph, counted) {
         val have = yearSoFar.value?.takeIf { it.graph == graph && it.counted == counted }
         if (have != null && now - have.at in 0 until 5 * 60_000L) { value = have; return@produceState }
         value = runCatching { loadYearSoFar(c, graph, counted, now) }.getOrNull()?.also { yearSoFar.value = it } ?: have

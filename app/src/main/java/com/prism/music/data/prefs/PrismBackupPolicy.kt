@@ -95,7 +95,7 @@ internal object PrismBackupPolicy {
         "web_remote",
     )
     private val blocked = setOf("onboarded", "new_install_look", "new_install_look_repaired_1876", "frosted_pages",
-        "backdrops", "backgrounds", "font_stamp", "performance_offered", "surface_tint", "surface_color", "surface_tint_strength")
+        "backgrounds", "font_stamp", "performance_offered", "surface_tint", "surface_color", "surface_tint_strength")
     fun supported(name: String): Boolean = name !in blocked &&
         !name.startsWith("look_") && !name.startsWith("looks_") && !name.startsWith("pg2_") &&
         !name.contains("migration") && !name.endsWith("_offered") && !name.endsWith("_answered")
@@ -104,5 +104,11 @@ internal object PrismBackupPolicy {
     // Legacy data-only restore does not touch unknown shared prefs or files, including old Looks,
     // app icon aliases, photos, downloaded stems and raw preference databases.
     fun settingsFile(name: String, native: Boolean): Boolean =
-        name == "shared_prefs/eq_presets.xml" || (native && name == "shared_prefs/icon_style.xml")
+        name == "shared_prefs/eq_presets.xml" || (native && (
+            name == "shared_prefs/icon_style.xml" || name == "shared_prefs/support.xml" ||
+            name == "files/looks" ||
+            name.matches(Regex("files/looks/my-[A-Za-z0-9_-]+\\.json")) ||
+            name == "files/looks/history.json" || name == "files/looks/schedule.json" ||
+            name.matches(Regex("files/looks/assets/[0-9a-f]{40}"))
+        ))
 }

@@ -13,6 +13,7 @@ import com.prism.music.data.prefs.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -32,7 +33,21 @@ import kotlin.math.abs
 @org.robolectric.annotation.Config(sdk = [34], application = android.app.Application::class)
 class LookTest {
     private val context get() = org.robolectric.RuntimeEnvironment.getApplication()
-    private fun repo() = SettingsRepository(context, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+    private val scopes = mutableListOf<CoroutineScope>()
+    private fun repo() = SettingsRepository(context, CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scopes.add(it) })
+
+    @org.junit.After
+    fun closeRepositories() { scopes.forEach { it.cancel() }; scopes.clear() }
+
+    private suspend fun resetFixture(r: SettingsRepository): Map<String, String> {
+        // Only this Robolectric test store. Remove legacy compact-nav aliases and the
+        // first-run marker before evaluating the independent canonical default map.
+        r.editNow { it.clear() }
+        val defaults = SettingsRepository.defaultLookValues()
+        r.applyLook(emptyMap())
+        withTimeout(5_000) { r.lookValues.first { it == defaults } }
+        return defaults
+    }
 
     @Test
     fun everySettingIsInALookOrSaidNotToBe() {
@@ -50,6 +65,7 @@ class LookTest {
     @Test
     fun aLookGoesInAndComesBackWhole(): Unit = runBlocking {
         val r = repo()
+        val defaults = resetFixture(r)
         val values = r.lookKinds.mapValues { (_, kind) ->
             when (kind) { 'b' -> "b:1"; 'i' -> "i:7"; 'f' -> "f:0.5"; 'l' -> "l:7"; else -> "s:X" }
         }
@@ -57,24 +73,34 @@ class LookTest {
         val back = withTimeout(5_000) { r.lookValues.first { it == values } }
         assertEquals(values, back)
         // A preview of a Look is what the settings become with it.
-        val preview = r.previewLook(values)
+        val preview = r.previewLook(r.prefsLatest(), values)
         withTimeout(5_000) { r.flow.first { it == preview } }
         // Applying an empty Look puts every look setting back to Prism's default.
         r.applyLook(emptyMap())
-        withTimeout(5_000) { r.lookValues.first { it.isEmpty() } }
+        withTimeout(5_000) { r.lookValues.first { it == defaults } }
     }
 
     @Test
     fun aLookCanOnlySetLookSettingsWithTheRightKind(): Unit = runBlocking {
         val r = repo()
-        // The store is one per process: a Look an earlier test class left (LookStoreTest's Neon) goes first.
+        val defaults = resetFixture(r)
+        // Keep the expected map independent of the asynchronously refreshed raw snapshot.
+        // Seed a non-look value so this checks preservation as well as rejecting the injected value.
+        val cookieKey = androidx.datastore.preferences.core.stringPreferencesKey("cookie")
+        val originalCookie = "fixture-cookie"
+        r.editNow { it[cookieKey] = originalCookie }
+        r.applyLook(mapOf("cookie" to "s:ignored-cookie", "pure_black" to "s:yes", "corners" to "s:SHARP"))
+        val expected = defaults + ("corners" to "s:SHARP")
+        val now = withTimeout(5_000) { r.lookValues.first { it == expected } }
+        assertEquals(expected, now)
+        val committed = r.prefsLatest()
+        assertEquals(originalCookie, committed[cookieKey])
+        assertEquals(originalCookie, r.storedOf(committed).cookie)
+        assertEquals(false, r.storedOf(committed).pureBlack)
         r.applyLook(emptyMap())
-        withTimeout(5_000) { r.lookValues.first { it.isEmpty() } }
-        r.applyLook(mapOf("cookie" to "s:SAPISID=stolen", "pure_black" to "s:yes", "corners" to "s:SHARP"))
-        val now = withTimeout(5_000) { r.lookValues.first { it.isNotEmpty() } }
-        assertEquals(mapOf("corners" to "s:SHARP"), now)
-        assertEquals("", r.current.cookie)
-        assertEquals(false, r.current.pureBlack)
+        withTimeout(5_000) { r.lookValues.first { it == defaults } }
+        assertEquals(originalCookie, r.prefsLatest()[cookieKey])
+        r.editNow { it.remove(cookieKey) }
     }
 
     @Test

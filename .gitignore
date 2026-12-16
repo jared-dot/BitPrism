@@ -18,3 +18,8 @@ CLAUDE.md
 /prism-glass-source.zip
 /prism-glass-source.zip.part*
 /Prism-Glass-*.zip
+
+# Local updater backups and logs (keep delivery packages outside the checkout)
+/.prism-update/
+/.prism-update-backup*/
+/PrismGlass-Update-*.zip

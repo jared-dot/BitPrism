@@ -2,6 +2,9 @@ package com.prism.music
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -102,7 +105,7 @@ class HistoryTabTest {
     @Test fun theRowsMenuOffersRemoveFromHistory() {
         seedTurns()
         showTurns()
-        compose.onAllNodesWithContentDescription("More")[0].performClick()
+        compose.onNode(hasContentDescription("More") and hasAnyAncestor(hasTestTag("historyPlay:${events().maxBy { it.timestamp }.id}")), useUnmergedTree = true).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove from history").fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -111,7 +114,7 @@ class HistoryTabTest {
         showTurns()
         val before = events()
         val latest = before.maxBy { it.timestamp }
-        compose.onAllNodesWithContentDescription("More")[0].performClick()
+        compose.onNode(hasContentDescription("More") and hasAnyAncestor(hasTestTag("historyPlay:${events().maxBy { it.timestamp }.id}")), useUnmergedTree = true).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove from history").fetchSemanticsNodes().isNotEmpty() }
         // Low in the sheet, which is a window of its own (a touch there doesn't reach it under Robolectric): its click action.
         compose.onAllNodesWithText("Remove from history")[0].performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)

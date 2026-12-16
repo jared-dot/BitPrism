@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">현재 라이브러리 탭 필터링</string>
+    <string name="pg_library_categories">라이브러리 카테고리</string>
+    <string name="pg_reset_category_order">카테고리 순서 초기화</string>
+    <string name="pg_search_and_filters">검색 및 필터</string>
+    <string name="pg_accent_preset">강조 색상 사전 설정</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">আপনার জন্য মেজাজ</string>
+    <string name="bp_mood_energy_desc">উদ্দীপনাময় গান যা আপনাকে সচল রাখবে।</string>
+    <string name="bp_mood_relax_desc">শান্ত সুরে ধীরে চলুন।</string>
+    <string name="bp_mood_blue_desc">প্রয়োজনে মন খারাপের গান।</string>
+    <string name="bp_mood_focus_desc">মনোযোগ ধরে রাখার সংগীত।</string>
+    <string name="bp_mood_love_desc">মুহূর্তের জন্য প্রেমের গান।</string>
+    <string name="bp_mood_good_desc">দিন উজ্জ্বল করার আনন্দময় গান।</string>
+    <string name="bp_mood_discover_desc">এই মেজাজের সংগীত খুঁজুন।</string>
+</resources>

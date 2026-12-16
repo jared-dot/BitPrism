@@ -25,6 +25,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Installing Prism's own updates from GitHub (the listener confirms each in Android's installer). -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Only to open Android's "uninstall Prism?" prompt when moving to the newly signed Prism. -->
     <!-- Prism's lock screen (off by default; asked for only when it's turned on). Android lets a screen start from the
          background only with "Display over other apps", which is the only reason it's here: Prism never draws over

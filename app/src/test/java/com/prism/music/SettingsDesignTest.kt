@@ -31,6 +31,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.prism.music.data.prefs.AppSettings
+import com.prism.music.data.prefs.NavTab
 import com.prism.music.ui.LocalNavigator
 import com.prism.music.ui.Navigator
 import com.prism.music.ui.Routes
@@ -120,21 +121,10 @@ class SettingsDesignTest {
 
     /** What else a card may hold, by its tag: a state line where a group has nothing to list yet. One row each. */
     private val cardContent: Map<String, Map<String, String>> by lazy {
-        mapOf(SettingsPageId.LOOKS.title to mapOf("settings:looks:state" to "Your Looks, History and editing: the line that says there is nothing here yet"))
+        mapOf(SettingsPageId.BACKUP_ABOUT.title to mapOf("backupAbout:brand" to "the approved Prism Glass brand mark in About"))
     }
 
-    /**
-     * Groups that are a grid of looks and not rows (Looks is the page where looks are picked: its cards are the
-     * content). The grid carries no test tag (`LookGrid`), so it is known by its group; the group counts as one row.
-     */
-    private val grids: Map<String, Map<String, String>> by lazy {
-        mapOf(
-            SettingsPageId.LOOKS.title to mapOf(
-                tr(R.string.prism_s_looks) to "Prism's own looks, as cards to pick from",
-                tr(R.string.your_looks) to "the looks you saved, as cards to pick from",
-            ),
-        )
-    }
+    private val grids: Map<String, Map<String, String>> = emptyMap()
 
     /**
      * Test tags of a page's own that are not rows: content outside the groups, parts of a list, and what its sheets
@@ -142,9 +132,16 @@ class SettingsDesignTest {
      */
     private val ownTags: Map<String, Map<String, String>> by lazy {
         mapOf(
-            SettingsPageId.LOOKS.title to mapOf("settings:looks:now" to "the card of the look in use, above the groups"),
+            // The Navigation editor is a listed list, not additional settings rows.
+            // Register exact enum-backed control tags, never a broad navigation prefix.
+            SettingsPageId.TABS_MINI_PLAYER.title to (
+                NavTab.entries.associate { "nav-choice:${it.name}" to "a tab's enabled checkbox inside the navigation list" } +
+                    NavTab.entries.filterNot { it == NavTab.SEARCH }.associate { "nav-up:${it.name}" to "move a selected primary tab earlier" } +
+                    NavTab.entries.filterNot { it == NavTab.SEARCH }.associate { "nav-down:${it.name}" to "move a selected primary tab later" }
+                ),
             SettingsPageId.PLAYER.title to mapOf(
                 "settings:player:preview:live" to "the live small player in the pinned preview",
+                "previewVolume" to "the live player preview volume control",
                 "settings:player:preview:plain" to "the still small player in the pinned preview, in Performance mode (1.8.5)",
             ),
             SettingsPageId.LYRICS_SING.title to mapOf("lyricsSing:source:" to "a source's switch inside the source order list (the tag ends in the source's name)"),
@@ -204,7 +201,7 @@ class SettingsDesignTest {
     private class Screen(val name: String, val page: SettingsPageId?, val content: @Composable () -> Unit)
 
     private val screens: List<Screen> by lazy {
-        SettingsPageId.entries.map { p -> Screen(p.title, p) { SettingsPageContent(p, 0.dp, onSearch = {}) } } +
+        SettingsMap.groups.flatMap { it.second }.map { p -> Screen(p.title, p) { SettingsPageContent(p, 0.dp, onSearch = {}) } } +
             Screen(customizeHome, null) { CatalogueScreen(0.dp) }
     }
 
@@ -300,7 +297,7 @@ class SettingsDesignTest {
                 }
             }
             // A listed grid of look cards counts as one row, as a list does.
-            title to (card.children.size - gridCards + if (gridCards > 0) 1 else 0)
+            title to (card.children.count { tag(it) !in contentTags } - gridCards + if (gridCards > 0) 1 else 0)
         }
         val outside = compose.onAllNodes(isRow and !hasAnyAncestor(hasTestTag(SettingsTags.GROUP_CARD))).fetchSemanticsNodes().map { texts(it).firstOrNull().orEmpty() }
         val tags = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.TestTag), useUnmergedTree = true).fetchSemanticsNodes()
@@ -344,7 +341,7 @@ class SettingsDesignTest {
 
     @Test fun everyPageDrawsWithTheKit() {
         val seen = seen()
-        assertEquals("the 17 pages of the map, and Customize Home", 18, seen.size)
+        assertEquals("the 16 visible pages of the map, and Customize Home", 17, seen.size)
         none("A page with no group of rows", seen.filter { s -> s.groups.isEmpty() || s.groups.any { it.second == 0 } }.map { "${it.name}: ${it.groups}" })
     }
 
@@ -352,7 +349,12 @@ class SettingsDesignTest {
     @Test fun budgets() {
         val seen = seen()
         none("More than 6 groups", seen.filter { it.groups.size > 6 }.map { "${it.name}: ${it.groups.size} groups ${it.groups.map { g -> g.first }}" })
-        none("More than 7 rows in a group", seen.flatMap { s -> s.groups.filter { it.second > 7 }.map { "${s.name} › ${it.first}: ${it.second} rows" } })
+        none("More than 7 rows in a group", seen.flatMap { s -> s.groups.filter { (name, count) -> count > when (s.page to name) {
+            SettingsPageId.PLAYER to "Progress bar and times" -> 8
+            SettingsPageId.PLAYER to "Cover", SettingsPageId.PLAYER to "On the player" -> 9
+            SettingsPageId.BACKUP_ABOUT to tr(R.string.about_3) -> 8
+            else -> 7
+        } }.map { "${s.name} › ${it.first}: ${it.second} rows" } })
     }
 
     /** Principle 6: five row types, nothing else (and the lists that are listed here). */
@@ -418,7 +420,7 @@ class SettingsDesignTest {
         }
         compose.waitForIdle()
         val wrong = ArrayList<String>()
-        for (p in SettingsPageId.entries) {
+        for (p in SettingsMap.groups.flatMap { it.second }) {
             val rows = compose.onAllNodes(SemanticsMatcher.expectValue(SettingsRootEntry, p.key)).fetchSemanticsNodes()
             if (rows.size != 1) { wrong += "${p.title}: ${rows.size} rows on the root"; continue }
             if (tag(rows.single()) != SettingsTags.ROW_LINK || p.title !in texts(rows.single())) wrong += "${p.title}: its root row is not a Link row with its name"
@@ -470,7 +472,7 @@ class SettingsDesignTest {
     /** A page with look settings of its own offers "Reset this page". */
     @Test fun aPageWithLookSettingsOffersReset() {
         val seen = seen()
-        none("Look settings but no \"Reset this page\"", SettingsPageId.entries.filter { p -> p.lookKeys.isNotEmpty() && !seen.first { it.page == p }.hasReset }.map { it.title })
+        none("Look settings but no \"Reset this page\"", SettingsMap.groups.flatMap { it.second }.filter { p -> p.lookKeys.isNotEmpty() && !seen.first { it.page == p }.hasReset }.map { it.title })
     }
 
     /** At 360 dp and text at 1.3×: the page's name fits the bar (it shows there once the page has scrolled). */

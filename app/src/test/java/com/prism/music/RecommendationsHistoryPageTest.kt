@@ -153,7 +153,7 @@ class RecommendationsHistoryPageTest : ListeningPageHarness(SettingsPageId.RECOM
     /** Principle 8: every stored setting the ledger gives Recommendations & history has its control here, and the control stores it. */
     @Test fun everyStoredSettingHasItsControl() {
         show(over = signedIn)
-        val d = AppSettings()
+        val d = container.settings.officialDefaults()
         assertEquals("signed in, History has its third setting", listOf(5, 3, 4, 5), groupSizes())
 
         // release_notifications
@@ -226,7 +226,7 @@ class RecommendationsHistoryPageTest : ListeningPageHarness(SettingsPageId.RECOM
             it.behavior.radioTune == d.behavior.radioTune && it.behavior.historyPausedUntil == 0L && it.behavior.playCountSeconds == d.behavior.playCountSeconds &&
                 it.behavior.playCountOnAccount == d.behavior.playCountOnAccount && it.releaseNotifications == d.releaseNotifications && it.replayHours == d.replayHours &&
                 it.replayThemeColors == d.replayThemeColors && it.rewindNotification == d.rewindNotification && it.view.replayStoryFont == d.view.replayStoryFont &&
-                !it.behavior.recapNotify && !it.behavior.milestoneNotify && !it.behavior.finishLyric
+                it.behavior.recapNotify == d.behavior.recapNotify && it.behavior.milestoneNotify == d.behavior.milestoneNotify && it.behavior.finishLyric == d.behavior.finishLyric
         }
         assertEquals(0, changedRows())
     }

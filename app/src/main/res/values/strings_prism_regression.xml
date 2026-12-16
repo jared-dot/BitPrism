@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pg_filter_current_library_tab">Filter current library tab</string>
+    <string name="pg_library_categories">Library categories</string>
+    <string name="pg_reset_category_order">Reset category order</string>
+    <string name="pg_search_and_filters">Search &amp; filters</string>
+    <string name="pg_accent_preset">Accent preset</string>
+</resources>

@@ -61,7 +61,7 @@ class SettingsReachTest {
         listOf(Home(root, root, null, listOf("$settingsDir/SettingsRoot.kt"))) + pages + listOf(
             // Screens behind a Link row of a page (root → page → the screen: two taps, then the row).
             Home("Customize Home", SettingsPageId.HOME_LIBRARY.title, SettingsPageId.HOME_LIBRARY, listOf("ui/screens/CatalogueScreen.kt"), "$settingsDir/HomeLibraryPage.kt" to "Routes.CATALOGUE"),
-            Home("Screen backgrounds", SettingsPageId.THEME_COLORS.title, SettingsPageId.THEME_COLORS, listOf("ui/screens/BackgroundsScreen.kt"), "$settingsDir/ThemeColorsPage.kt" to "Routes.BACKGROUNDS"),
+            Home("Screen backgrounds", SettingsPageId.PLAYER.title, SettingsPageId.PLAYER, listOf("ui/screens/BackgroundsScreen.kt"), "$settingsDir/PlayerPage.kt" to "Routes.BACKGROUNDS"),
             Home("Equalizer", SettingsPageId.SOUND_QUALITY.title, SettingsPageId.SOUND_QUALITY, listOf("ui/screens/EqualizerScreen.kt"), "$settingsDir/SoundQualityPage.kt" to "Routes.EQ"),
         )
     }
@@ -102,7 +102,7 @@ class SettingsReachTest {
 
     // ------------------------------------------------------------------ The allow-list (plan §2.11, the ledger)
 
-    private enum class Why { ELSEWHERE, TV, DEAD, LEGACY, ACCOUNT, FLAG, WRITTEN_WITH }
+    private enum class Why { ELSEWHERE, TV, DEAD, LEGACY, ACCOUNT, FLAG, WRITTEN_WITH, RETIRED, COMPAT, MIGRATION }
 
     /**
      * A key with no row in Settings, and why. [where]: for [Why.ELSEWHERE] and [Why.TV] the file with its control and
@@ -111,6 +111,46 @@ class SettingsReachTest {
     private class Allowed(val key: String, val why: Why, val reason: String, val where: Pair<String, String>? = null, val with: String? = null)
 
     private val allowed: List<Allowed> = listOf(
+        // Explicit Prism Glass compatibility and intentionally retired UI contracts.
+        Allowed("adaptive_compact_navigation", Why.COMPAT, "old compact-on-scroll alias, read only when canonical nav_hide_on_scroll is unset"),
+        Allowed("album_hero_cover", Why.RETIRED, "approved album artwork layout; old full-width switch removed"),
+        Allowed("auto_add_sections", Why.RETIRED, "automatic section policy, former Customize Home switch removed"),
+        Allowed("card_size", Why.RETIRED, "approved card geometry; former global size picker removed"),
+        Allowed("frosted_pages", Why.RETIRED, "old per-page material switches replaced by unified material"),
+        Allowed("glass_more", Why.RETIRED, "old per-surface glass switches replaced by unified material"),
+        Allowed("light_style", Why.RETIRED, "former light-surface style picker removed"),
+        Allowed("mini_cover_color", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("mini_fill_strength", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("mini_large_cover", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("mini_player_joined", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("mini_player_style", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("mini_progress", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("mini_progress_color", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("music_pitch", Why.COMPAT, "legacy global pitch fallback; current playback adjustments are per-song"),
+        Allowed("music_speed", Why.COMPAT, "legacy global speed fallback; current playback adjustments are per-song"),
+        Allowed("nav_bar_fill", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("nav_bar_size", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("nav_labels", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("nav_style", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("page_picture_accent", Why.RETIRED, "former per-page accent switch removed"),
+        Allowed("page_slide", Why.RETIRED, "former page transition switch removed; approved navigation motion"),
+        Allowed("pg2_glass_migration", Why.MIGRATION, "one-time Phase 2 material migration marker"),
+        Allowed("pg_library_category_order", Why.ELSEWHERE, "Library category editor stores its order", "LibraryScreen.kt" to "setLibraryCategoryOrder"),
+        Allowed("pg_library_hidden_categories", Why.ELSEWHERE, "Library category editor stores hidden categories", "LibraryScreen.kt" to "setLibraryHiddenCategories"),
+        Allowed("playing_page_color", Why.RETIRED, "former page color switch removed"),
+        Allowed("playlist_hero_cover", Why.RETIRED, "approved playlist artwork layout; old full-width switch removed"),
+        Allowed("screen_fades", Why.RETIRED, "former screen transition switch removed; approved navigation motion"),
+        Allowed("spectrum_bands", Why.RETIRED, "former spectrum band switch removed"),
+        Allowed("surface_tint_strength", Why.RETIRED, "former surface tint strength picker removed"),
+        Allowed("tab_bar_position", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("tab_icon_tint", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("tab_line_hidden", Why.RETIRED, "former upstream navigation or mini-player appearance option; folding chrome owns geometry and presentation"),
+        Allowed("title_font", Why.RETIRED, "former upstream typography option; simplified Text & icons exposes text size"),
+        Allowed("title_size", Why.RETIRED, "former upstream typography option; simplified Text & icons exposes text size"),
+        Allowed("type_classic", Why.RETIRED, "former upstream typography option; simplified Text & icons exposes text size"),
+        Allowed("type_spacing", Why.RETIRED, "former upstream typography option; simplified Text & icons exposes text size"),
+        Allowed("type_weight", Why.RETIRED, "former upstream typography option; simplified Text & icons exposes text size"),
+        Allowed("ui_density", Why.RETIRED, "former density picker removed; shared responsive geometry"),
         // State that is set where it is used, by design (plan §2.11: "state, not settings").
         Allowed("local_sort", Why.ELSEWHERE, "a remembered sort: Local files' own sort menu, like every other sort menu", "LocalMusicScreen.kt" to "setLocalSort"),
         Allowed("app_volume", Why.ELSEWHERE, "a level, not a setting: the player's volume slider (its choice, volume_control, has a row on Player)", "PlayerControls.kt" to "setAppVolume"),
@@ -164,7 +204,38 @@ class SettingsReachTest {
     }
 
     /** Look settings no reset has to put back: state, not a row (each is on [allowed] too, with its reason). */
-    private val lookNotReset = setOf("cast_mark", "app_font_name")
+    private val lookNotReset = setOf("cast_mark", "app_font_name",
+        "adaptive_compact_navigation",
+        "album_hero_cover",
+        "card_size",
+        "frosted_pages",
+        "glass_more",
+        "light_style",
+        "mini_cover_color",
+        "mini_fill_strength",
+        "mini_large_cover",
+        "mini_player_joined",
+        "mini_player_style",
+        "mini_progress",
+        "mini_progress_color",
+        "nav_bar_fill",
+        "nav_bar_size",
+        "nav_labels",
+        "nav_style",
+        "page_picture_accent",
+        "playing_page_color",
+        "playlist_hero_cover",
+        "spectrum_bands",
+        "surface_tint_strength",
+        "tab_icon_tint",
+        "tab_line_hidden",
+        "title_font",
+        "title_size",
+        "type_classic",
+        "type_spacing",
+        "type_weight",
+        "ui_density",
+    )
 
     // ------------------------------------------------------------------ Reading the code
 
@@ -198,7 +269,7 @@ class SettingsReachTest {
     /** What `Settings.kt` holds: every stored name, and for each setter the names it writes. */
     private class Stored(val keys: Set<String>, val setters: Map<String, Set<String>>, val writtenByAnything: Set<String>)
 
-    private fun isSetter(name: String) = name.startsWith("set") || name == "resetMenu"
+    private fun isSetter(name: String) = name.startsWith("set") || name in setOf("resetMenu", "resetLibraryViews")
 
     private fun parseSettings(text: String): Stored {
         val fields = Regex("""(?m)^\s*val (\w+) = \w*[pP]references[kK]ey(?:<[^>]*>)?\("([a-z0-9_]+)"\)""").findAll(text).associate { it.groupValues[1] to it.groupValues[2] }
@@ -287,10 +358,11 @@ class SettingsReachTest {
         assertEquals("the keys read from Settings.kt are the repository's", prefs.allKeyNames, stored.keys)
         assertTrue("setters read: ${stored.setters.size}", stored.setters.size > 300)
         val named = byName.values.flatMap { it.values }.toSet()
-        assertEquals("keys no function writes by their own name are exactly the ones set by name (a new one: add it to byName)", named, stored.keys - stored.writtenByAnything)
+        assertEquals("keys no function writes by their own name are exactly the ones set by name (a new one: add it to byName)", named + setOf("pg2_glass_migration"), stored.keys - stored.writtenByAnything)
+        assertTrue("migration is written by its initializer", "p[K.pg2GlassMigration] = true" in settingsText)
         // What only something other than a setter writes (signing in and out) is on the allow-list as the account's.
         val noSetter = stored.keys - stored.setters.values.flatten().toSet() - named
-        assertEquals("keys without a setter are the account's", emptySet<String>(), noSetter - allowed.filter { it.why == Why.ACCOUNT }.map { it.key }.toSet())
+        assertEquals("keys without a setter are the account's", emptySet<String>(), noSetter - allowed.filter { it.why == Why.ACCOUNT || it.why == Why.MIGRATION }.map { it.key }.toSet())
         // The by-name setters are there, and so is every file of every home.
         for (setter in byName.keys) assertTrue("$setter is in Settings.kt", Regex("""\bfun $setter\(""").containsMatchIn(settingsText))
         for (h in homes) {
@@ -356,7 +428,7 @@ class SettingsReachTest {
                     assertTrue("$with is a stored setting", with in prefs.allKeyNames)
                     assertTrue("${a.key}: a setter writes it", writersOf(a.key).isNotEmpty())
                 }
-                Why.ACCOUNT, Why.FLAG -> Unit
+                Why.ACCOUNT, Why.FLAG, Why.COMPAT, Why.MIGRATION, Why.RETIRED -> Unit
             }
         }
         for (i in indirect) {
@@ -373,7 +445,8 @@ class SettingsReachTest {
     /** Player keeps a list of its settings in the code ([playerSettings]): the reading of its files agrees with it. */
     @Test fun thePlayersOwnListAgrees() {
         val read = claims(stored, homeTexts).filterValues { hs -> hs.any { it.page == SettingsPageId.PLAYER } }.keys
-        assertEquals("Player's keys, read from its files, against playerSettings", playerSettings.flatMap { it.keys }.toSet(), read)
+        val ledger = playerSettings + com.prism.music.ui.screens.settings.playerBackgroundSettings
+        assertEquals("Player's keys, including its linked background editor", ledger.flatMap { it.keys }.toSet(), read)
     }
 
     /**

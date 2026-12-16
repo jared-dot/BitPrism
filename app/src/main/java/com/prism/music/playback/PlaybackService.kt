@@ -20,6 +20,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
@@ -249,6 +250,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                 DefaultAudioSink.Builder(context)
                     .setEnableFloatOutput(enableFloatOutput || c.settings.current.lossless)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioOutputProvider(FloatRateOutputProvider(context))
                     // The visualizer's tap last (1.7.4): what you hear; it passes the sound through untouched and
                     // only copies it while a visualizer is on screen. Songs' silence is trimmed after Sing (which
                     // counts the song's own frames) and before the effects, through a chain that tells the player what
@@ -366,13 +368,24 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
                 effects.trackReady()
-                // #510: whether this output can play a speed or pitch other than 1× ([speedPlays]).
-                val could = speedPlays
-                speedPlays = SpeedOutput.plays(audioTrackConfig.encoding, audioTrackConfig.offload, audioTrackConfig.tunneling)
-                if (!speedPlays && could) AudioDiagnostics.log("speed", "this output plays at 1× only (${AudioEffects.encodingName(audioTrackConfig.encoding)}): the picked speed and pitch wait")
-                if (speedPlays && !could) { restoreMusicSpeed(); if (!mixing()) applyPitch() }
+                val output = RateOutput(audioTrackConfig.encoding, audioTrackConfig.offload, audioTrackConfig.tunneling)
+                if (rateOutput != output) {
+                    rateOutput = output
+                    AudioDiagnostics.log("speed", "output encoding=${output.encoding}, offload=${output.offload}, tunnel=${output.tunneling}")
+                }
+                // The same format can be initialized again as a consequence of a rate change.
+                // Do not reset the attempt gate on that callback: it would recreate #510.
+                applyRequestedRate()
             }
         })
+        // A real route change, unlike AudioTrack reinitialization during a rate change,
+        // permits one fresh attempt for the new output.
+        scope.launch {
+            c.headphoneEq.output.map { it?.key }.distinctUntilChanged().drop(1).collect {
+                rateGate.reset()
+                scheduleRate()
+            }
+        }
         scope.launch { effects.refused.collect { c.eqRefused.value = it } }
         c.onStreamResolved = { id -> scope.launch { applyStreamStats(id) } }
         // The equalizer as set, or the preset picked for the output playing now (the car's, the earbuds'; A3).
@@ -566,14 +579,13 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                 // sending state, I73), and episodes play at 1×.
                 videoWanted = false
                 exitVideoMode()
-                if (player.playbackParameters != androidx.media3.common.PlaybackParameters.DEFAULT) player.playbackParameters = androidx.media3.common.PlaybackParameters.DEFAULT
+                rateJob?.cancel(); rateJob = null
+                rateGate.reset()
+                if (player.playbackParameters != PlaybackParameters.DEFAULT) player.playbackParameters = PlaybackParameters.DEFAULT
             }
 
             override fun afterCasting() {
-                val now = player.currentMediaItem?.toSong()
-                if (now?.isEpisode == true && episodeSpeed != 1f) player.setPlaybackSpeed(episodeSpeed)
-                else if (now != null && !now.isEpisode && !now.isLive && musicSpeed != 1f) player.setPlaybackSpeed(musicSpeed)
-                applyPitch()
+                restoreMusicSpeed()
             }
 
             override fun remoteChanged() = sessionPlayer.remoteChanged()
@@ -865,6 +877,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             com.prism.music.widget.Widgets.update(this, song, false, song.id in c.library.likedIds.value, player.currentPosition, player.duration.takeIf { it > 0 })
         }
         mix.release()
+        rateJob?.cancel(); rateJob = null
         muteWatch.release()
         faceDown?.release()
         c.cast.detach(player)
@@ -904,6 +917,8 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         // Next pressed (or a song picked) before this one had its say: a skip, for recommendations' sake.
         flushPlayTime(skipped = reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
         applyLiveVideo()
+        rateJob?.cancel(); rateJob = null
+        rateGate.reset()
         val song = mediaItem?.toSong() ?: run {
             applySongAdjustment(SongAdjustment.NORMAL, apply = false)
             c.player.publishAdjustment(SongAdjustment.NORMAL)
@@ -965,22 +980,12 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         if (song.isEpisode) {
             val resume = c.episodes.positionOf(song.id)
             if (resume > 0 && player.currentPosition < 5_000) player.seekTo(resume)
-            // (At 1× while casting: the speaker or TV plays at its own speed.)
-            val speed = if (c.cast.casting) 1f else episodeSpeed
-            if (player.playbackParameters.speed != speed) player.setPlaybackSpeed(speed)
-        } else {
-            // Songs at the speed picked with the Speed button (1.7.4; 1× unless picked, always 1× live or casting).
-            val speed = if (c.cast.casting || song.isLive) 1f else musicSpeed
-            // Not mid-blend: the blend sets the tempo itself, and the picked speed comes back once it settles.
-            if (lastWasEpisode || !mixing()) {
-                val wanted = androidx.media3.common.PlaybackParameters(if (speedPlays) speed else 1f, if (speedPlays) pitchNow() else 1f)
-                if (player.playbackParameters != wanted) player.playbackParameters = wanted
-            }
-            // Watching a podcast isn't a wish for music videos: music after it starts as the song.
-            if (lastWasEpisode) videoWanted = false
+        } else if (lastWasEpisode) {
+            // Watching a podcast is not a wish for music videos.
+            videoWanted = false
         }
         lastWasEpisode = song.isEpisode
-        if (song.isEpisode || speedPlays) applyPitch()
+        applyRequestedRate()
         applySkipSilence()
         // Already playing: a seamless move on (gapless, or a Mix blend); nothing to time.
         startedLoading = if (player.isPlaying) null else song.id to SystemClock.elapsedRealtime()
@@ -1025,46 +1030,72 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         scheduleSave()
     }
 
-    /** Podcast episodes' playback speed (the player's ⋯ sets it); music always plays at 1×. */
+    /** The user's requested rate and pitch are separate from the output's accepted values. */
     var episodeSpeed = 1f
         set(v) {
-            field = v
-            if (player.currentMediaItem?.toSong()?.isEpisode == true && !c.cast.casting) player.setPlaybackSpeed(v)
+            if (!v.isFinite()) return
+            field = v.coerceIn(.5f, 3f)
+            if (::player.isInitialized && player.currentMediaItem?.toSong()?.isEpisode == true) scheduleRate()
         }
     private var lastWasEpisode = false
-
-    /**
-     * Songs' playback speed (1.7.4, the Speed button the listener can put under the player); 1× unless they pick another.
-     * A crossfade blends at the songs' own speed and settles back to 1×, after which [onPlaybackParametersChanged] puts
-     * this speed back.
-     */
     private var musicSpeed = 1f
     private var musicPitch = 0
+    private val rateGate = PlaybackRateGate()
+    private var rateOutput: RateOutput? = null
+    private var rateJob: Job? = null
 
     internal fun adjustmentTransitionBusy() = mixing()
 
     internal fun applySongAdjustment(value: SongAdjustment, apply: Boolean = true) {
         musicSpeed = value.speed
         musicPitch = value.pitch
-        if (!apply || !::player.isInitialized || mixing() || !speedPlays) return
-        val song = player.currentMediaItem?.toSong() ?: return
-        if (song.isEpisode || song.isLive || c.cast.casting) return
-        val wanted = androidx.media3.common.PlaybackParameters(musicSpeed, pitchNow())
-        if (player.playbackParameters != wanted) player.playbackParameters = wanted
+        if (apply) scheduleRate()
     }
 
-    /** The pitch to play at now: Sing's key and the listener's own pitch, for songs (episodes, live and casting at 1). */
+    // Trailing update at most once every 50ms during a drag, not a debounce that waits for release.
+    // The final value is also flushed by the controls' completion callback.
+    private fun scheduleRate() {
+        if (!::player.isInitialized || rateJob?.isActive == true) return
+        rateJob = scope.launch {
+            delay(50)
+            rateJob = null
+            applyRequestedRate()
+        }
+    }
+
+    internal fun flushRate() {
+        rateJob?.cancel(); rateJob = null
+        applyRequestedRate()
+    }
+
+    /** Sing's key and the song's independent semitone adjustment; restrictions apply to both. */
     private fun pitchNow(): Float {
-        val song = player.currentMediaItem?.toSong()
-        val own = if (song == null || song.isEpisode || song.isLive || c.cast.casting) 0 else musicPitch
-        return singPitch() * Math.pow(2.0, own / 12.0).toFloat()
+        val song = player.currentMediaItem?.toSong() ?: return 1f
+        if (song.isEpisode || song.isLive || c.cast.casting) return 1f
+        return singPitch() * Math.pow(2.0, musicPitch / 12.0).toFloat()
     }
 
-    /** Puts [pitchNow] on the player (the speed stays); returns it. */
     private fun applyPitch(): Float {
         val pitch = pitchNow()
-        if (player.playbackParameters.pitch != pitch) player.playbackParameters = androidx.media3.common.PlaybackParameters(player.playbackParameters.speed, pitch)
+        scheduleRate()
         return pitch
+    }
+
+    private fun applyRequestedRate() {
+        if (!::player.isInitialized || mixing()) return
+        val song = player.currentMediaItem?.toSong() ?: return
+        val request = when {
+            c.cast.casting || song.isLive -> RatePair.NORMAL
+            song.isEpisode -> RatePair(episodeSpeed, 1f)
+            else -> RatePair(musicSpeed, pitchNow())
+        }
+        val output = rateOutput
+        val supported = output == null || SpeedOutput.supportsRate(output.encoding, output.offload, output.tunneling)
+        val wanted = if (supported) request else RatePair.NORMAL
+        val current = player.playbackParameters.let { RatePair(it.speed, it.pitch) }
+        if (!rateGate.take(wanted, current, output, request)) return
+        AudioDiagnostics.log("speed", "apply speed=${wanted.speed}, pitch=${wanted.pitch}, outputSupported=$supported")
+        player.playbackParameters = PlaybackParameters(wanted.speed, wanted.pitch)
     }
 
     /**
@@ -1117,28 +1148,18 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     /** A blend owns the volume and speed now: an end-of-song one, or a skip-blend (1.8.8: so the listener's speed isn't reset). */
     private fun mixing() = (::mix.isInitialized && mix.blending) || (::skipFade.isInitialized && skipFade.active)
 
-    /**
-     * #510: the audio output can play a speed or pitch other than 1× ([SpeedOutput.plays]); false while the track made
-     * last is float PCM, which Media3 sends past every audio processor, its speed changer too.
-     */
-    private var speedPlays = true
-
-    override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
-        if (playbackParameters.speed == 1f) restoreMusicSpeed()
-        if (c.sing.onNow) singAhead()
+    override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+        // Acknowledgement only. Reapplying inside this callback can oscillate forever when the
+        // sink/device declines a value, including the interval before AudioTrackInitialized.
+        if (!mixing() && rateGate.rejected(RatePair(playbackParameters.speed, playbackParameters.pitch))) {
+            AudioDiagnostics.log("speed", "output reported speed=${playbackParameters.speed}, pitch=${playbackParameters.pitch}; no automatic retry")
+        }
     }
 
-    /**
-     * The picked speed back on a song, once nothing else is steering it: after a blend, which ends at 1× either by
-     * settling (still marked as blending while it sets 1×) or without changing the speed at all.
-     */
+    /** Explicit ownership handoff: a Mix/skip blend or cast ended. Restore both parameters once. */
     private fun restoreMusicSpeed() {
-        if (musicSpeed == 1f || mixing() || player.playbackParameters.speed == musicSpeed) return
-        // #510: an output that can't play it puts the speed back to 1× itself; putting the picked one back each time
-        // made the two go back and forth for as long as Prism ran.
-        if (!speedPlays) return
-        val song = player.currentMediaItem?.toSong() ?: return
-        if (!song.isEpisode && !song.isLive && !c.cast.casting) player.setPlaybackSpeed(musicSpeed)
+        rateGate.reset()
+        scheduleRate()
     }
 
     /** Remembers how far into the playing episode the listener is (see [com.prism.music.data.EpisodeProgress]). */
@@ -1200,6 +1221,10 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     }
 
     override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        if (playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+            rateGate.reset()
+            scheduleRate()
+        }
         // #216: the explicit song left current when none that may play came after it stays paused, whatever presses Play.
         if (!playWhenReady || c.queue.followingHost) return
         val song = player.currentMediaItem?.toSong() ?: return
@@ -3601,6 +3626,7 @@ private const val AUTOPLAY_WAIT_MS = 15_000L
  * app's codecs when another one needs them (1.7.9's night check). Unreadable bytes are a [androidx.media3.common.ParserException],
  * handled on their own; a format this phone can't decode has its own error codes and isn't retried.
  */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal fun stuckPlaying(error: Throwable): Boolean = generateSequence(error) { it.cause }.any {
     it is androidx.media3.common.util.StuckPlayerException && it.stuckType == androidx.media3.common.util.StuckPlayerException.STUCK_PLAYING_NO_PROGRESS
 }
@@ -3611,6 +3637,7 @@ private const val STUCK_TRIES = 2
 /** The standby service's moment in the foreground (#569): its own id, never Media3's 1001 that the playing one uses. */
 private const val STANDBY_NOTIFICATION_ID = 1569
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal fun decoderLost(error: PlaybackException): Boolean =
     (error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED || error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED) &&
         generateSequence(error as Throwable) { it.cause }.none { it is androidx.media3.common.ParserException }

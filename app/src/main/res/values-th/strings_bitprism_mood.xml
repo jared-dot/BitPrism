@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_mood_for_you">อารมณ์เพลงสำหรับคุณ</string>
+    <string name="bp_mood_energy_desc">เพลงพลังสูงให้คุณเคลื่อนไหวต่อไป</string>
+    <string name="bp_mood_relax_desc">เสียงเพลงผ่อนคลายให้คุณพักใจ</string>
+    <string name="bp_mood_blue_desc">เพลงเศร้าเมื่อคุณต้องการ</string>
+    <string name="bp_mood_focus_desc">เพลงที่ช่วยให้มีสมาธิ</string>
+    <string name="bp_mood_love_desc">เพลงโรแมนติกสำหรับช่วงเวลานี้</string>
+    <string name="bp_mood_good_desc">เพลงสดใสให้วันของคุณมีความสุข</string>
+    <string name="bp_mood_discover_desc">สำรวจเพลงสำหรับอารมณ์นี้</string>
+</resources>

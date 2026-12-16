@@ -5,6 +5,7 @@ import com.prism.music.data.looks.BuiltInLooks
 import com.prism.music.data.looks.LookStore
 import com.prism.music.data.prefs.AppSettings
 import com.prism.music.data.prefs.Corners
+import com.prism.music.data.prefs.HomeHeader
 import com.prism.music.data.prefs.SettingsRepository
 import com.prism.music.data.prefs.asItComes
 import com.prism.music.ui.screens.settings.playerSetting
@@ -54,7 +55,7 @@ class NewInstallResetsTest {
 
     private suspend fun tidyUp() {
         settings.editNow { it.clear() }
-        withTimeout(5_000) { settings.stored.first { !it.onboarded && !it.performanceMode && it.view.coverFlight == AppSettings().view.coverFlight } }
+        withTimeout(5_000) { settings.stored.first { !it.onboarded && !it.performanceMode && it.view.coverFlight == settings.officialDefaults().view.coverFlight } }
         File(app.filesDir, "looks").deleteRecursively()
         app.getSharedPreferences("looks", android.content.Context.MODE_PRIVATE).edit().clear().commit()
     }
@@ -67,6 +68,24 @@ class NewInstallResetsTest {
 
     private suspend fun stored(cond: (AppSettings) -> Boolean): AppSettings = withTimeout(5_000) { settings.stored.first(cond) }
 
+    @Test fun homeOnlyIsTheDefaultAndExplicitHeadersSurviveNativeBackup(): Unit = runBlocking {
+        assertEquals(HomeHeader.TITLE_ONLY, AppSettings().home.header)
+        assertEquals(HomeHeader.TITLE_ONLY, settings.officialDefaults().home.header)
+        stored { it.home.header == HomeHeader.TITLE_ONLY }
+        for (choice in HomeHeader.entries.filter { it != HomeHeader.TITLE_ONLY }) {
+            settings.setHomeHeader(choice)
+            stored { it.home.header == choice }
+            val backup = settings.forBackup(settings = true, accounts = false)
+            assertEquals("s:${choice.name}", backup["home_header"])
+            settings.resetOfficialDefaults()
+            stored { it.home.header == HomeHeader.TITLE_ONLY }
+            settings.fromBackup(backup, settings = true, accounts = false, native = true)
+            stored { it.home.header == choice }
+        }
+        settings.resetLookKeys(listOf("home_header"))
+        stored { it.home.header == HomeHeader.TITLE_ONLY }
+    }
+
     // ------------------------------------------------------------ The resets
 
     @Test fun resetLookAfterTheFirstRunIsPrismsOwnLook(): Unit = runBlocking {
@@ -75,7 +94,7 @@ class NewInstallResetsTest {
         settings.setCorners(Corners.SHARP)
         withTimeout(5_000) { looks.currentId.first { it == null } }
         settings.resetLook()
-        withTimeout(5_000) { settings.lookValues.first { it["corners"] == null } }
+        withTimeout(5_000) { settings.lookValues.first { it == settings.lookAfter(emptyMap()) } }
         delay(500)
         assertEquals("Reset look leaves the five on", allOn, fiveOf(settings.stored.value))
         assertEquals("and Prism's own Look is the one in use", "prism", looks.currentId.value)
@@ -106,7 +125,7 @@ class NewInstallResetsTest {
 
     /** The one baseline the pages compare with is what the store reads as, as Prism comes, with and without the marker. */
     @Test fun howItComesIsWhatTheStoreHolds(): Unit = runBlocking {
-        assertEquals(AppSettings(), AppSettings().asItComes())
+        assertEquals(settings.officialDefaults(), AppSettings().asItComes())
         settings.editNow { it[booleanPreferencesKey("new_install_look")] = true }
         val s = withTimeout(5_000) { settings.flow.first { it.behavior.newInstallLook } }
         assertEquals("only these five differ", allOn, fiveOf(s.asItComes()))
@@ -125,23 +144,29 @@ class NewInstallResetsTest {
     // ------------------------------------------------------------ Without the marker: as before
 
     @Test fun withoutTheMarkerEverythingIsAsBefore(): Unit = runBlocking {
-        // Someone who turned the five on by hand (set up before 1.8.6): no marker.
+        // These five are on in the approved Prism Glass default, even without the
+        // marker. Explicitly turn them off to keep the changed-dot/reset coverage.
+        assertEquals(allOn, fiveOf(settings.officialDefaults()))
         settings.editNow { p ->
             p[booleanPreferencesKey("onboarded")] = true
-            five.forEach { p[booleanPreferencesKey(it)] = true }
+            five.forEach { p[booleanPreferencesKey(it)] = false }
         }
-        val s = stored { it.onboarded && fiveOf(it) == allOn }
+        val s = stored { it.onboarded && fiveOf(it) == allOff }
+        assertFalse(s.behavior.newInstallLook)
         for (k in listOf("canvas_fills_background", "cover_flight", "cover_flight_back")) assertTrue("$k counts as changed", playerSetting(k).changed(s))
-        assertTrue("Theme & colors lists the screen backgrounds", themeColorsChanges(s, dark = true).isNotEmpty())
-        // Player's reset puts its three off, as before; the other two stay.
+        // Player owns its three original defaults and the linked background fade; album artwork is separate.
         resetPlayerPage(settings, s)
-        assertEquals(listOf(true, true, false, false, false), fiveOf(stored { !it.view.coverFlight && !it.behavior.canvas.fillsBackground }))
-        // A page's reset by keys, then Reset look: all off.
-        settings.resetLookKeys(listOf("backdrop_fade"))
+        assertEquals(listOf(false, true, true, true, true), fiveOf(stored { it.view.coverFlight && it.behavior.canvas.fillsBackground && it.view.backdropFade }))
+        // Reset by keys independently, then reset the Look without fabricating a first-run marker.
+        settings.setBackdropFade(false)
         stored { !it.view.backdropFade }
+        settings.resetLookKeys(listOf("backdrop_fade"))
+        stored { it.view.backdropFade }
         settings.resetLook()
-        assertEquals(allOff, fiveOf(stored { fiveOf(it) == allOff }))
-        // And with nothing stored, a fresh phone before its first run: Reset look is Prism's Look, all five off.
+        val reset = stored { fiveOf(it) == allOn }
+        assertEquals(allOn, fiveOf(reset))
+        assertFalse(reset.behavior.newInstallLook)
+        // The customized defaults identify Prism's own Look.
         val looks = LookStore(app, settings, scope)
         withTimeout(5_000) { looks.currentId.first { it == "prism" } }
     }

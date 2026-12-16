@@ -153,12 +153,12 @@ class SettingsKitTest {
             }
         }
         val switches = compose.onAllNodes(hasTestTag(SettingsTags.ROW_SWITCH))
-        switches[0].assertHeightIsEqualTo(56.dp)
-        switches[1].assertHeightIsEqualTo(64.dp)
-        compose.onNodeWithTag(SettingsTags.ROW_PICK).assertHeightIsEqualTo(64.dp)
+        switches[0].assertHeightIsEqualTo(54.dp)
+        switches[1].assertHeightIsEqualTo(62.dp)
+        compose.onNodeWithTag(SettingsTags.ROW_PICK).assertHeightIsEqualTo(62.dp)
         val links = compose.onAllNodes(hasTestTag(SettingsTags.ROW_LINK))
-        links[0].assertHeightIsEqualTo(56.dp)
-        links[1].assertHeightIsEqualTo(64.dp)
+        links[0].assertHeightIsEqualTo(54.dp)
+        links[1].assertHeightIsEqualTo(62.dp)
     }
 
     private fun layoutOf(text: String): TextLayoutResult {
@@ -676,8 +676,8 @@ class SettingsKitTest {
         assertEquals(listOf("", "Last: yesterday"), rows.map { it.config[SettingsRowValue] })
         // Same heights as any link; the chevron is what's gone: the action's title line runs on to the row's end gutter.
         val links = compose.onAllNodes(hasTestTag(SettingsTags.ROW_LINK))
-        links[0].assertHeightIsEqualTo(56.dp)
-        links[1].assertHeightIsEqualTo(64.dp)
+        links[0].assertHeightIsEqualTo(54.dp)
+        links[1].assertHeightIsEqualTo(62.dp)
         fun pixels(i: Int): Int {
             // What's drawn in the chevron's place (18 dp before the row's 16 dp end gutter, in the middle of the row),
             // against the row's own ground beside it.

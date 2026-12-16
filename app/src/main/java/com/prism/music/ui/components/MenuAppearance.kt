@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
@@ -21,9 +22,11 @@ internal fun MenuAppearance(surface: Color, opacity: Float, content: @Composable
     val accent = readableOn(scheme.primary, background)
     val error = readableOn(scheme.error, background)
     val group = lerp(background, ink, .10f)
-    val colors = scheme.copy(surface = background, onSurface = ink, onBackground = ink,
-        onSurfaceVariant = secondary, primary = accent, error = error, surfaceContainerHigh = group,
-        surfaceContainer = group, outline = secondary, outlineVariant = lerp(background, ink, .18f))
+    val colors = remember(scheme, background, ink, secondary, accent, error, group) {
+        scheme.copy(surface = background, onSurface = ink, onBackground = ink,
+            onSurfaceVariant = secondary, primary = accent, error = error, surfaceContainerHigh = group,
+            surfaceContainer = group, outline = secondary, outlineVariant = lerp(background, ink, .18f))
+    }
     MaterialTheme(colorScheme = colors) {
         CompositionLocalProvider(LocalContentColor provides ink, content = content)
     }

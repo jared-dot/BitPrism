@@ -115,11 +115,11 @@ object SettingsMap {
         mapOf(
             // Customize Prism's own page held the theme and Motion (its list of look pages is the root's first group now).
             "appearance" to Alias(SettingsPageId.THEME_COLORS),
-            "looks" to Alias(SettingsPageId.LOOKS),
-            "color" to Alias(SettingsPageId.THEME_COLORS, tr(R.string.spectrum)),
-            "glass" to Alias(SettingsPageId.THEME_COLORS, tr(R.string.backgrounds)),
-            "text" to Alias(SettingsPageId.TEXT_ICONS),
-            "icons" to Alias(SettingsPageId.TEXT_ICONS, tr(R.string.icons)),
+            "looks" to Alias(SettingsPageId.THEME_COLORS),
+            "color" to Alias(SettingsPageId.THEME_COLORS, tr(R.string.accent)),
+            "glass" to Alias(SettingsPageId.THEME_COLORS, tr(R.string.glass)),
+            "text" to Alias(SettingsPageId.TEXT_ICONS, tr(R.string.text_size)),
+            "icons" to Alias(SettingsPageId.THEME_COLORS, tr(R.string.app_icon)),
             "interface" to Alias(SettingsPageId.TABS_MINI_PLAYER),
             "home" to Alias(SettingsPageId.HOME_LIBRARY),
             "player" to Alias(SettingsPageId.PLAYER),
@@ -156,7 +156,7 @@ object SettingsMap {
             ("icons" to tr(R.string.home_screen_widgets)) to SettingsPageId.THEME_COLORS,
             ("library" to tr(R.string.liked_songs)) to SettingsPageId.HOME_LIBRARY,
             ("library" to tr(R.string.imp_title)) to SettingsPageId.ACCOUNTS_SHARING,
-            ("appearance" to tr(R.string.customize_this)) to SettingsPageId.LOOKS,
+            ("appearance" to tr(R.string.customize_this)) to SettingsPageId.THEME_COLORS,
         )
     }
 
@@ -173,6 +173,7 @@ object SettingsMap {
         val page: SettingsPageId
         val at: String?
         when {
+            own == SettingsPageId.LOOKS -> { page = SettingsPageId.THEME_COLORS; at = null }
             own != null -> { page = own; at = group }
             alias != null -> {
                 val moved = group?.let { movedGroups[key to it] }

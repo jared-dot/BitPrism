@@ -98,61 +98,73 @@ private fun mix(a: Int, b: Int, f: Float): Int {
 }
 
 private fun buildArtistTransition(decoded: Bitmap, ratio: Float, checkpoint: () -> Unit): PrismaArtistArt {
-    val scale = minOf(1f, 960f / decoded.width, 1800f / decoded.height)
-    val input = if (scale < 1f) Bitmap.createScaledBitmap(decoded, (decoded.width * scale).roundToInt().coerceAtLeast(1), (decoded.height * scale).roundToInt().coerceAtLeast(1), true) else decoded
-    var luma = 0.0
-    for (y in 0..3) for (x in 0..7) {
-        val c = input.getPixel((x * (input.width - 1) / 7), (y * (input.height - 1) / 20))
-        luma += ((c ushr 16 and 255) * .2126 + (c ushr 8 and 255) * .7152 + (c and 255) * .0722) / 255.0
+    val temporaries = mutableListOf<Bitmap>()
+    fun own(bitmap: Bitmap): Bitmap {
+        if (bitmap !== decoded && temporaries.none { it === bitmap }) temporaries += bitmap
+        return bitmap
     }
-    val darkTop = luma / 32.0 < .53
-    val width = input.width.coerceAtLeast(1)
-    val height = (width * ratio).roundToInt().coerceAtLeast(1)
-    val extension = (width * 1.1f).roundToInt().coerceAtLeast(1)
-    val total = height + extension
-    val combined = Bitmap.createBitmap(width, total, Bitmap.Config.ARGB_8888)
-    // The shader mirrors the source at its true lower edge, without scaling or a second crop.
-    val canvas = Canvas(combined)
-    // Identical center-crop geometry to the immediate thumbnail; square covers remain complete.
-    val original = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val zoom = maxOf(width.toFloat() / input.width, height.toFloat() / input.height)
-    val left = (width - input.width * zoom) / 2f
-    val top = (height - input.height * zoom) / 2f
-    Canvas(original).drawBitmap(input, null, RectF(left, top, left + input.width * zoom, top + input.height * zoom), Paint(Paint.FILTER_BITMAP_FLAG))
-    canvas.drawRect(0f, 0f, width.toFloat(), total.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG).apply {
-        shader = BitmapShader(original, Shader.TileMode.CLAMP, Shader.TileMode.MIRROR)
-    })
-    original.recycle()
-    checkpoint()
-    val sw = minOf(width, 256)
-    val sh = (total.toFloat() * sw / width).roundToInt().coerceAtLeast(2)
-    val small = Bitmap.createScaledBitmap(combined, sw, sh, true)
-    val mid = boxBlur(small, 3, (sw / 32).coerceAtLeast(2))
-    val far = boxBlur(small, 3, (sw / 7).coerceAtLeast(3))
-    val midFull = Bitmap.createScaledBitmap(mid, width, total, true)
-    val farFull = Bitmap.createScaledBitmap(far, width, total, true)
-    val sharp = IntArray(width); val m = IntArray(width); val f = IntArray(width)
-    for (y in 0 until total) {
-        if (y % 32 == 0) checkpoint()
-        val t = y.toFloat() / height
-        val a = ArtistTransitionGeometry.moderate(t)
-        val b = ArtistTransitionGeometry.strong(t)
-        if (a == 0f && b == 0f) continue
-        combined.getPixels(sharp, 0, width, 0, y, width, 1)
-        midFull.getPixels(m, 0, width, 0, y, width, 1)
-        farFull.getPixels(f, 0, width, 0, y, width, 1)
-        for (x in sharp.indices) sharp[x] = mix(mix(sharp[x], m[x], a), f[x], b)
-        combined.setPixels(sharp, 0, width, 0, y, width, 1)
+    var result: Bitmap? = null
+    try {
+        val scale = minOf(1f, 960f / decoded.width, 1800f / decoded.height)
+        val input = own(if (scale < 1f) Bitmap.createScaledBitmap(decoded, (decoded.width * scale).roundToInt().coerceAtLeast(1), (decoded.height * scale).roundToInt().coerceAtLeast(1), true) else decoded)
+        var luma = 0.0
+        for (y in 0..3) for (x in 0..7) {
+            val c = input.getPixel((x * (input.width - 1) / 7), (y * (input.height - 1) / 20))
+            luma += ((c ushr 16 and 255) * .2126 + (c ushr 8 and 255) * .7152 + (c and 255) * .0722) / 255.0
+        }
+        val darkTop = luma / 32.0 < .53
+        val width = input.width.coerceAtLeast(1)
+        val height = (width * ratio).roundToInt().coerceAtLeast(1)
+        val extension = (width * 1.1f).roundToInt().coerceAtLeast(1)
+        val total = height + extension
+        val combined = own(Bitmap.createBitmap(width, total, Bitmap.Config.ARGB_8888))
+        // The shader mirrors the source at its true lower edge, without scaling or a second crop.
+        val canvas = Canvas(combined)
+        // Identical center-crop geometry to the immediate thumbnail; square covers remain complete.
+        val original = own(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888))
+        val zoom = maxOf(width.toFloat() / input.width, height.toFloat() / input.height)
+        val left = (width - input.width * zoom) / 2f
+        val top = (height - input.height * zoom) / 2f
+        Canvas(original).drawBitmap(input, null, RectF(left, top, left + input.width * zoom, top + input.height * zoom), Paint(Paint.FILTER_BITMAP_FLAG))
+        canvas.drawRect(0f, 0f, width.toFloat(), total.toFloat(), Paint(Paint.FILTER_BITMAP_FLAG).apply {
+            shader = BitmapShader(original, Shader.TileMode.CLAMP, Shader.TileMode.MIRROR)
+        })
+        original.recycle()
+        checkpoint()
+        val sw = minOf(width, 256)
+        val sh = (total.toFloat() * sw / width).roundToInt().coerceAtLeast(2)
+        val small = own(Bitmap.createScaledBitmap(combined, sw, sh, true))
+        val mid = own(boxBlur(small, 3, (sw / 32).coerceAtLeast(2)))
+        val far = own(boxBlur(small, 3, (sw / 7).coerceAtLeast(3)))
+        val midFull = own(Bitmap.createScaledBitmap(mid, width, total, true))
+        val farFull = own(Bitmap.createScaledBitmap(far, width, total, true))
+        val sharp = IntArray(width); val m = IntArray(width); val f = IntArray(width)
+        for (y in 0 until total) {
+            if (y % 32 == 0) checkpoint()
+            val t = y.toFloat() / height
+            val a = ArtistTransitionGeometry.moderate(t)
+            val b = ArtistTransitionGeometry.strong(t)
+            if (a == 0f && b == 0f) continue
+            combined.getPixels(sharp, 0, width, 0, y, width, 1)
+            midFull.getPixels(m, 0, width, 0, y, width, 1)
+            farFull.getPixels(f, 0, width, 0, y, width, 1)
+            for (x in sharp.indices) sharp[x] = mix(mix(sharp[x], m[x], a), f[x], b)
+            combined.setPixels(sharp, 0, width, 0, y, width, 1)
+        }
+        val art = PrismaArtistArt(combined.asImageBitmap(), height, width, combined.allocationByteCount, darkTop)
+        result = combined
+        return art
+    } finally {
+        // Coil owns decoded; the returned bitmap belongs to the bounded hero cache.
+        temporaries.forEach { if (it !== result && !it.isRecycled) it.recycle() }
     }
-    listOf(midFull, farFull, mid, far, small).distinct().filter { it !== combined }.forEach { it.recycle() }
-    if (input !== decoded) input.recycle()
-    return PrismaArtistArt(combined.asImageBitmap(), height, width, combined.allocationByteCount, darkTop)
 }
 
 /** Same edge-to-edge bounds for immediate thumbnail and processed hero; extension never affects measurement. */
 @Composable
 internal fun CollectionArtwork(art: PrismaArtistArt?, url: String?, heroHeight: Dp, background: Color,
-                               modifier: Modifier = Modifier, scrollProgress: () -> Float = { 0f }) {
+                               modifier: Modifier = Modifier, scrollProgress: () -> Float = { 0f },
+                               motionUrl: String? = null, onArtworkError: () -> Unit = {}) {
     val scroll = rememberUpdatedState(scrollProgress)
     val dynamicBlur = remember {
         dev.chrisbanes.haze.blur.HazeBlurStyle {
@@ -166,16 +178,19 @@ internal fun CollectionArtwork(art: PrismaArtistArt?, url: String?, heroHeight: 
     val useDynamicBlur = android.os.Build.VERSION.SDK_INT >= 31 && !com.prism.music.ui.theme.LocalAppSettings.current.performanceMode
 
     var headerPx by remember { mutableIntStateOf(0) }
+    // Key readiness by the exact URL, so a stale player can never hide a new artist's still.
+    val readyState = remember(motionUrl) { mutableStateOf(false) }
+    val motionReady = ArtistHeroPresentation.usesMotion(motionUrl, readyState.value)
     Box(modifier.clipToBounds().background(background).onSizeChanged { headerPx = it.height }) {
         // The mirror remains decorative; only the physical hero participates in the shared transition.
-        if (art != null) ComposeCanvas(Modifier.matchParentSize()) {
+        if (!motionReady && art != null) ComposeCanvas(Modifier.matchParentSize()) {
             val hero = heroHeight.toPx().coerceAtLeast(1f)
             val imageHeight = (art.bitmap.height.toFloat() / art.originalHeight * hero).roundToInt().coerceAtLeast(1)
             if (size.width > 0f && size.height > hero) clipRect(top = hero) {
                 drawImage(art.bitmap, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.roundToInt().coerceAtLeast(1), imageHeight))
             }
         }
-        if (art == null && url != null) {
+        if (!motionReady && art == null && url != null) {
             // Only the clipped top of this flipped thumbnail is visible below the hero.
             // It shares the same URL/cache and disappears as soon as the processed mirror is available.
             AsyncImage(url, null, contentScale = ContentScale.Crop,
@@ -183,13 +198,13 @@ internal fun CollectionArtwork(art: PrismaArtistArt?, url: String?, heroHeight: 
                     .graphicsLayer { scaleY = -1f }.blur(24.dp))
         }
         Box(Modifier.fillMaxWidth().height(heroHeight).collectionArtworkMotion(destination = true).clipToBounds()) {
-        Box(Modifier.matchParentSize().then(if (useDynamicBlur && blurEnabled && (art != null || url != null))
+        if (!motionReady) Box(Modifier.matchParentSize().then(if (useDynamicBlur && blurEnabled && (art != null || url != null))
             Modifier.hazeBlur(input = dev.chrisbanes.haze.HazeInput.Content, style = dynamicBlur,
                 performanceMode = dev.chrisbanes.haze.HazePerformanceMode.Default) else Modifier)) {
         if (art == null && url == null) Box(Modifier.matchParentSize().background(
             Brush.verticalGradient(listOf(background, androidx.compose.ui.graphics.lerp(background, com.prism.music.ui.theme.LocalUserAccent.current, .12f), background))))
         if (art == null && url != null) {
-            AsyncImage(url, null, contentScale = ContentScale.Crop,
+            AsyncImage(url, null, contentScale = ContentScale.Crop, onError = { onArtworkError() },
                 modifier = Modifier.fillMaxWidth().height(heroHeight))
         }
         if (art != null) ComposeCanvas(Modifier.matchParentSize()) {
@@ -199,11 +214,24 @@ internal fun CollectionArtwork(art: PrismaArtistArt?, url: String?, heroHeight: 
             clipRect { drawImage(art.bitmap, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.roundToInt().coerceAtLeast(1), imageHeight)) }
         }
         }
+        // Borrow the existing silent, looping Canvas player only while the artist hero is visible.
+        if (motionUrl != null) key(motionUrl) {
+            com.prism.music.ui.player.CanvasPlayer(com.prism.music.data.canvas.CanvasArtwork(motionUrl),
+                saved = false, isPlaying = true, modifier = Modifier.matchParentSize(), bottomFade = 0f,
+                exclusivePresentation = true, onFrameAvailable = { readyState.value = it },
+                presentationBlurDp = { if (useDynamicBlur && blurEnabled) com.prism.music.ui.theme.ScrollOpticsPolicy.heroBlur(scroll.value()) else 0f })
+        }
         // The upper gradient is part of the actual shared artwork. When Navigation Compose
         // lifts it to its shared overlay, the gradient no longer stays behind the raw image.
         ComposeCanvas(Modifier.matchParentSize()) {
             val hero = heroHeight.toPx().coerceAtLeast(1f)
             drawCollectionFade(hero, if (headerPx > 0) headerPx.toFloat() else hero * 1.30f, background, 10.dp.toPx())
+            // The still hero uses a mirrored photo extension. Motion has no second photo:
+            // complete the existing fade at the seam, without moving the title or hero.
+            if (motionReady) drawRect(Brush.verticalGradient(
+                0f to Color.Transparent, ArtistHeroPresentation.SEAM_FADE_START to Color.Transparent, 1f to background,
+                endY = hero,
+            ))
         }
         }
         // The decorative extension stays in the page, with a matching continuation of the

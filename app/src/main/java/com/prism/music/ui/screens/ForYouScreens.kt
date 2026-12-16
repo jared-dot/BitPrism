@@ -232,7 +232,9 @@ fun NewReleasesSection(cfg: HomeSectionConfig) {
     // #311: with the page's "Favorite artists only" on, Home's section keeps to them too.
     val favorites by c.artistPrefs.favorites.collectAsState()
     val starredOnly = remember { c.library.sortOf(ReleaseRadar.STARRED_ONLY) != null }
-    val releases = if (starredOnly) ReleaseRadar.fromFavorites(recent, favorites.map { it.id }.toSet()) else recent
+    val releases = remember(recent, favorites, starredOnly) {
+        if (starredOnly) ReleaseRadar.fromFavorites(recent, favorites.map { it.id }.toSet()) else recent
+    }
     if (releases.isEmpty()) return
     SectionHeader(cfg.title, strapline = tr(R.string.from_artists_you_listen_to), onMore = { nav.go(Routes.NEW_RELEASES) })
     StyledItems(cfg.style, releases.take(15).map { it.asItem() }) { nav.openCollectionItem(it) }

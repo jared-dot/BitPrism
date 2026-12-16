@@ -80,10 +80,10 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         assertBudgets("defaults")
         // The ledger's layout with a fresh install's settings.
         assertEquals(
-            listOf(t(R.string.what_plays_next), t(R.string.playback_queue_and_shuffle), t(R.string.playback_song_to_song), t(R.string.stopping_and_pausing)),
+            listOf(t(R.string.what_plays_next), t(R.string.playback_queue_and_shuffle), t(R.string.playback_song_to_song), t(R.string.bp_neural_group), t(R.string.stopping_and_pausing)),
             groupTitles(),
         )
-        assertEquals(listOf(7, 5, 3, 5), groupSizes())
+        assertEquals(listOf(5, 5, 5, 3, 5), groupSizes())
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         // No group is named as the page, and none as one of its own rows (§2.7: "Crossfade" was both).
         assertTrue(groupTitles().none { it == SettingsPageId.PLAYBACK.title })
@@ -92,12 +92,16 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         assertEquals(1, compose.onAllNodes(hasTestTag(SettingsTags.JUMP_CHIPS)).fetchSemanticsNodes().size)
         // Each row is the type the ledger gives it.
         assertEquals(SettingsTags.ROW_PICK, typeOf(queueEnds))
-        assertEquals(QueueEnd.MIXED.label, valueOf(queueEnds))
+        assertEquals(QueueEnd.STOP.label, valueOf(queueEnds))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(noRepeats))
-        assertEquals(SettingsTags.ROW_SLIDER, typeOf(longest))
+        assertFalse(hasRow(longest))
         // 1.8.8: four choices with Automix, as example cards in a sheet.
         assertEquals(SettingsTags.ROW_PICK, typeOf(crossfade))
-        assertEquals(Crossfade.OFF.label, valueOf(crossfade))
+        assertEquals(Crossfade.AUTO.label, valueOf(crossfade))
+        assertEquals(SettingsTags.ROW_PICK, typeOf(t(R.string.bp_neural_mode)))
+        assertEquals(t(R.string.bp_neural_off), valueOf(t(R.string.bp_neural_mode)))
+        assertEquals(SettingsTags.ROW_LINK, typeOf(t(R.string.bp_neural_install_two)))
+        assertEquals(SettingsTags.ROW_LINK, typeOf(t(R.string.bp_neural_install_four)))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(skipBlend))
         assertEquals(SettingsTags.ROW_PICK, typeOf(curve))
         assertEquals(CrossfadeCurve.EQUAL_POWER.label, valueOf(curve))
@@ -111,19 +115,23 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         until("crossfade on") { it.mix.on && !it.mix.auto }
         show()
         assertBudgets("crossfade on, fixed length")
-        assertEquals(listOf(7, 5, 6, 5), groupSizes())
+        assertEquals(listOf(5, 5, 6, 3, 5), groupSizes())
         assertEquals("6 s", valueOf(length))
     }
 
     /** Principle 8: every stored setting the ledger gives Playback has its control here, and the control stores it. */
     @Test fun everyStoredSettingHasItsControl() {
+        val d = container.settings.officialDefaults()
+        container.settings.setAutoplay(true)
+        container.settings.setAutoplaySource(AutoplaySource.MIXED)
+        container.settings.setMix(false)
+        until("mixed autoplay and crossfade off") { it.autoplay && it.autoplaySource == AutoplaySource.MIXED && !it.mix.on }
         show()
-        val d = AppSettings()
 
         // own_in_mix (1.8.8.5, #461): only with Yours and new, Some as Prism comes.
-        assertEquals(OwnInMix.SOME.label, valueOf(ownInMix))
-        choose(ownInMix, OwnInMix.LITTLE.label)
-        until("own_in_mix") { it.behavior.ownInMix == OwnInMix.LITTLE }
+        assertEquals(OwnInMix.LITTLE.label, valueOf(ownInMix))
+        choose(ownInMix, OwnInMix.SOME.label)
+        until("own_in_mix") { it.behavior.ownInMix == OwnInMix.SOME }
         // autoplay, autoplay_source: "When the queue ends".
         pick(queueEnds, QueueEnd.STOP.label)
         until("autoplay") { !it.autoplay }
@@ -175,7 +183,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         assertEquals("9 s", valueOf(length))
         // mix_beat_match, mix_keep_albums
         tap(beatMatch)
-        until("mix_beat_match") { it.mix.beatMatch }
+        until("mix_beat_match") { !it.mix.beatMatch }
         tap(keepAlbums)
         until("mix_keep_albums") { it.mix.keepAlbums }
         // crossfade_curve: in its pick sheet, one card a curve.
@@ -188,7 +196,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         assertEquals(CrossfadeCurve.LINEAR.label, valueOf(curve))
         // skip_blend (1.8.8)
         tap(skipBlend)
-        until("skip_blend") { it.sound.skipBlend }
+        until("skip_blend") { !it.sound.skipBlend }
 
         // Global startup adjustments are superseded by per-song controls.
         assertFalse(hasRow(speed) || hasRow(pitch))
@@ -196,7 +204,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         slide(sleepFade, 10f)
         until("sleep_fade") { it.sound.sleepFadeSeconds == 10 }
         tap(pauseFade)
-        until("pause_fade") { it.sound.pauseFade }
+        until("pause_fade") { !it.sound.pauseFade }
         tap(stopOnSwipe)
         until("stop_on_swipe_away") { it.stopOnSwipeAway }
         tap(pauseOnMute)
@@ -207,7 +215,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
 
         // Every row now differs from how Prism comes, says so, and the page still fits.
         assertBudgets("everything changed")
-        assertEquals(listOf(6, 5, 6, 5), groupSizes())
+        assertEquals(listOf(6, 5, 6, 3, 5), groupSizes())
         assertEquals(20, changedRows())
         // The root's line is live.
         val line = SettingsPageId.PLAYBACK.value(stored)
@@ -224,7 +232,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
                 it.mix.beatMatch == d.mix.beatMatch && it.mix.keepAlbums == d.mix.keepAlbums && it.stopOnSwipeAway == d.stopOnSwipeAway
         }
         assertEquals(0, changedRows())
-        assertEquals(listOf(7, 5, 3, 5), groupSizes())
+        assertEquals(listOf(5, 5, 5, 3, 5), groupSizes())
     }
 
     /** D57 and #416: the two new rows, off (as Prism was) until picked. */
@@ -279,8 +287,8 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
      */
     @Test fun blendWhenISkipIsASwitchUnderCrossfadeOffByDefault() {
         show()
-        assertFalse(stored.sound.skipBlend)
-        assertFalse(stored.mix.on)
+        assertTrue(stored.sound.skipBlend)
+        assertTrue(stored.mix.on)
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(skipBlend))
         // Right under the Crossfade row, in its group.
         assertEquals(skipBlend, rowsUnder(crossfade).firstOrNull())
@@ -294,11 +302,11 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         // A setting of how Prism plays, not of how it looks.
         assertTrue("skip_blend" in container.settings.notLookNames)
         tap(skipBlend)
-        until("skip_blend") { it.sound.skipBlend }
+        until("skip_blend") { !it.sound.skipBlend }
         assertEquals(1, changedRows())
         // Reset this page lists it and puts it back off.
         assertTrue(resetLines(confirm = true).any { it.startsWith("$skipBlend: ") })
-        until("skip_blend reset") { !it.sound.skipBlend }
+        until("skip_blend reset") { it.sound.skipBlend }
     }
 
     /**
@@ -307,6 +315,8 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
      * behind the ⓘ only; search finds it by DJ words; it isn't part of a Look; the root says so; Reset puts it back.
      */
     @Test fun automixIsTheFourthCardOffByDefault() {
+        container.settings.setMixBeatMatch(false)
+        until("beat match explicitly off") { !it.mix.beatMatch }
         show()
         assertFalse(stored.mix.automix)
         tap(crossfade)
@@ -325,7 +335,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         assertTrue(row(beatMatch).fetchSemanticsNode().config[SemanticsProperties.ToggleableState] == androidx.compose.ui.state.ToggleableState.On)
         assertFalse("the stored beat matching is kept for the other choices", stored.mix.beatMatch)
         row(keepAlbums).assertIsEnabled()
-        assertEquals(1, changedRows())
+        assertEquals(2, changedRows())
         assertTrue(tr(R.string.automix) in SettingsPageId.PLAYBACK.value(stored))
         // Behind the ⓘ only.
         assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasText(t(R.string.automix_info), substring = true)).fetchSemanticsNodes().size)
@@ -343,8 +353,8 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         pick(crossfade, Crossfade.AUTOMIX.label)
         until("automix again") { it.mix.automix }
         // Reset this page puts Crossfade back off, Automix with it.
-        assertTrue(resetLines(confirm = true).any { it.startsWith("$crossfade: ${Crossfade.AUTOMIX.label} → ${Crossfade.OFF.label}") })
-        until("reset") { !it.mix.on && !it.mix.automix }
+        assertTrue(resetLines(confirm = true).any { it.startsWith("$crossfade: ${Crossfade.AUTOMIX.label} → ${Crossfade.AUTO.label}") })
+        until("reset") { it.mix.on && it.mix.auto && !it.mix.automix && it.mix.beatMatch }
     }
 
     /** The Crossfade row's ⓘ text, as [crossfadeInfo] gives it with no last reason. */
