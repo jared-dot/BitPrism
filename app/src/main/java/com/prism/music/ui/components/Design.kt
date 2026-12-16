@@ -91,7 +91,7 @@ fun ScreenHeader(
 ) {
     val ui = LocalUi.current
     Row(
-        modifier.fillMaxWidth().statusBarsPadding().padding(start = com.prism.music.ui.theme.tabletContentInset(20.dp), end = com.prism.music.ui.theme.tabletContentInset(14.dp), top = ui.gap(8.dp), bottom = ui.gap(8.dp)).heightIn(min = 48.dp),
+        modifier.fillMaxWidth().statusBarsPadding().padding(start = com.prism.music.ui.theme.tabletContentInset(ReferencePageLayout.GUTTER.dp), end = com.prism.music.ui.theme.tabletContentInset(ReferencePageLayout.GUTTER.dp), top = ui.gap(8.dp), bottom = ui.gap(8.dp)).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -221,7 +221,7 @@ fun SubPage(
             verticalArrangement = Arrangement.spacedBy(spacing),
         ) {
             item(key = "subpage:title") {
-                Column(Modifier.padding(start = 20.dp - horizontalPadding.coerceAtMost(20.dp), end = 20.dp, bottom = 10.dp)) {
+                Column(Modifier.padding(start = (ReferencePageLayout.GUTTER.dp - horizontalPadding).coerceAtLeast(0.dp), end = (ReferencePageLayout.GUTTER.dp - horizontalPadding).coerceAtLeast(0.dp), top = 8.dp, bottom = 14.dp)) {
                     Text(title, style = pageTitleStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 }
@@ -247,15 +247,14 @@ fun SubPage(
                 .statusBarsPadding()
                 .height(60.dp),
         ) {
-            if (showBack) RoundAction(PrismIcons.ArrowBack, tr(R.string.back), Modifier.align(Alignment.CenterStart).padding(start = 12.dp), glass = true) { nav.back() }
-            Text(
-                title, Modifier.align(Alignment.Center).padding(horizontal = 72.dp).graphicsLayer { alpha = bar.value },
-                style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Row(
-                Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions,
-            )
+            // Reserve the real measured action width rather than overlaying long titles on actions.
+            Row(Modifier.fillMaxSize().padding(horizontal = ReferencePageLayout.GUTTER.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (showBack) RoundAction(PrismIcons.ArrowBack, tr(R.string.back), glass = true) { nav.back() }
+                Text(title, Modifier.weight(1f).padding(horizontal = 8.dp).graphicsLayer { alpha = bar.value },
+                    style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+            }
         }
     }
 }

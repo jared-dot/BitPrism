@@ -1562,19 +1562,20 @@ private fun Header(type: CollectionType, page: CollectionPage, art: String?, cov
  * Under the title: the artists (each opens their page) or the playlist's owner, a line of facts
  * (release type and year, explicit, visibility), the library bookmark, and the description.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: String?, saved: Boolean?, onSaved: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val align = if (centred) TextAlign.Center else TextAlign.Start
     val nav = LocalNavigator.current
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = if (centred) 24.dp else 20.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         val privacyLabel = when (privacy) { "PRIVATE" -> tr(R.string.private_text); "UNLISTED" -> tr(R.string.unlisted); "PUBLIC" -> tr(R.string.public_text); else -> null }
         val linked = page.artists.filter { it.id != null }
         if (linked.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.Center) {
                 page.artistThumbnail?.let {
                     Artwork(it, Modifier.size(22.dp), CircleShape, size = 120, placeholderIcon = PrismIcons.Person)
                     Spacer(Modifier.width(6.dp))
@@ -1611,7 +1612,7 @@ private fun HeaderDetails(page: CollectionPage, centred: Boolean, privacy: Strin
             }
             Text(
                 (listOfNotNull(privacyLabel) + facts).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant, textAlign = align,
+                color = scheme.onSurfaceVariant, textAlign = align, maxLines = 3, overflow = TextOverflow.Ellipsis,
             )
         }
         if (saved != null) {

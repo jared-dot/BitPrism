@@ -31,9 +31,6 @@ fun RadioScreen(bottomPadding: Dp, showBack: Boolean = true) {
     SubPage(tr(R.string.radio_2), bottomPadding, showBack = showBack,
         actions = { RoundAction(PrismIcons.Person, tr(R.string.account), glass = true) { nav.go(Routes.SETTINGS) } }) {
         if (!online) item("offline") { Text(tr(R.string.you_re_offline), Modifier.padding(20.dp)) }
-        item("radio-seeds") { DiscoveryHeading(tr(R.string.start_radio)) { nav.go(Routes.EXPLORE) } }
-        if (seeds.isEmpty()) item("no-seeds") { EmptyState(PrismIcons.Radio, tr(R.string.nothing_here_yet), tr(R.string.moods_genres)) }
-        items(seeds, key = { it.id }) { song -> SongRow(song) { c.player.playRadio(song, announce = true) } }
         if (online) item("radio-moods") {
             val moods = rememberLoad(c.ytm.moodsLoadKey()) { c.taste.rank(c.ytm.moodsAndGenres()) }
             when (val state = moods.state) {
@@ -44,5 +41,8 @@ fun RadioScreen(bottomPadding: Dp, showBack: Boolean = true) {
                 }
             }
         }
+        item("radio-seeds") { DiscoveryHeading(tr(R.string.start_radio)) { nav.go(Routes.EXPLORE) } }
+        if (seeds.isEmpty()) item("no-seeds") { EmptyState(PrismIcons.Radio, tr(R.string.nothing_here_yet), tr(R.string.moods_genres)) }
+        items(seeds, key = { it.id }) { song -> SongRow(song) { c.player.playRadio(song, announce = true) } }
     }
 }

@@ -815,13 +815,13 @@ private fun CardRow(items: List<BrowseItem>, width: Dp, aspect: Float = 1f, roun
     val menuAnchor = remember { TrackMenuAnchor() }
     val menu = rememberPlayMenu { menuAnchor.row }
     val tablet = com.prism.music.ui.theme.LocalTabletBrowsingChrome.current != null
-    val inset = com.prism.music.ui.theme.tabletContentInset(20.dp)
+    val inset = com.prism.music.ui.theme.tabletContentInset(16.dp)
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     val distinct = items.distinctBy { it.id + it.title }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val kind = if (round) com.prism.music.ui.theme.ShelfDensityPolicy.Kind.ARTIST else if (aspect > 1f) com.prism.music.ui.theme.ShelfDensityPolicy.Kind.WIDE else com.prism.music.ui.theme.ShelfDensityPolicy.Kind.SQUARE
-    val cardWidth = if (tablet) com.prism.music.ui.theme.ShelfDensityPolicy.shelf((maxWidth - inset * 2).value, kind, distinct.size, fontScale).width.dp else width
-    LazyRow(contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(if (tablet) 12.dp else 14.dp)) {
+    val cardWidth = if (tablet) com.prism.music.ui.theme.ShelfDensityPolicy.shelf((maxWidth - inset * 2).value, kind, distinct.size, fontScale).width.dp else if (aspect == 1f) com.prism.music.ui.components.ReferencePageLayout.shelfWidth(width.value).dp else width
+    LazyRow(contentPadding = PaddingValues(horizontal = inset), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(distinct, key = { it.id + it.title }) { item ->
             val origin = com.prism.music.ui.rememberArtworkOrigin(item) { open(item) }
             val anchor = remember(item.id) { TrackMenuAnchor() }
@@ -830,15 +830,17 @@ private fun CardRow(items: List<BrowseItem>, width: Dp, aspect: Float = 1f, roun
                     .combinedClickable(onClick = origin.open, onLongClick = item.playable()?.let { p -> { menuAnchor.row = anchor.row; menu(p) } }),
                 horizontalAlignment = if (round) Alignment.CenterHorizontally else Alignment.Start,
             ) {
+                Box(Modifier.fillMaxWidth().aspectRatio(aspect)) {
                 Artwork(
-                    LocalContainer.current.covers.art(item), Modifier.fillMaxWidth().aspectRatio(aspect).collectionArtworkMotion(sourceToken = origin.token),
+                    LocalContainer.current.covers.art(item), Modifier.matchParentSize().collectionArtworkMotion(sourceToken = origin.token),
                     if (round) ui.artistArt else ui.albumArt,
                     size = if (aspect > 1f) 720 else 544,
                     placeholderIcon = if (item is ArtistItem) PrismIcons.Person else PrismIcons.Play,
                 )
-                Spacer(Modifier.height(6.dp))
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    item.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                    item.title, style = MaterialTheme.typography.titleMedium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = if (round) TextAlign.Center else TextAlign.Start,
                 )
                 val second = when (item) {
@@ -849,7 +851,7 @@ private fun CardRow(items: List<BrowseItem>, width: Dp, aspect: Float = 1f, roun
                     else -> com.prism.music.data.model.shownKinds(item.subtitle)
                 }
                 if (second.isNotBlank()) Text(
-                    second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    second, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -1176,21 +1178,23 @@ private fun ReleaseCard(item: BrowseItem, modifier: Modifier, open: (BrowseItem)
         modifier.captureMenuBounds { anchor.row = it }.clip(ui.shape(10.dp))
             .combinedClickable(onClick = origin.open, onLongClick = item.playable()?.let { p -> { menu(p) } }),
     ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
         Artwork(
-            LocalContainer.current.covers.art(item), Modifier.fillMaxWidth().aspectRatio(1f).collectionArtworkMotion(sourceToken = origin.token), ui.albumArt,
+            LocalContainer.current.covers.art(item), Modifier.matchParentSize().collectionArtworkMotion(sourceToken = origin.token), ui.albumArt,
             size = 720, placeholderIcon = PrismIcons.Play,
         )
-        Spacer(Modifier.height(8.dp))
+        }
+        Spacer(Modifier.height(10.dp))
         Text(
-            item.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            item.title, style = MaterialTheme.typography.titleMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         // "Single • 2024" reads as "2024 · Single"; plain albums just show the year.
         val kind = item.subtitle.split(" • ").firstOrNull { it in setOf("Album", "Single", "EP") }?.let { com.prism.music.data.model.kindName(it) }
         val year = yearOf(item).takeIf { it > 0 }?.toString()
         Text(
             (if (showArtist) listOfNotNull(kind, releaseArtist(item), year) else listOfNotNull(year, kind)).joinToString(" · ").ifBlank { item.subtitle },
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 4.dp),
         )
     }

@@ -25,6 +25,7 @@ object Routes {
     const val HOME = "home"
     const val SEARCH = "search"
     const val LIBRARY = "library"
+    fun libraryDetail(category: String) = "library/collections/${Uri.encode(category)}"
     const val REPLAY = "replay"
     const val SETTINGS = "settings"
     const val EQ = "eq"

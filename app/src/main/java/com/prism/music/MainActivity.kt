@@ -178,6 +178,8 @@ import androidx.compose.ui.semantics.selected
 import com.prism.music.ui.theme.glassSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import com.prism.music.ui.components.ReferencePageLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -426,12 +428,20 @@ private fun navHeight(style: NavBarStyle, size: com.prism.music.data.prefs.NavBa
  */
 internal class PageSlides(on: Boolean, rtl: Boolean) {
     private val side = if (rtl) -1 else 1
-    private val ms = 360
-    val enter: EnterTransition? = if (!on) null else slideInHorizontally(tween(ms)) { it * side } + fadeIn(tween(ms / 2))
-    val exit: ExitTransition? = if (!on) null else slideOutHorizontally(tween(ms)) { -it * side / 4 } + fadeOut(tween(ms))
-    val popEnter: EnterTransition? = if (!on) null else slideInHorizontally(tween(ms)) { -it * side / 4 } + fadeIn(tween(ms))
-    val popExit: ExitTransition? = if (!on) null else slideOutHorizontally(tween(ms)) { it * side } + fadeOut(tween(ms / 2, delayMillis = ms / 2))
+    val enter: EnterTransition? = if (!on) null else pagePushIn(side)
+    val exit: ExitTransition? = if (!on) null else pagePushOut(side)
+    val popEnter: EnterTransition? = if (!on) null else pagePushIn(-side)
+    val popExit: ExitTransition? = if (!on) null else pagePushOut(-side)
 }
+
+/** One viewport's width, no fading, one duration/easing on both pages. */
+private fun pagePushIn(direction: Int): EnterTransition = slideInHorizontally(
+    tween(ReferencePageLayout.PUSH_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+) { ReferencePageLayout.enterX(it, direction) }
+
+private fun pagePushOut(direction: Int): ExitTransition = slideOutHorizontally(
+    tween(ReferencePageLayout.PUSH_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+) { ReferencePageLayout.exitX(it, direction) }
 
 private fun miniHeight(style: MiniPlayerStyle): Dp = when (style) {
     MiniPlayerStyle.CARD -> 64.dp
@@ -849,24 +859,13 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
         }
 
         var tabMotion by remember { mutableStateOf<Triple<String?, String, Int>?>(null) }
-        LaunchedEffect(route, tabMotion) {
-            val intent = tabMotion ?: return@LaunchedEffect
-            if (route?.substringBefore('?') == intent.second.substringBefore('?')) {
-                kotlinx.coroutines.delay(400)
-                if (tabMotion == intent) tabMotion = null
-            }
-        }
-        val selectTab: (String) -> Unit = select@{ r ->
-            if (r == Routes.SEARCH) {
-                if (searchActive) com.prism.music.ui.screens.SearchTabRetap.trigger()
-                else if (useRail) activateSearch(false)
-                else if (searchExpanded) closeSearch() else searchExpanded = true
-                return@select
-            }
+        var pendingPrimary by remember { mutableStateOf<String?>(null) }
+        val pushTabs = settings.behavior.screenFades && settings.behavior.pageSlide && !settings.reduceMotion
+        fun selectPrimary(r: String) {
             searchExpanded = false
             val currentTab = activePrimary.route
             val onRoot = route?.substringBefore('?') == r.substringBefore('?') && !searchActive
-            if (r == currentTab && onRoot) return@select
+            if (r == currentTab && onRoot) return
             if (r == currentTab) {
                 if (!navController.popBackStack(r, inclusive = false, saveState = false)) goRoot()
             } else {
@@ -880,6 +879,30 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                     restoreState = true
                 }
             }
+        }
+        LaunchedEffect(route, tabMotion, pushTabs) {
+            val intent = tabMotion ?: return@LaunchedEffect
+            // Navigation can restore a child of the selected tab. Its entry becomes RESUMED
+            // after the transition completes, including a restored page or a cancelled gesture.
+            if (pushTabs) navController.currentBackStackEntry?.lifecycle?.currentStateFlow?.first {
+                it == androidx.lifecycle.Lifecycle.State.RESUMED
+            }
+            if (tabMotion == intent) {
+                tabMotion = null
+                val next = pendingPrimary
+                pendingPrimary = null
+                if (next != null && tabs.any { it.route == next }) selectPrimary(next)
+            }
+        }
+        val selectTab: (String) -> Unit = select@{ r ->
+            if (r == Routes.SEARCH) {
+                pendingPrimary = null
+                if (searchActive) com.prism.music.ui.screens.SearchTabRetap.trigger()
+                else if (useRail) activateSearch(false)
+                else if (searchExpanded) closeSearch() else searchExpanded = true
+                return@select
+            }
+            if (pushTabs && tabMotion != null) pendingPrimary = r else selectPrimary(r)
         }
 
         // "Customize this" (1.7.3): the element tapped and, for a Home section, which one.
@@ -949,41 +972,26 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                     // a predictive back (swipe from the edge) shrinks the page like a card instead.
                     // "Fades between screens" off (#227): pages swap at once, so a tap can't land on the one fading out.
                     val fadeMs = if (settings.behavior.screenFades) 700 else 0
-                    // "Slide between screens" (#208, 1.7.9.2): a new page comes in from the side and Back takes it
-                    // away the same way (from the left in right-to-left languages); the page underneath moves a little.
+                    // Push both pages the full viewport width with the same clock and easing.
+                    // RTL and predictive Back use the opposite direction.
                     val motionOn = settings.behavior.screenFades && settings.behavior.pageSlide && !settings.reduceMotion
                     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-                    fun tabIndex(r: String?) = tabs.indexOfFirst { it.route != Routes.SEARCH && it.route.substringBefore('?') == r?.substringBefore('?') }
+                    fun tabIndex(r: String?) = tabs.indexOfFirst { it.route.substringBefore('?') == r?.substringBefore('?') }
                     fun direction(from: String?, to: String?, pop: Boolean): Int {
                         val a = tabIndex(from); val b = tabIndex(to)
                         val intent = tabMotion
-                        if (a < 0 && intent != null && from == intent.first && to?.substringBefore('?') == intent.second.substringBefore('?')) return intent.third
+                        if (intent != null && from == intent.first && (to?.substringBefore('?') == intent.second.substringBefore('?') || (a < 0 || b < 0) && !pop)) return intent.third
                         return PrismChromeGeometry.direction(a, b, pop)
                     }
                     fun entering(from: String?, to: String?, pop: Boolean): EnterTransition {
                         if (settings.reduceMotion) return EnterTransition.None
-                        if (to == Routes.SEARCH) return if (tabletLayout) fadeIn(tween(220)) else slideInVertically(tween(300)) { it } + fadeIn(tween(180))
-                        if (from == Routes.SEARCH && pop) return fadeIn(tween(240))
                         if (!motionOn) return if (fadeMs == 0) EnterTransition.None else fadeIn(tween(240))
-                        val d = direction(from, to, pop) * if (rtl) -1 else 1
-                        val collection = if (pop) from else to
-                        if (collection?.substringBefore('/') in setOf("artist", "album", "playlist")) {
-                            return slideInHorizontally(tween(320)) { it * d / 6 } + fadeIn(tween(320), initialAlpha = if (pop) 1f else 0f)
-                        }
-                        return slideInHorizontally(tween(320)) { if (pop) (it * d * .15f).toInt() else it * d } + fadeIn(tween(180), initialAlpha = if (pop) 1f else 0f)
+                        return pagePushIn(direction(from, to, pop) * if (rtl) -1 else 1)
                     }
                     fun exiting(from: String?, to: String?, pop: Boolean): ExitTransition {
                         if (settings.reduceMotion) return ExitTransition.None
-                        if (from == Routes.SEARCH && pop) return if (tabletLayout) fadeOut(tween(220)) else slideOutVertically(tween(300)) { it } + fadeOut(tween(240))
-                        if (to == Routes.SEARCH) return fadeOut(tween(240))
                         if (!motionOn) return if (fadeMs == 0) ExitTransition.None else fadeOut(tween(240))
-                        val d = direction(from, to, pop) * if (rtl) -1 else 1
-                        val collection = if (pop) from else to
-                        if (collection?.substringBefore('/') in setOf("artist", "album", "playlist")) {
-                            return if (pop) slideOutHorizontally(tween(320)) { -it * d / 6 } + fadeOut(tween(320))
-                            else fadeOut(tween(320), targetAlpha = 1f)
-                        }
-                        return slideOutHorizontally(tween(320)) { if (pop) -it * d else (-it * d * .15f).toInt() } + fadeOut(tween(240), targetAlpha = if (pop) 0f else 1f)
+                        return pagePushOut(direction(from, to, pop) * if (rtl) -1 else 1)
                     }
                     SharedTransitionLayout(Modifier.fillMaxSize().then(if (tabletLayout)
                         Modifier.padding(start = railInset + 8.dp, end = tabletPanelInset + 8.dp, top = tabletPaneTop, bottom = navInset + 8.dp)
@@ -996,13 +1004,13 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                     CompositionLocalProvider(LocalCollectionTransition provides this.takeIf { motionOn },
                         com.prism.music.ui.theme.LocalTabletBrowsingChrome provides if (tabletLayout) com.prism.music.ui.theme.TabletBrowsingChrome(tabletTopRoom, tabletContentInset) else null) {
                     NavHost(
-                        navController, startDestination = start,
-                        enterTransition = { if (motionOn && navigator.linked(initialState.id, targetState.id)) fadeIn(tween(360)) else entering(initialState.destination.route, targetState.destination.route, false) },
-                        exitTransition = { if (motionOn && navigator.linked(initialState.id, targetState.id)) fadeOut(tween(360), targetAlpha = 1f) else exiting(initialState.destination.route, targetState.destination.route, false) },
-                        popEnterTransition = { if (motionOn && navigator.linked(initialState.id, targetState.id)) fadeIn(tween(360), initialAlpha = 1f) else entering(initialState.destination.route, targetState.destination.route, true) },
-                        popExitTransition = { if (motionOn && navigator.linked(initialState.id, targetState.id)) fadeOut(tween(360)) else exiting(initialState.destination.route, targetState.destination.route, true) },
-                        predictivePopEnterTransition = { if (motionOn && navigator.linked(initialState.id, targetState.id)) fadeIn(tween(360), initialAlpha = 1f) else entering(initialState.destination.route, targetState.destination.route, true) },
-                        predictivePopExitTransition = { if (motionOn && navigator.linked(initialState.id, targetState.id)) fadeOut(tween(360, easing = androidx.compose.animation.core.CubicBezierEasing(.65f, 0f, 1f, 1f))) else exiting(initialState.destination.route, targetState.destination.route, true) },
+                        navController, startDestination = start, modifier = Modifier.fillMaxSize().clipToBounds(),
+                        enterTransition = { entering(initialState.destination.route, targetState.destination.route, false) },
+                        exitTransition = { exiting(initialState.destination.route, targetState.destination.route, false) },
+                        popEnterTransition = { entering(initialState.destination.route, targetState.destination.route, true) },
+                        popExitTransition = { exiting(initialState.destination.route, targetState.destination.route, true) },
+                        predictivePopEnterTransition = { entering(initialState.destination.route, targetState.destination.route, true) },
+                        predictivePopExitTransition = { exiting(initialState.destination.route, targetState.destination.route, true) },
                     ) {
                         collectionComposable(Routes.WELCOME) {
                             WelcomeScreen(
@@ -1080,6 +1088,9 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                                 external = if (sharedSearch || tabletLayout) searchSession else null)
                         } }
                         collectionComposable(Routes.LIBRARY) { ScreenBackdrop(BackdropScreen.LIBRARY) { LibraryScreen(bottomPadding) } }
+                        collectionComposable("library/collections/{category}", listOf(navArgument("category") { type = NavType.StringType })) {
+                            ScreenBackdrop(BackdropScreen.LIBRARY) { LibraryScreen(bottomPadding, detail = it.arguments?.getString("category")) }
+                        }
                         collectionComposable(Routes.REPLAY) { ScreenBackdrop(BackdropScreen.REPLAY) { ReplayScreen(bottomPadding) } }
                         collectionComposable(Routes.SETTINGS) { ScreenBackdrop(BackdropScreen.SETTINGS) { SettingsScreen(bottomPadding) } }
                         collectionComposable(
@@ -1728,6 +1739,7 @@ private fun tabMark(route: String): Modifier = Modifier.tourAnchor(
 
 internal fun isSelected(tab: Tab, route: String?): Boolean =
     route == tab.route || (tab.route == Routes.SETTINGS && route?.startsWith("settings/") == true) ||
+        (tab.route == Routes.LIBRARY && route?.startsWith("library/collections/") == true) ||
         // A page with optional arguments ("liked?genre={genre}") is its tab's own route.
         (route != null && '?' in route && route.substringBefore('?') == tab.route)
 

@@ -67,8 +67,8 @@ class HomeEntry(
 )
 
 /** How tall a section's two-row Grid is, and a List's rows. */
-private val GRID_CARD = 140.dp
-private val GRID_ROW = 212.dp
+private val GRID_CARD = 150.dp
+private val GRID_ROW = 218.dp
 private val LIST_ROW = 64.dp
 private val LIST_WIDTH = 330.dp
 
@@ -84,13 +84,14 @@ fun StyledEntries(style: SectionStyle, entries: List<HomeEntry>) {
     // The same entry twice (a mood YouTube lists twice) is a key used twice, which a lazy list refuses (#330's kind).
     val keys = rowKeys(entries) { it.key }
     when (style) {
-        SectionStyle.CAROUSEL -> LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(entries.size, key = { keys[it] }) { i -> EntryCard(entries[i], ui.cardWidth) }
+        SectionStyle.CAROUSEL -> LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(entries.size, key = { keys[it] }) { i -> EntryCard(entries[i], com.prism.music.ui.components.ReferencePageLayout.shelfWidth(ui.cardWidth.value).dp) }
         }
         // Prism's own tiles (mixes, moods) keep the two-row grid for 3 × 3 too: they're drawn, not covers.
         SectionStyle.GRID, SectionStyle.DIAL -> LazyHorizontalGrid(
-            GridCells.Fixed(if (entries.size > 2) 2 else 1), Modifier.height(if (entries.size > 2) GRID_ROW * 2 else GRID_ROW),
-            contentPadding = PaddingValues(horizontal = 12.dp),
+            GridCells.Fixed(if (entries.size > 2) 2 else 1), Modifier.height((GRID_CARD + (GRID_ROW - GRID_CARD) * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)) * if (entries.size > 2) 2 else 1),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(entries.size, key = { keys[it] }) { i -> EntryCard(entries[i], GRID_CARD) }
         }
@@ -121,8 +122,9 @@ fun StyledItems(style: SectionStyle, listed: List<BrowseItem>, open: (BrowseItem
         // Reddit, 1.7.9.1: "Listen again" and the rest as YouTube Music's 3 × 3 pages, whole square covers.
         SectionStyle.DIAL -> SpeedDialPages(items, open)
         SectionStyle.GRID -> LazyHorizontalGrid(
-            GridCells.Fixed(if (items.size > 2) 2 else 1), Modifier.height(if (items.size > 2) GRID_ROW * 2 else GRID_ROW),
-            contentPadding = PaddingValues(horizontal = 12.dp),
+            GridCells.Fixed(if (items.size > 2) 2 else 1), Modifier.height((GRID_CARD + (GRID_ROW - GRID_CARD) * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)) * if (items.size > 2) 2 else 1),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(items.size) { i -> ItemCard(items[i], width = GRID_CARD) { open(items[i]) } }
         }
@@ -155,11 +157,11 @@ private fun EntryCard(e: HomeEntry, width: Dp) {
     val ui = LocalUi.current
     val anchor = remember(e.key) { TrackMenuAnchor() }
     val longPress = e.onLongClickAt?.let { open -> { open(anchor.row) } } ?: e.onLongClick
-    Column(Modifier.width(width).captureMenuBounds { anchor.row = it }.clip(ui.tile).combinedClickable(onClick = e.onClick, onLongClick = longPress).padding(4.dp)) {
-        EntryArt(e, Modifier.fillMaxWidth().aspectRatio(1f), ui.art, 40.dp)
-        Spacer(Modifier.height(8.dp))
-        Text(e.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        e.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    Column(Modifier.width(width).captureMenuBounds { anchor.row = it }.clip(ui.tile).combinedClickable(onClick = e.onClick, onLongClick = longPress)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) { EntryArt(e, Modifier.matchParentSize(), ui.art, 40.dp) }
+        Spacer(Modifier.height(10.dp))
+        Text(e.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        e.subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 

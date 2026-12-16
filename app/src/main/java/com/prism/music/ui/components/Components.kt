@@ -150,24 +150,15 @@ fun sectionTitleStyle(): androidx.compose.ui.text.TextStyle = MaterialTheme.typo
 fun SectionHeader(title: String, modifier: Modifier = Modifier, strapline: String? = null, onMore: (() -> Unit)? = null) {
     val ui = com.prism.music.ui.theme.LocalUi.current
     val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier.fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = ui.gap(18.dp), bottom = ui.gap(2.dp))
-            .clip(RoundedCornerShape(12.dp))
-            .then(if (onMore != null) Modifier.clickable(onClickLabel = tr(R.string.see_all), onClick = onMore) else Modifier)
-            .padding(start = com.prism.music.ui.theme.tabletContentInset(20.dp) - 8.dp, end = com.prism.music.ui.theme.tabletContentInset(12.dp) - 8.dp, top = ui.gap(8.dp), bottom = ui.gap(8.dp)),
-    ) {
-        if (!strapline.isNullOrBlank()) Text(
-            strapline, style = MaterialTheme.typography.labelMedium,
-            color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                title, Modifier.weight(1f), style = sectionTitleStyle(),
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            if (onMore != null) Icon(PrismIcons.ChevronRight, tr(R.string.see_all), Modifier.size(26.dp), tint = scheme.onSurfaceVariant)
+    Row(modifier.fillMaxWidth().then(if (onMore != null) Modifier.clickable(onClickLabel = tr(R.string.see_all), onClick = onMore) else Modifier).padding(horizontal = com.prism.music.ui.theme.tabletContentInset(ReferencePageLayout.GUTTER.dp), vertical = ui.gap(10.dp)),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!strapline.isNullOrBlank()) Text(strapline, style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (onMore != null) Text(tr(R.string.show_all), Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+            style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
     }
 }
 
@@ -307,7 +298,7 @@ fun SongRowLayout(
         modifier
             .fillMaxWidth()
             .insetSeparator(separator ?: (albumDivider || (!albumTrack && position != null && view.listRows == com.prism.music.data.prefs.ListRows.LINES)), collectionBackground ?: scheme.background,
-                leading = (16 + (if (index != null) 38 else 0) + (if (albumTrack) 0 else 62)).dp)
+                leading = (16 + (if (index != null) 38 else 0) + (if (albumTrack) 0 else 64)).dp)
             .then(if (!albumTrack && view.listRows == com.prism.music.data.prefs.ListRows.ALTERNATING)
                 Modifier.listRowLook(view.listRows, position, scheme.onSurface) else Modifier)
             .then(if (pick == true) Modifier.background(scheme.onSurface.copy(alpha = 0.08f)) else Modifier)
@@ -332,8 +323,8 @@ fun SongRowLayout(
         }
         // The cover picked for it or its album (#305), else its own.
         if (!albumTrack) {
-            Artwork(com.prism.music.data.PlaylistCovers.artOf(song), Modifier.size(48.dp), art, size = 226)
-            Spacer(Modifier.width(14.dp))
+            Artwork(com.prism.music.data.PlaylistCovers.artOf(song), Modifier.size(52.dp), art, size = 226)
+            Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
             val dark = com.prism.music.ui.theme.LocalIsDark.current
@@ -445,26 +436,30 @@ private val STILL_BARS: List<androidx.compose.runtime.State<Float>> = listOf(0.6
 @Composable
 fun ItemCard(item: BrowseItem, modifier: Modifier = Modifier, width: Dp = Dp.Unspecified,
              onLongClick: (() -> Unit)? = null, onLongClickAt: ((androidx.compose.ui.unit.IntRect?) -> Unit)? = null,
-             onClick: () -> Unit) {
-    val round = item is ArtistItem
+             squareArtwork: Boolean = false, onClick: () -> Unit) {
+    val round = item is ArtistItem && !squareArtwork
     val ui = com.prism.music.ui.theme.LocalUi.current
-    val w = if (width == Dp.Unspecified) ui.cardWidth else width
+    val w = if (width == Dp.Unspecified) ReferencePageLayout.shelfWidth(ui.cardWidth.value).dp else width
     // Without a long press of its own, holding a card offers to play or shuffle it.
     val anchor = remember(item.id) { TrackMenuAnchor() }
     val menu = rememberPlayMenu { anchor.row }
     val longPress = if (onLongClickAt != null) ({ onLongClickAt(anchor.row) })
         else onLongClick ?: item.playable()?.let { p -> { menu(p) } }
     val origin = com.prism.music.ui.rememberArtworkOrigin(item, onClick)
-    Column(modifier.width(w).captureMenuBounds { anchor.row = it }.clip(ui.tile).combinedClickable(onClick = origin.open, onLongClick = longPress).padding(4.dp)) {
+    Column(modifier.width(w).captureMenuBounds { anchor.row = it }.clip(ui.tile).combinedClickable(onClick = origin.open, onLongClick = longPress)) {
         when (item) {
             is MoodItem -> MoodTile(item, Modifier.fillMaxWidth().aspectRatio(1.6f), onClick)
             else -> {
                 val video = item is SongItem && item.song.isVideo
+                // Measure a stable artwork slot first. Shared-bounds animation is inside it,
+                // so its animated size can never move the title or measure the card's text over art.
+                Box(Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 1f)) {
                 Artwork(
                     LocalContainer.current.covers.art(item),
-                    Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9f else 1f).collectionArtworkMotion(sourceToken = origin.token),
+                    Modifier.matchParentSize().collectionArtworkMotion(sourceToken = origin.token),
                     // Each kind in its own shape (1.7.7); a wide video keeps rounded corners.
                     when {
+                        squareArtwork -> RoundedCornerShape(ReferencePageLayout.CARD_RADIUS.dp)
                         round -> ui.artistArt
                         video -> ui.art
                         item is SongItem -> ui.songArt
@@ -478,16 +473,13 @@ fun ItemCard(item: BrowseItem, modifier: Modifier = Modifier, width: Dp = Dp.Uns
                         else -> PrismIcons.Song
                     },
                 )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    item.title, maxLines = if (video) 1 else 2, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall.copy(lineHeight = MaterialTheme.typography.titleSmall.fontSize * 1.25f),
-                    modifier = if (round) Modifier.align(Alignment.CenterHorizontally) else Modifier,
-                )
+                }
+                Spacer(Modifier.height(ReferencePageLayout.CREDIT_GAP.dp))
+                Text(item.title, Modifier.fillMaxWidth(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium)
                 if (item.subtitle.isNotBlank()) Text(
-                    com.prism.music.data.model.shownKinds(item.subtitle), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = if (round) Modifier.align(Alignment.CenterHorizontally) else Modifier,
+                    com.prism.music.data.model.shownKinds(item.subtitle), Modifier.fillMaxWidth(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -517,7 +509,7 @@ private fun Color.compositeOverBlack(): Color = Color(red * alpha, green * alpha
 
 @Composable
 fun ItemCarousel(items: List<BrowseItem>, onClick: (BrowseItem) -> Unit, cardWidth: Dp = Dp.Unspecified) {
-    val w = if (cardWidth == Dp.Unspecified) com.prism.music.ui.theme.LocalUi.current.cardWidth else cardWidth
+    val w = if (cardWidth == Dp.Unspecified) ReferencePageLayout.shelfWidth(com.prism.music.ui.theme.LocalUi.current.cardWidth.value).dp else cardWidth
     if (com.prism.music.ui.theme.LocalTabletBrowsingChrome.current != null) {
         val distinct = items.distinctBy { it.id + it.title }
         val inset = com.prism.music.ui.theme.tabletContentInset(20.dp)
@@ -535,7 +527,7 @@ fun ItemCarousel(items: List<BrowseItem>, onClick: (BrowseItem) -> Unit, cardWid
         }
         return
     }
-    LazyRow(contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    LazyRow(contentPadding = PaddingValues(horizontal = ReferencePageLayout.GUTTER.dp), horizontalArrangement = Arrangement.spacedBy(ReferencePageLayout.CARD_GAP.dp)) {
         // Each once: a shelf listing one twice crashed the row ("Key was already used", #346's kind).
         items(items.distinctBy { it.id + it.title }, key = { it.id + it.title }) { item ->
             ItemCard(item, width = if (item is SongItem && item.song.isVideo) w * 1.5f else w) { onClick(item) }

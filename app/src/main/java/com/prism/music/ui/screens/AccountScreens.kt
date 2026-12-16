@@ -195,10 +195,10 @@ fun PrismAccountScreen(onboarding: Boolean, bottomPadding: Dp, onDone: () -> Uni
             .padding(bottom = bottomPadding + 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (!onboarding && !LocalTabletSettingsWorkspace.current) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp)) {
+        if (!onboarding && !LocalTabletSettingsWorkspace.current) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
             com.prism.music.ui.components.RoundAction(PrismIcons.ArrowBack, tr(R.string.back), glass = true) { onDone() }
         }
-        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(if (onboarding) 48.dp else 8.dp))
             Text(
                 if (profile == null) tr(R.string.your_prism_account) else profile!!.name,
@@ -240,7 +240,7 @@ fun PrismAccountScreen(onboarding: Boolean, bottomPadding: Dp, onDone: () -> Uni
         ) { a ->
             if (profile == null) { pendingAvatar = a; pendingPicture = null } else c.account.setAvatar(a.id)
         }
-        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(18.dp))
             com.prism.music.ui.components.PrismTextField(
                 name, { name = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true,

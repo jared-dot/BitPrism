@@ -286,7 +286,7 @@ fun SettingsPageScaffold(
         ) {
             item(key = TITLE_KEY) {
                 Text(
-                    title, Modifier.padding(start = 4.dp, end = 4.dp, bottom = 14.dp).testTag(SettingsTags.PAGE_TITLE).semantics { heading() },
+                    title, Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 14.dp).testTag(SettingsTags.PAGE_TITLE).semantics { heading() },
                     style = pageTitleStyle().copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                 )
             }

@@ -18,6 +18,8 @@ import com.prism.music.ui.screens.LibraryScreen
 import com.prism.music.ui.theme.LocalContainer
 import com.prism.music.ui.theme.PrismTheme
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,12 +37,12 @@ class YourArtistsTileTest {
     private val c by made
     @org.junit.After fun close() = made.closeAfterTest()
 
-    private fun show() {
-        val s = AppSettings().let { it.copy(library = it.library.copy(startTab = "PLAYLISTS", tiles = listOf(LibraryTile.LIKED, LibraryTile.ARTISTS))) }
+    private fun show(overview: Boolean = false) {
+        val s = AppSettings().let { it.copy(library = it.library.copy(startTab = "PLAYLISTS", tiles = if (overview) listOf(LibraryTile.DOWNLOADS, LibraryTile.LOCAL, LibraryTile.LIKED, LibraryTile.ARTISTS) else listOf(LibraryTile.LIKED, LibraryTile.ARTISTS))) }
         compose.setContent {
             val nav = Navigator(androidx.navigation.compose.rememberNavController(), openPlayer = {})
             PrismTheme(s, artworkColor = null) {
-                CompositionLocalProvider(LocalContainer provides c, LocalNavigator provides nav) { LibraryScreen(bottomPadding = 0.dp) }
+                CompositionLocalProvider(LocalContainer provides c, LocalNavigator provides nav) { LibraryScreen(bottomPadding = 0.dp, detail = if (overview) null else "PLAYLISTS") }
             }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Liked songs").fetchSemanticsNodes().isNotEmpty() }
@@ -56,6 +58,20 @@ class YourArtistsTileTest {
         // The Artists tab (four pages along, not drawn beside Playlists): its sort bar counts them.
         val count = RuntimeEnvironment.getApplication().resources.getQuantityString(R.plurals.n_artists, 1, 1)
         compose.waitUntil(10_000) { compose.onAllNodesWithText(count, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun overviewMeasuresSeparateShelvesWithoutTheDetailGrid() {
+        c.library.setLiked(Song("s1", "Tidewater", listOf(ArtistRef("Mira Vale", "UCmira")), durationSec = 200), true)
+        show(overview = true)
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag("library:artistsPreview")).fetchSemanticsNodes().isNotEmpty() }
+        val shortcuts = compose.onNodeWithTag("library:quickAccess").fetchSemanticsNode().boundsInRoot
+        val playlists = compose.onNodeWithTag("library:playlistsPreview").fetchSemanticsNode().boundsInRoot
+        val artists = compose.onNodeWithTag("library:artistsPreview").fetchSemanticsNode().boundsInRoot
+        assertTrue(shortcuts.bottom <= playlists.top)
+        assertTrue(playlists.bottom <= artists.top)
+        assertEquals(1, compose.onAllNodesWithText("Liked songs").fetchSemanticsNodes().size)
+        assertTrue(compose.onAllNodes(hasTestTag("librarySearch")).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(hasTestTag("tile-artists")).fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun noArtistsNoTile() {

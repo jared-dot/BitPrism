@@ -964,10 +964,10 @@ internal fun SongSection(
         // Grid (#44): two rows of covers, where List is four rows of songs.
         // One or two songs sit in a single row rather than a column of two.
         SectionStyle.GRID -> LazyHorizontalGrid(
-            GridCells.Fixed(if (songs.size > 2) 2 else 1), Modifier.height(if (songs.size > 2) 2 * 212.dp else 212.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp),
+            GridCells.Fixed(if (songs.size > 2) 2 else 1), Modifier.height((150.dp + 68.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)) * if (songs.size > 2) 2 else 1),
+            contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(songs.size) { i -> ItemCard(SongItem(songs[i]), (if (i == 0) firstAnchor?.mark else null) ?: Modifier, width = 140.dp) { start(i) } }
+            items(songs.size) { i -> ItemCard(SongItem(songs[i]), (if (i == 0) firstAnchor?.mark else null) ?: Modifier, width = 150.dp) { start(i) } }
         }
         SectionStyle.LIST -> {
             val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()

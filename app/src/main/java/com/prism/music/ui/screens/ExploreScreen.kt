@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,8 @@ import com.prism.music.ui.Load
 import com.prism.music.ui.LocalNavigator
 import com.prism.music.ui.Routes
 import com.prism.music.ui.components.ErrorState
+import com.prism.music.ui.components.ReferencePageLayout
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.prism.music.ui.components.ItemCarousel
 import com.prism.music.ui.components.LoadingState
 import com.prism.music.ui.components.PrismChip
@@ -69,9 +72,10 @@ fun ExploreScreen(bottomPadding: Dp, showBack: Boolean = true) {
     val charts = rememberLoad("charts:$country") { c.ytm.charts(country) }
     val nav = LocalNavigator.current
     val open: (BrowseItem) -> Unit = { item -> nav.open(item) { c.player.playTappedSingle(it.song) } }
-    val categoryColumns = (LocalConfiguration.current.screenWidthDp / 185).coerceIn(2, 4)
     val failedBoth = explore.state is Load.Err && charts.state is Load.Err
 
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val categoryColumns = ReferencePageLayout.columns((maxWidth - 32.dp).value).coerceIn(2, 4)
     SubPage(tr(R.string.explore), bottomPadding, Modifier.testTag("explore"), showBack = showBack,
         actions = { com.prism.music.ui.components.RoundAction(PrismIcons.Person, tr(R.string.account), glass = true) { nav.go(Routes.SETTINGS) } }) {
         if (failedBoth) {
@@ -81,7 +85,11 @@ fun ExploreScreen(bottomPadding: Dp, showBack: Boolean = true) {
         when (val s = explore.state) {
             Load.Loading -> item("exploreLoading") { LoadingState() }
             is Load.Err -> item("exploreFailed") { ErrorState(s.message) { explore.reload(false) } }
-            is Load.Ok -> exploreShelves(s.value, "explore", categoryColumns, open)
+            is Load.Ok -> {
+                val categories = s.value.filter(Explore::isMoods).flatMap { it.items.filterIsInstance<MoodItem>() }.distinctBy { it.id to it.params }
+                categoryRows(categories, "explore-categories", categoryColumns, open)
+                exploreShelves(s.value.filterNot(Explore::isMoods), "explore", categoryColumns, open)
+            }
         }
         when (val s = charts.state) {
             Load.Loading -> item("chartsLoading") { LoadingState() }
@@ -106,6 +114,8 @@ fun ExploreScreen(bottomPadding: Dp, showBack: Boolean = true) {
 
     }
 
+    } // measured viewport
+
     if (picking) {
         val page = (charts.state as? Load.Ok)?.value
         CountrySheet(page?.countries.orEmpty(), page?.selected?.code, onDismiss = { picking = false }) { country = it.code; picking = false }
@@ -122,14 +132,7 @@ private fun LazyListScope.exploreShelves(shelves: List<Shelf>, name: String, col
                 val nav = LocalNavigator.current
                 SectionHeader(shelf.title, onMore = { nav.go(Routes.MOODS) })
             }
-            tiles.distinctBy { it.id to it.params }.chunked(columns).forEachIndexed { r, pair ->
-                item(key = "$name:$place:$r") {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { mood -> DiscoveryCategoryCard(mood, Modifier.weight(1f)) { open(mood) } }
-                        repeat(columns - pair.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
+            categoryRows(tiles.distinctBy { it.id to it.params }, "$name:$place", columns, open)
             return@forEachIndexed
         }
         item(key = "$name:$place:h") {
@@ -163,6 +166,18 @@ private fun CountrySheet(countries: List<ChartCountry>, selected: String?, onDis
                     Text(country.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     if (country.code == selected) Icon(PrismIcons.Check, tr(R.string.chosen), tint = MaterialTheme.colorScheme.primary)
                 }
+            }
+        }
+    }
+}
+
+/** The same responsive row is used by provider categories and charts; no stretched final cell. */
+private fun LazyListScope.categoryRows(tiles: List<MoodItem>, key: String, columns: Int, open: (BrowseItem) -> Unit) {
+    tiles.chunked(columns).forEachIndexed { r, row ->
+        item(key = "$key:$r") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = ReferencePageLayout.GUTTER.dp).padding(bottom = ReferencePageLayout.CARD_GAP.dp), horizontalArrangement = Arrangement.spacedBy(ReferencePageLayout.CARD_GAP.dp)) {
+                row.forEach { mood -> DiscoveryCategoryCard(mood, Modifier.weight(1f)) { open(mood) } }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

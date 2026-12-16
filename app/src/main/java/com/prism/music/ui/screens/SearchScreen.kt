@@ -694,13 +694,13 @@ private fun TopCard(item: BrowseItem, onClick: () -> Unit, onPlay: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(
-            LocalContainer.current.covers.art(item), Modifier.size(96.dp), when (item) { is ArtistItem -> ui.artistArt; is SongItem -> ui.songArt; else -> ui.albumArt }, size = 544,
+            LocalContainer.current.covers.art(item), Modifier.size(80.dp), when (item) { is ArtistItem -> ui.artistArt; is SongItem -> ui.songArt; else -> ui.albumArt }, size = 544,
             placeholderIcon = if (item is ArtistItem) PrismIcons.Person else PrismIcons.Album,
         )
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(tr(R.string.top_result), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
-            Text(item.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listOf(kind, detail).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // What this card started is playing: the button pauses and resumes it rather than starting it over (issue #5).
@@ -717,7 +717,7 @@ private fun TopCard(item: BrowseItem, onClick: () -> Unit, onPlay: () -> Unit) {
         val playing = mine && isPlaying
         // The play disc, edged in split light like the player's (one ring, no gap).
         Box(
-            Modifier.size(50.dp).clip(CircleShape).background(scheme.onSurface)
+            Modifier.size(44.dp).clip(CircleShape).background(scheme.onSurface)
                 .clickable { if (mine) c.player.togglePlay() else onPlay() },
             contentAlignment = Alignment.Center,
         ) {
@@ -764,11 +764,11 @@ fun ResultRow(item: BrowseItem, onLongClick: (() -> Unit)? = null, swipe: Boolea
         else onLongClick ?: item.playable()?.let { p -> { menu(p) } }
     val origin = com.prism.music.ui.rememberArtworkOrigin(item, onClick)
     Row(
-        Modifier.fillMaxWidth().captureMenuBounds { anchor.row = it }.insetSeparator(separator, MaterialTheme.colorScheme.background, 86.dp).combinedClickable(onClick = origin.open, onLongClick = longPress).padding(horizontal = 16.dp, vertical = ui.gap(7.dp)),
+        Modifier.fillMaxWidth().captureMenuBounds { anchor.row = it }.insetSeparator(separator, MaterialTheme.colorScheme.background, 80.dp).combinedClickable(onClick = origin.open, onLongClick = longPress).padding(horizontal = 16.dp, vertical = ui.gap(7.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Artwork(
-            LocalContainer.current.covers.art(item), Modifier.size(56.dp).collectionArtworkMotion(sourceToken = origin.token),
+            LocalContainer.current.covers.art(item), Modifier.size(52.dp).collectionArtworkMotion(sourceToken = origin.token),
             when (item) { is ArtistItem -> ui.artistArt; is SongItem -> ui.songArt; else -> ui.albumArt }, size = 226,
             placeholderIcon = when (item) {
                 is ArtistItem -> PrismIcons.Person
@@ -776,13 +776,13 @@ fun ResultRow(item: BrowseItem, onLongClick: (() -> Unit)? = null, swipe: Boolea
                 else -> PrismIcons.QueueMusic
             },
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 if (item is com.prism.music.data.model.PodcastItem) listOf(tr(R.string.podcast), item.subtitle).filter { it.isNotBlank() }.joinToString(" • ")
                 else item.subtitle.ifBlank { when (item) { is ArtistItem -> tr(R.string.artist); is AlbumItem -> tr(R.string.album); is PlaylistItem -> tr(R.string.playlist); else -> "" } },
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }
