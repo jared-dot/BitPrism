@@ -100,6 +100,7 @@ private fun Idle() {
         onDispose { c.together.stopDiscovery() }
     }
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        BitChordPartyPanel()
         BigCard(
             PrismIcons.Radio, tr(R.string.start_a_session),
             tr(R.string.friends_on_this_wi_fi_join),

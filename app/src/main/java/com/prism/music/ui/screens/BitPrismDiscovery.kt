@@ -17,6 +17,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -124,7 +128,7 @@ internal fun DiscoveryHeading(title: String, onMore: (() -> Unit)? = null) {
 @Composable
 internal fun HomeMoodDiscovery(picks: List<MoodItem>, all: List<MoodItem>, title: String, style: com.prism.music.data.prefs.SectionStyle, onOpen: (MoodItem) -> Unit) {
     val nav = LocalNavigator.current
-    val featured = remember(picks) { picks.distinctBy { it.identity() }.take(5) }
+    val featured = remember(picks, all) { (picks.ifEmpty { all }).distinctBy { it.identity() }.take(5) }
     // The reference leads with Energy, Relax and Feeling Blue when the provider supplies them.
     val tiles = remember(picks, all) {
         val available = (picks + all).distinctBy { it.identity() }
@@ -140,7 +144,7 @@ internal fun HomeMoodDiscovery(picks: List<MoodItem>, all: List<MoodItem>, title
                     Box(Modifier.width(cardWidth).aspectRatio(.75f).clip(RoundedCornerShape(12.dp)).background(mood.tileColor()).clickable(onClickLabel = mood.title) { onOpen(mood) }) {
                         Column(Modifier.fillMaxSize().padding(16.dp)) {
                             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                                MoodSymbol(mood.motif(), Modifier.fillMaxWidth(.84f).aspectRatio(1f))
+                                MoodSymbol(mood.motif(), Modifier.fillMaxWidth(.84f).aspectRatio(1f), animated = true)
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(tr(R.string.bp_mood_for_you), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .90f))
@@ -193,8 +197,32 @@ private fun CollectionMark(modifier: Modifier) = Canvas(modifier) {
 
 /** Reference line-art silhouettes. Cached paths do not invalidate the page's glass while idle. */
 @Composable
-private fun MoodSymbol(motif: Int, modifier: Modifier) {
-    Spacer(modifier.then(Modifier.drawWithCache {
+private fun MoodSymbol(motif: Int, modifier: Modifier, animated: Boolean = false) {
+    val settings = LocalAppSettings.current
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateAsState()
+    val hidden = com.prism.music.ui.components.LocalHiddenByPlayer.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    var inView by remember { mutableStateOf(false) }
+    val phase = remember { androidx.compose.animation.core.Animatable(0f) }
+    val active = animated && !settings.reduceMotion && !hidden() && inView && lifecycleState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    LaunchedEffect(active) {
+        if (active) while (true) {
+            phase.animateTo(1f, androidx.compose.animation.core.tween(3000, easing = androidx.compose.animation.core.LinearEasing))
+            phase.snapTo(0f)
+        } else phase.snapTo(0f)
+    }
+    val motion = if (animated) Modifier.onGloballyPositioned { coordinates ->
+        val rect = coordinates.boundsInWindow()
+        inView = rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < view.height && rect.right > 0 && rect.left < view.width
+    }.graphicsLayer {
+        val wave = kotlin.math.sin(phase.value * 2f * kotlin.math.PI.toFloat())
+        scaleX = 1f + wave * .045f
+        scaleY = 1f + wave * .045f
+        rotationZ = wave * 3f
+    } else Modifier
+
+    Spacer(modifier.then(motion).then(Modifier.drawWithCache {
         val w = size.width; val h = size.height
         val path = Path()
         fun at(x: Float, y: Float) = Offset(x*w, y*h)

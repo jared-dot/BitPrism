@@ -80,10 +80,10 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         assertBudgets("defaults")
         // The ledger's layout with a fresh install's settings.
         assertEquals(
-            listOf(t(R.string.what_plays_next), t(R.string.playback_queue_and_shuffle), t(R.string.playback_song_to_song), t(R.string.stopping_and_pausing)),
+            listOf(t(R.string.what_plays_next), t(R.string.playback_queue_and_shuffle), t(R.string.playback_song_to_song), t(R.string.bp_neural_group), t(R.string.stopping_and_pausing)),
             groupTitles(),
         )
-        assertEquals(listOf(5, 5, 5, 5), groupSizes())
+        assertEquals(listOf(5, 5, 5, 3, 5), groupSizes())
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         // No group is named as the page, and none as one of its own rows (§2.7: "Crossfade" was both).
         assertTrue(groupTitles().none { it == SettingsPageId.PLAYBACK.title })
@@ -98,6 +98,10 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         // 1.8.8: four choices with Automix, as example cards in a sheet.
         assertEquals(SettingsTags.ROW_PICK, typeOf(crossfade))
         assertEquals(Crossfade.AUTO.label, valueOf(crossfade))
+        assertEquals(SettingsTags.ROW_PICK, typeOf(t(R.string.bp_neural_mode)))
+        assertEquals(t(R.string.bp_neural_off), valueOf(t(R.string.bp_neural_mode)))
+        assertEquals(SettingsTags.ROW_LINK, typeOf(t(R.string.bp_neural_install_two)))
+        assertEquals(SettingsTags.ROW_LINK, typeOf(t(R.string.bp_neural_install_four)))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(skipBlend))
         assertEquals(SettingsTags.ROW_PICK, typeOf(curve))
         assertEquals(CrossfadeCurve.EQUAL_POWER.label, valueOf(curve))
@@ -111,7 +115,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
         until("crossfade on") { it.mix.on && !it.mix.auto }
         show()
         assertBudgets("crossfade on, fixed length")
-        assertEquals(listOf(5, 5, 6, 5), groupSizes())
+        assertEquals(listOf(5, 5, 6, 3, 5), groupSizes())
         assertEquals("6 s", valueOf(length))
     }
 
@@ -211,7 +215,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
 
         // Every row now differs from how Prism comes, says so, and the page still fits.
         assertBudgets("everything changed")
-        assertEquals(listOf(6, 5, 6, 5), groupSizes())
+        assertEquals(listOf(6, 5, 6, 3, 5), groupSizes())
         assertEquals(20, changedRows())
         // The root's line is live.
         val line = SettingsPageId.PLAYBACK.value(stored)
@@ -228,7 +232,7 @@ class PlaybackPageTest : ListeningPageHarness(SettingsPageId.PLAYBACK) {
                 it.mix.beatMatch == d.mix.beatMatch && it.mix.keepAlbums == d.mix.keepAlbums && it.stopOnSwipeAway == d.stopOnSwipeAway
         }
         assertEquals(0, changedRows())
-        assertEquals(listOf(5, 5, 5, 5), groupSizes())
+        assertEquals(listOf(5, 5, 5, 3, 5), groupSizes())
     }
 
     /** D57 and #416: the two new rows, off (as Prism was) until picked. */

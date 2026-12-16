@@ -176,7 +176,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         show()
         assertBudgets("defaults")
         assertEquals(listOf(backupGroup, updatesGroup, aboutGroup, diagnosticsGroup), groupTitles())
-        assertEquals(listOf(3, 1, aboutRows, 2), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 2), groupSizes())
         assertEquals(1, compose.onAllNodes(hasTestTag("backupAbout:brand")).fetchSemanticsNodes().size)
         assertEquals("nothing differs from how Prism comes", 0, changedRows())
         // No group is named as the page, and none as one of its own rows.
@@ -189,6 +189,9 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         for (title in listOf(backUp, restore, "Reset to BitPrism defaults", check, "BitPrism", source, tour, licenses)) assertEquals(title, SettingsTags.ROW_LINK, typeOf(title))
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(diagnostics))
         // What each says of itself.
+        assertEquals(SettingsTags.ROW_SWITCH, typeOf(t(R.string.bp_update_prerelease)))
+        assertEquals(SettingsTags.ROW_SWITCH, typeOf(t(R.string.bp_update_auto)))
+        assertEquals(SettingsTags.ROW_LINK, typeOf(t(R.string.bp_update_check)))
         assertEquals("manual release version", BuildConfig.VERSION_NAME, valueOf(check))
         assertEquals(t(R.string.open_on_github), valueOf(source))
         assertEquals(t(R.string.gpl_3_0_or_later), valueOf(licenses))
@@ -242,7 +245,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         assertTrue(hasRow(shareLog) && hasRow(clearLog))
         assertEquals(SettingsTags.ROW_LINK, typeOf(shareLog))
         assertEquals(SettingsTags.ROW_LINK, typeOf(clearLog))
-        assertEquals(listOf(3, 1, aboutRows, 4), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 4), groupSizes())
         assertBudgets("diagnostics on")
         assertEquals(1, changedRows())
 
@@ -251,7 +254,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         assertEquals(listOf("$diagnostics: ${t(R.string.on_2)} → ${t(R.string.off)}"), lines)
         until("the reset") { !it.audioDiagnostics }
         assertEquals(0, changedRows())
-        assertEquals(listOf(3, 1, aboutRows, 2), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 2), groupSizes())
     }
 
     /** Clearing starts the log again and says so; nothing else on the page changes. */
@@ -270,7 +273,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         var shared = 0
         showContent(share = { shared++ })
         assertEquals("drawing the page shares nothing", 0, shared)
-        assertEquals(listOf(3, 1, aboutRows, 4), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 4), groupSizes())
         val at = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(crashedAt))
         assertEquals(tr(R.string.tap_to_share_its_details, at), valueOf(lastCrash))
         tap(lastCrash)
@@ -278,7 +281,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         // With the log on as well: the group's fullest state, six rows.
         tap(diagnostics)
         until("audio_diagnostics") { it.audioDiagnostics }
-        assertEquals(listOf(3, 1, aboutRows, 6), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 6), groupSizes())
         assertBudgets("a crash kept, diagnostics on")
         tap(shareLog)
         assertEquals(2, shared)
@@ -286,7 +289,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
         tap(forgetCrashes)
         assertFalse(file.exists())
         assertFalse(hasRow(lastCrash) || hasRow(forgetCrashes))
-        assertEquals(listOf(3, 1, aboutRows, 4), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 4), groupSizes())
         assertEquals(2, shared)
     }
 
@@ -518,7 +521,7 @@ class BackupAboutPageTest : ListeningPageHarness(SettingsPageId.BACKUP_ABOUT) {
     @Test fun atLargeTextNothingIsCutOff() {
         keepACrash()
         show(fontScale = 1.5f, over = everything)
-        assertEquals(listOf(3, 1, aboutRows, 6), groupSizes())
+        assertEquals(listOf(3, 4, aboutRows, 6), groupSizes())
         assertBudgets("large text")
         assertNoTextCutOff("font scale 1.5")
     }

@@ -1,5 +1,8 @@
 package com.prism.music.playback
 
+import com.prism.music.playback.neural.NeuralEnvelope
+import com.prism.music.playback.neural.NeuralMixDsp
+import com.prism.music.playback.neural.NeuralAlignment
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
@@ -40,7 +43,9 @@ class FxScript(ramps: List<FxRamp>, val echoMs: Double = 0.0) {
     val ramps: List<FxRamp> = ramps
 
     /** When the last ramp is over. */
-    val endMs: Double = ramps.maxOfOrNull { it.atMs + it.overMs } ?: 0.0
+    internal var neural: NeuralEnvelope? = null
+    internal val hasWork get() = ramps.isNotEmpty() || neural != null
+    val endMs: Double get() = maxOf(ramps.maxOfOrNull { it.atMs + it.overMs } ?: 0.0, neural?.endMs?.toDouble() ?: 0.0)
 
     /** Where [param] stands at [ms] in the song. */
     fun value(param: FxParam, ms: Double): Float {
@@ -90,6 +95,9 @@ class TransitionFx(private val shiftMs: () -> Long = { 0L }) : BaseAudioProcesso
     private var waiting: Armed? = null
 
     private var script: FxScript? = null
+    private var lastNeural: NeuralEnvelope? = null
+    private var stemGains = FloatArray(4)
+    private var stemWet = 0f
     private var anchorMs = 0L
     private var frames = 0L
     private var rate = 48_000
@@ -180,6 +188,9 @@ class TransitionFx(private val shiftMs: () -> Long = { 0L }) : BaseAudioProcesso
         anchorMs = flushMs ?: p.anchorMs
         fadeLeft = 0
         clearState()
+        lastNeural = p.script?.neural
+        stemGains = FloatArray(lastNeural?.region?.stems?.size ?: 4)
+        stemWet = 0f
         fitDelay()
     }
 
@@ -202,6 +213,7 @@ class TransitionFx(private val shiftMs: () -> Long = { 0L }) : BaseAudioProcesso
 
     private fun stop() {
         script = null; waiting = null; fadeLeft = 0
+        lastNeural = null; stemWet = 0f
         clearState()
     }
 
@@ -222,6 +234,15 @@ class TransitionFx(private val shiftMs: () -> Long = { 0L }) : BaseAudioProcesso
         val out = replaceOutputBuffer(bytes)
         val base = anchorMs + shiftMs()
         var peakEcho = 0f
+        val neural = s?.neural ?: lastNeural.takeIf { s == null && fadeLeft > 0 }
+        val region = neural?.region?.takeIf { channels == 2 && rate == it.rate }
+        val expected = region?.let { Math.round((base + frames * 1000.0 / rate)*rate/1000.0) - it.firstFrame }
+        val firstByte = input.position()
+        val sampleBytes = if (float) 4 else 2
+        val match = if (region != null && expected != null) NeuralAlignment.offset(region,expected,count) { f,ch ->
+            val at = firstByte + (f*channels+ch)*sampleBytes
+            if (float) input.getFloat(at) else input.getShort(at)/32768f
+        } else null
         for (f in 0 until count) {
             val ms = base + (frames + f) * 1000.0 / rate
             if (s != null) {
@@ -232,9 +253,14 @@ class TransitionFx(private val shiftMs: () -> Long = { 0L }) : BaseAudioProcesso
             }
             // While fading back to the dry sound: the worked sound's share, down to 0.
             val wet = if (s == null) fadeLeft.toFloat() / fadeLength else 1f
+            val stemIndex = if (match != null && expected != null) expected + match + f else -1L
+            val validStem = region != null && stemIndex >= 0 && stemIndex < region.original.size/2
+            if (validStem) neural?.gains(ms,stemGains)
+            // Alignment is confirmed per input buffer. Never subtract an unrelated source.
+            stemWet = if (validStem) (stemWet + 1f/(rate*.025f)).coerceAtMost(1f) else 0f
             for (ch in 0 until channels) {
                 val x = if (float) input.float.toDouble() else input.short / 32768.0
-                var y = x
+                var y = if (validStem && region != null) NeuralMixDsp.mix(x.toFloat(),region.stems,stemIndex.toInt()*2+ch,stemGains,stemWet).toDouble() else x
                 val st = z[ch]
                 if (hpOn) { y = stage(hp!!, y, st, 0); y = stage(hp!!, y, st, 2) }
                 if (lpOn) { y = stage(lp!!, y, st, 4); y = stage(lp!!, y, st, 6) }
@@ -254,6 +280,7 @@ class TransitionFx(private val shiftMs: () -> Long = { 0L }) : BaseAudioProcesso
             if (delayFrames > 0 && ++delayAt >= delayFrames) delayAt = 0
             if (s == null && fadeLeft > 0 && --fadeLeft == 0) {
                 clearState()
+                lastNeural = null; stemWet = 0f
                 // The rest of this buffer as it came.
                 val rest = count - f - 1
                 if (rest > 0) {

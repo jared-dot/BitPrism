@@ -173,6 +173,7 @@ internal fun BackupAboutContent(
             LinkRow(tr(R.string.reset_to_prism_glass_defaults_2), info = tr(R.string.restore_official_preferences_without_deleting_mu), action = true) { resetOfficial = true }
         }
         group(tr(R.string.about_updates)) {
+            ReleaseUpdateRows()
             LinkRow(tr(R.string.manual_releases), value = BuildConfig.VERSION_NAME, info = tr(R.string.download_updates_manually_from_the_prism), external = true) {
                 uri.openUri("https://github.com/jared-dot/Prism-Glass/releases")
             }
@@ -320,6 +321,12 @@ val backupAboutIndex: List<SettingEntry> by lazy {
         SettingEntry(page, backup, tr(R.string.back_up), tr(R.string.backup_export_save_move_new_phone)),
         SettingEntry(page, backup, tr(R.string.restore_from_a_backup), tr(R.string.import_move_new_phone)),
         SettingEntry(page, backup, tr(R.string.reset_to_prism_glass_defaults_2), tr(R.string.reset_look_layout_to_defaults)),
+        SettingEntry(page, updates, tr(R.string.bp_update_check), tr(R.string.bp_update_auto_detail)),
+        SettingEntry(page, updates, tr(R.string.bp_update_prerelease)),
+        SettingEntry(page, updates, tr(R.string.bp_update_auto), tr(R.string.bp_update_auto_detail)),
+        SettingEntry(page, updates, tr(R.string.bp_update_download)),
+        SettingEntry(page, updates, tr(R.string.bp_update_install)),
+        SettingEntry(page, updates, tr(R.string.cancel), tr(R.string.bp_update_download)),
         SettingEntry(page, updates, tr(R.string.manual_releases), tr(R.string.version_update_github)),
         SettingEntry(page, about, tr(R.string.app_name), tr(R.string.jared_alasa_as_apple_music_design)),
         SettingEntry(page, about, tr(R.string.support_prism), KOFI + " " + tr(R.string.support_prism_keywords)),

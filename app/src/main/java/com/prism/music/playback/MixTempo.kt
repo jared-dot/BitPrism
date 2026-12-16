@@ -306,6 +306,7 @@ class MixTempo(
     /** Where what's measured goes too, in one table that can be filtered (1.8.3: `song_traits`). */
     private val traits: com.prism.music.data.TraitsSink? = null,
 ) {
+    internal val neural by lazy { com.prism.music.playback.neural.NeuralMixPreparation(context, local) }
     private val prefs = context.getSharedPreferences("mix_tempo", Context.MODE_PRIVATE)
     /** Song id -> integrated loudness (LUFS; NaN when it couldn't be measured). Also marks a song as scanned. */
     private val loudPrefs = context.getSharedPreferences("song_loudness", Context.MODE_PRIVATE)

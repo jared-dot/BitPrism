@@ -1,5 +1,7 @@
 package com.prism.music.playback
 
+import com.prism.music.playback.neural.NeuralRequest
+import com.prism.music.playback.neural.NeuralQuality
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
@@ -144,6 +146,7 @@ class MixEngine(
         var plain = false
         /** Why the move picked isn't the one heard, for the diagnostics line. */
         var fellBack: String? = null
+        var neural = false
     }
 
     /** A plan from the listener's own transition: which playlist it's kept in, how it sounds, where its move's moment is. */
@@ -235,6 +238,7 @@ class MixEngine(
     }
 
     fun release() {
+        tempo.neural.cancel()
         loop?.cancel()
         skip?.release()
         abort("released", null)
@@ -352,7 +356,8 @@ class MixEngine(
         // from the file's end, the blend's moment had passed before it was even planned, and the song just stopped).
         val musicEnd = tempo.cached(item.mediaId)?.lastSoundMs?.takeIf { it in dur / 2..dur } ?: dur
         val left = (if (saved != null) saved.startMs + saved.lengthMs else musicEnd) - main.currentPosition
-        val planAhead = length + LEAD_MS + PREPARE_MS + 5_000
+        val neuralAhead = if (moves && saved == null && tempo.neural.quality.value != NeuralQuality.OFF) 45_000L else 0L
+        val planAhead = length + LEAD_MS + PREPARE_MS + 5_000 + neuralAhead
         // Automix's pick reads both songs' shapes: read off the main thread a little before it's planned.
         if (moves && left <= planAhead + SHAPE_WARM_MS) warmShapes(item.mediaId, nextId())
         // The player's crossfade mark: where the blend should start, as far as it's known yet (once it's being planned,
@@ -391,10 +396,23 @@ class MixEngine(
         }
         // Planned: the mark with the blend's length too (an automatic one is only known from here on).
         state.mark.value = BlendMark(p.fromId, p.startMs, p.lengthMs)
+        val neuralRequest = if (moves && p.saved == null && p.beats && mainFx != null && tempo.neural.quality.value != NeuralQuality.OFF) {
+            val ka = keyOf(p.fromId); val kb = keyOf(p.toId)
+            val clash = if (ka?.sure == true && kb?.sure == true) MusicKey.clash(ka,kb) else null
+            NeuralRequest(p.fromId,p.toId,p.startMs,p.inMs,p.lengthMs,p.ratio,p.beatMs / p.ratio,clash)
+        } else null
+        if (neuralRequest != null) tempo.neural.prepare(scope, neuralRequest, (p.startMs-main.currentPosition-LEAD_MS).coerceAtLeast(0))
         if (main.currentPosition < p.startMs - LEAD_MS - PREPARE_MS - 3000) return 250
+        // Never delay the conventional handover to wait for inference. A pair must be complete before the tail is built.
+        neuralRequest?.let { request -> tempo.neural.take(request)?.let { pair ->
+            p.fx = FxScript(emptyList()).apply { neural = pair.outgoing } to FxScript(emptyList()).apply { neural = pair.incoming }
+            p.neural = true
+            note("neural ${pair.incoming.region.stems.size}-stem transition prepared")
+        } }
+        tempo.neural.cancel()
         val shift = ShiftProcessor()
         // The ending song's effects get their own processor in its second player, only when it has some (light first).
-        val fx = if (p.fx?.first?.ramps?.isNotEmpty() == true) TransitionFx { shift.shiftedMs } else null
+        val fx = if (p.fx?.first?.hasWork == true) TransitionFx { shift.shiftedMs } else null
         val t = if (fx != null) buildFxTail(shift, fx) else buildTail(shift)
         shifter = shift
         tailFx = fx
@@ -434,6 +452,7 @@ class MixEngine(
     private fun fallBack(p: Plan, why: String, say: Boolean = true) {
         if (p.fx == null) return
         p.fx = null
+        p.neural = false
         p.plain = true
         val name = p.move?.let(::moveName) ?: p.saved?.style?.key ?: "the move"
         p.fellBack = (p.fellBack?.let { "$it; " } ?: "") + "$name: $why"
@@ -452,9 +471,9 @@ class MixEngine(
      * catches the beat before it), in its own time. Too late for the first of them, the move falls back to a blend.
      */
     private fun armTail(p: Plan, seeked: Boolean) {
-        val s = p.fx?.first?.takeIf { it.ramps.isNotEmpty() } ?: return
+        val s = p.fx?.first?.takeIf { it.hasWork } ?: return
         val fx = tailFx
-        if (fx == null || main.currentPosition > s.ramps.minOf { it.atMs } - ARM_AHEAD_MS) return fallBack(p, "the ending song's effects weren't ready in time")
+        if (fx == null || main.currentPosition > (s.ramps.minOfOrNull { it.atMs } ?: s.neural?.startMs?.toDouble() ?: 0.0) - ARM_AHEAD_MS) return fallBack(p, "the ending song's effects weren't ready in time")
         fx.arm(s, tailFromMs, afterNextFlush = seeked)
     }
 
@@ -919,7 +938,7 @@ class MixEngine(
         t.volume = 1f
         main.volume = 0f
         // Automix: the next song's effects from its first frame, the seek's (in its own time, counted by its processor).
-        p.fx?.second?.takeIf { it.ramps.isNotEmpty() }?.let { mainFx?.arm(it, p.inMs, afterNextFlush = true) }
+        p.fx?.second?.takeIf { it.hasWork }?.let { mainFx?.arm(it, p.inMs, afterNextFlush = true) }
         // #610: said before the seek (the player's listeners hear of the next song's loading from inside it).
         state.carrying.value = p.toId
         main.seekTo(p.toIndex, p.inMs)
@@ -1023,6 +1042,7 @@ class MixEngine(
         // The listener's own transition sounds as its style (the same function as the editor's Listen), Automix's move
         // as the move (both as judged in the listening round); else, and for a move fallen back, the curve.
         val (incoming, outgoing) = when {
+            p.neural -> progress to (1f-progress)
             p.plain -> curve().gains(progress)
             p.saved != null -> TransitionSound.gains(p.saved.style, progress, p.saved.pivot, curve())
             // #610: within full scale together (Android adds the two players with no limiter).
@@ -1085,7 +1105,7 @@ class MixEngine(
             abs(err) > 60 && progress < 0.2f -> {
                 val to = beatSeekMs(main.currentPosition, mainLead + (dt * p.ratio).toLong(), err, p.beatMs)
                 // A seek ends the effects running on the main player: the move's go on from the new place (song time).
-                p.fx?.second?.takeIf { it.ramps.isNotEmpty() && mainFx?.asked != null }?.let { mainFx?.arm(it, to, afterNextFlush = true) }
+                p.fx?.second?.takeIf { it.hasWork && mainFx?.asked != null }?.let { mainFx?.arm(it, to, afterNextFlush = true) }
                 main.seekTo(to)
                 syncActionAt = now
             }
@@ -1186,6 +1206,7 @@ class MixEngine(
      * way, or [always].
      */
     private fun abort(why: String, reason: MixWhy?, again: Boolean = false, always: Boolean = false): Long {
+        tempo.neural.cancel()
         val wasOn = phase != Phase.IDLE
         if (wasOn) note("blend stopped: $why")
         if (reason != null && (wasOn || always)) {

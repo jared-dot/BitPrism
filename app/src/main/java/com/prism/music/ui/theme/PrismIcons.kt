@@ -164,7 +164,34 @@ object PrismIcons {
      * The icon drawn in design/icons/[name].svg, or its selected twin ([filled]: tinted or solid, as the drawing says), in
      * the fill style picked in Icons & shapes ([style]; Prism's own setting unless a preview asks for another).
      */
-    private fun drawn(name: String, filled: Boolean = false, style: IconFill = IconStyle.fill, pack: IconPack = IconStyle.pack): ImageVector {
+    private fun drawn(name: String, filled: Boolean = false, style: IconFill = IconStyle.fill, pack: IconPack = IconStyle.pack, referenceGlyph: Boolean = true): ImageVector {
+        // Use the reference glyphs only for the default family. Explicit alternate packs,
+        // fill, weight and corner preferences retain their established geometry.
+        if (referenceGlyph && pack == IconPack.PRISM && style == IconFill.OUTLINE && IconStyle.rounded && IconStyle.weight == IconWeight.REGULAR) {
+            val reference = when (name) {
+                "Home" -> ReferenceBitChordIcons.Home
+                "Category" -> ReferenceBitChordIcons.TabExplore
+                "Radio" -> ReferenceBitChordIcons.TabRadio
+                "Library" -> ReferenceBitChordIcons.TabLibrary
+                "Search" -> ReferenceBitChordIcons.TabSearch
+                "Queue" -> ReferenceBitChordIcons.Queue
+                "Shuffle" -> ReferenceBitChordIcons.Shuffle
+                "Repeat" -> ReferenceBitChordIcons.Repeat
+                "Autoplay" -> ReferenceBitChordIcons.Infinity
+                "Song" -> ReferenceBitChordIcons.MusicNote
+                "Lyrics" -> ReferenceBitChordIcons.LyricsQuote
+                "ChevronRight" -> ReferenceBitChordIcons.ChevronRight
+                "Add" -> ReferenceBitChordIcons.Plus
+                "Check" -> ReferenceBitChordIcons.Check
+                "Download" -> ReferenceBitChordIcons.Download
+                "History" -> ReferenceBitChordIcons.Clock
+                "Rows" -> ReferenceBitChordIcons.ListView
+                "Heart" -> if (filled) ReferenceBitChordIcons.HeartFilled else ReferenceBitChordIcons.Heart
+                "Star" -> if (filled) ReferenceBitChordIcons.StarFilled else ReferenceBitChordIcons.Star
+                else -> null
+            }
+            if (reference != null) return reference
+        }
         // Classic (1.7.8, #155): 1.6.9's own drawing where it had one; Lyrics stays today's (the one #155 didn't miss).
         if (pack == IconPack.CLASSIC && name != "Lyrics") ClassicIcons.find(if (filled) "${name}Filled" else name)?.let { return it }
         val s = PrismIconData.spec(name)
@@ -245,6 +272,12 @@ object PrismIcons {
     val Backward = drawn("Backward")
     val Next = drawn("Next").or { Cupertino.Next }
     val Previous = drawn("Previous").or { Cupertino.Previous }
+    // The lock screen with player styling off retains its original glyphs.
+    internal val lockHeart = if (IconStyle.likeStar) drawn("Star", referenceGlyph = false)
+        else drawn("Heart", referenceGlyph = false).or { Cupertino.Heart }
+    internal val lockHeartFilled = if (IconStyle.likeStar) drawn("Star", filled = true, referenceGlyph = false)
+        else drawn("Heart", filled = true, referenceGlyph = false).or { Cupertino.HeartFilled }
+
     // The like: a heart, or a star when Settings → Appearance → Icons & shapes → "Likes as stars" is on.
     val Heart = if (IconStyle.likeStar) drawn("Star") else drawn("Heart").or { Cupertino.Heart }
     val HeartFilled = if (IconStyle.likeStar) drawn("Star", filled = true) else drawn("Heart", filled = true).or { Cupertino.HeartFilled }

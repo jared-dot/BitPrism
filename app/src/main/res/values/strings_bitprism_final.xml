@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bp_neural_group">Stem separation</string>
+    <string name="bp_neural_mode">Neural AutoMix</string>
+    <string name="bp_neural_off">Conventional AutoMix</string>
+    <string name="bp_neural_auto">Automatic neural quality</string>
+    <string name="bp_neural_two">Two stems · vocals and backing</string>
+    <string name="bp_neural_four">Prefer four stems</string>
+    <string name="bp_neural_detail">Optional local neural separation for suitable AutoMix transitions. Falls back to conventional mixing when the prepared stems or beat and key analysis are unavailable.</string>
+    <string name="bp_neural_idle">Waiting for a suitable transition</string>
+    <string name="bp_neural_preparing">Preparing transition windows</string>
+    <string name="bp_neural_ready_two">Two-stem windows prepared</string>
+    <string name="bp_neural_ready_four">Four-stem windows prepared</string>
+    <string name="bp_neural_fallback">Conventional transition selected</string>
+    <string name="bp_neural_install_two">Install two-stem models</string>
+    <string name="bp_neural_install_four">Install four-stem models</string>
+    <string name="bp_model_ready">Installed</string>
+    <string name="bp_model_failed">Model download or verification failed. Try again.</string>
+    <string name="bp_neural_storage">Uses the shared Sing engine and two-stem models, plus approximately 80 MB of additional weights.</string>
+    <string name="bp_remove_four">Remove four-stem models</string>
+    <string name="bp_updates">BitPrism updates</string>
+    <string name="bp_update_available">New compatible release available</string>
+    <string name="bp_update_prerelease">Include pre-releases</string>
+    <string name="bp_update_auto">Automatic update checks</string>
+    <string name="bp_update_auto_detail">Check daily on unmetered connections when the battery is not low. Notifications require compatible published release metadata.</string>
+    <string name="bp_update_check">Check for updates</string>
+    <string name="bp_update_working">Checking or downloading…</string>
+    <string name="bp_update_none">No compatible release metadata found.</string>
+    <string name="bp_update_failed">Unable to check releases. Try again later.</string>
+    <string name="bp_update_download">Download APK</string>
+    <string name="bp_update_verified">APK signature, identity and version verified.</string>
+    <string name="bp_update_rejected">Download failed or APK is incompatible.</string>
+    <string name="bp_update_install">Install verified update</string>
+    <string name="bp_update_permission">Allow installation from this app in Android settings, then tap Install again.</string>
+    <string name="bp_party_title">BitChord server party</string>
+    <string name="bp_party_detail">Join or create a shared server session as a pseudonymous device. Remote controls and queue view; local playback only changes if you explicitly copy the party queue. The session ends when you leave this page. Use a server you trust.</string>
+    <string name="bp_party_server">HTTPS party server</string>
+    <string name="bp_party_name">Display name</string>
+    <string name="bp_party_code">Party code</string>
+    <string name="bp_party_join">Join party</string>
+    <string name="bp_party_create">Create party</string>
+    <string name="bp_party_leave">Leave party</string>
+    <string name="bp_party_error">Unable to connect or command rejected. Check the code and server.</string>
+    <string name="bp_party_copy">Play a copy of party queue</string>
+    <string name="bp_update_size">%1$s · %2$d MB</string>
+</resources>
