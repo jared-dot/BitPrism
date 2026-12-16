@@ -461,7 +461,7 @@ class Cast(private val app: Application, private val c: AppContainer) : Player.L
      * here ([TvCast]). Pairs first if they aren't yet.
      */
     fun connectTv(d: PrismDevice) {
-        val r = Renderer("prism:${d.id ?: d.key}", d.name, "Prism", "", "prismglass://${d.host}:${d.port}", null, kind = RendererKind.PRISM_TV)
+        val r = Renderer("prism:${d.id ?: d.key}", d.name, "BitPrism", "", "prismglass://${d.host}:${d.port}", null, kind = RendererKind.PRISM_TV)
         when (val now = state.value) {
             is CastState.Casting -> if (now.renderer.id == r.id) return
             is CastState.Connecting -> if (now.renderer.id == r.id) return

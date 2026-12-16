@@ -1,5 +1,7 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.ui.components.ReferenceCollectionRow
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -102,10 +104,8 @@ fun LibrarySearchScreen(initial: String, bottomPadding: androidx.compose.ui.unit
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (initial.isBlank()) runCatching { focus.requestFocus() } }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { nav.back() }) { Icon(PrismIcons.ArrowBack,tr(R.string.back)) }
-            com.prism.music.ui.components.SearchField(query, tr(R.string.search_your_library), { query = it }, Modifier.weight(1f).focusRequester(focus).testTag("librarySearchField"))
-        }
+        SecondaryPageHeader(tr(R.string.search_your_library), { nav.back() })
+        com.prism.music.ui.components.SearchField(query, tr(R.string.search_your_library), { query = it }, Modifier.padding(horizontal = 16.dp, vertical = 2.dp).focusRequester(focus).testTag("librarySearchField"))
         // One kind, or all of them.
         androidx.compose.foundation.lazy.LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -127,6 +127,7 @@ fun LibrarySearchScreen(initial: String, bottomPadding: androidx.compose.ui.unit
         val songs = remember(found) { found.mapNotNull { (it.item as? SongItem)?.song } }
         val source = QueueSource(QueueKind.OTHER, tr(R.string.your_library))
         LazyColumn(Modifier.fillMaxSize().testTag("libraryResults"), contentPadding = PaddingValues(bottom = bottomPadding + 16.dp)) {
+            if (entries == null) item("loading") { com.prism.music.ui.components.LoadingState() }
             if (entries != null && found.isEmpty() && (query.isNotBlank() || filter != LibFilter())) item("none") {
                 EmptyState(PrismIcons.Search, tr(R.string.nothing_in_your_library_matches), tr(R.string.try_fewer_words_or_another_filter))
             }
@@ -144,7 +145,7 @@ fun LibrarySearchScreen(initial: String, bottomPadding: androidx.compose.ui.unit
                     val s = (e.item as? SongItem)?.song
                     val separator = found.getOrNull(i + 1)?.let { kind != null || it.kind == e.kind } == true
                     if (s != null) SongRow(s, separator = separator) { c.player.playTapped(songs, songs.indexOfFirst { it.id == s.id }.coerceAtLeast(0), source) }
-                    else ResultRow(e.item, separator = separator) { nav.open(e.item) { c.player.playTappedSingle(it.song) } }
+                    else ReferenceCollectionRow(e.item, separator = separator) { nav.open(e.item) { c.player.playTappedSingle(it.song) } }
                 }
             }
         }

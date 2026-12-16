@@ -1243,7 +1243,7 @@ fun cleanTabName(name: String) = name.replace(Regex("[|=\\n\\r]"), " ").trim().t
 /** "HOME=Start|LIBRARY=Mine": tabs given their own names (a shared Look's are cleaned the same way). */
 fun parseTabNames(v: String): Map<NavTab, String> = v.split('|').mapNotNull { part ->
     val tab = NavTab.entries.firstOrNull { it.name == part.substringBefore('=') } ?: return@mapNotNull null
-    cleanTabName(part.substringAfter('=', "")).takeIf { it.isNotEmpty() }?.let { tab to it }
+    cleanTabName(part.substringAfter('=', "")).takeIf { it.isNotEmpty() }?.let { NavTabOrder.canonical(tab) to it }
 }.toMap()
 /** The tab bar's height (1.7.6): its floating, docked and minimal heights. */
 enum class NavBarSize(val label: String, val floating: Int, val docked: Int, val minimal: Int) {
@@ -1262,7 +1262,7 @@ enum class LocalSection(val label: String) {
 enum class NavTab(val label: String) {
     HOME(tr(R.string.home)), SEARCH(tr(R.string.search)), LIBRARY(tr(R.string.library)), REPLAY(tr(R.string.replay_2)), SETTINGS(tr(R.string.settings)), LOCAL(tr(R.string.local_files)),
     // 1.7.6: any of these pages as a tab too.
-    DOWNLOADS(tr(R.string.downloads)), LIKED(tr(R.string.liked_songs)), PODCASTS(tr(R.string.podcasts)), EXPLORE(tr(R.string.explore)), RADIO(tr(R.string.radio_2));
+    DOWNLOADS(tr(R.string.downloads)), LIKED(tr(R.string.liked_songs)), PODCASTS(tr(R.string.podcast)), EXPLORE(tr(R.string.explore)), RADIO(tr(R.string.radio_2));
 
     companion object {
         /** The most tabs the bar holds (labels still fit on a phone). */
@@ -1545,6 +1545,7 @@ object HomeSections {
     /** YouTube Music's Speed dial (#53): your go-to songs, albums, playlists and artists as big tiles, nine to a page. */
     const val SPEED_DIAL = "local:speed_dial"
     const val MOODS = "yt:moods"
+    const val TOP_PICKS = "local:top_picks"
     /** Prism's own mixes: the time-of-day mix, Daily Mixes, Release Radar. */
     const val MADE_FOR_YOU = "local:made_for_you"
     /** Release Radar's new albums, singles and EPs from the listener's artists. */
@@ -1590,7 +1591,8 @@ object HomeSections {
             NEW_RELEASES -> com.prism.music.R.string.section_new_from_your_artists
             RECENT -> com.prism.music.R.string.recently_played
             GENRES -> com.prism.music.R.string.your_top_genres
-            MOODS -> com.prism.music.R.string.moods_genres
+            MOODS -> com.prism.music.R.string.bp_find_your_mood
+            TOP_PICKS -> com.prism.music.R.string.bp_top_picks
             LIKED -> com.prism.music.R.string.liked_songs
             DOWNLOADS -> com.prism.music.R.string.downloads
             SPEED_DIAL -> com.prism.music.R.string.section_speed_dial
@@ -1628,7 +1630,8 @@ object HomeSections {
         HomeSectionConfig(NEW_RELEASES, NEW_RELEASES_TITLE),
         HomeSectionConfig(RECENT, "Recently played"),
         HomeSectionConfig(GENRES, "Your top genres", style = SectionStyle.GRID),
-        HomeSectionConfig(MOODS, "Moods & genres", style = SectionStyle.GRID),
+        HomeSectionConfig(TOP_PICKS, "Top Picks for You", style = SectionStyle.HERO),
+        HomeSectionConfig(MOODS, "Find Your Mood", style = SectionStyle.CAROUSEL),
         HomeSectionConfig(LIKED, "Liked songs"),
         HomeSectionConfig(DOWNLOADS, "Downloads", visible = false),
         HomeSectionConfig(SPEED_DIAL, "Speed dial", style = SectionStyle.GRID),
@@ -1651,7 +1654,22 @@ object HomeSections {
         HomeSectionConfig(NEW_RELEASES, NEW_RELEASES_TITLE),
         HomeSectionConfig(ON_REPEAT, "On repeat"),
         HomeSectionConfig("${YT_PREFIX}mixed for you", "Mixed for you"),
+        HomeSectionConfig(TOP_PICKS, "Top Picks for You", style = SectionStyle.HERO),
+        HomeSectionConfig(MOODS, "Find Your Mood", style = SectionStyle.CAROUSEL),
     )
+
+    /** Split the formerly combined mood block without changing its visibility or custom name.
+     * Only used in a one-time migration, so removing Top Picks later remains a choice. */
+    fun splitDiscovery(layout: List<HomeSectionConfig>): List<HomeSectionConfig> {
+        if (layout.any { it.key == TOP_PICKS }) return layout
+        val at = layout.indexOfFirst { it.key == MOODS }
+        if (at < 0) return layout
+        val old = layout[at]
+        return layout.toMutableList().apply {
+            this[at] = old.copy(title = if (old.title in setOf("Moods & genres", "Moods and genres", "Top Picks for You", "Moods", "Moods & Genres")) "Find Your Mood" else old.title)
+            add(at, HomeSectionConfig(TOP_PICKS, "Top Picks for You", visible = old.visible, style = SectionStyle.HERO))
+        }
+    }
 
     /**
      * Sections added in a later Prism, put into an existing layout once (after Quick picks, or at the top), so people
@@ -3124,6 +3142,7 @@ class SettingsRepository(
         once("home_replay_top") { HomeSections.replayOnTop(it) }
         // The holiday mixes' section (1.8.0), after Quick picks: it only shows in November and December.
         once("home_holiday_1_8") { HomeSections.withNewSections(it, listOf(HomeSectionConfig(HomeSections.SEASONAL, "Holiday music"))) }
+        once("home_split_discovery_bitprism") { HomeSections.splitDiscovery(it) }
         keepSmartDownloads(p)
         splitLyricsOnPhone(p)
     }
@@ -3591,7 +3610,7 @@ class SettingsRepository(
                 miniPlayerJoined = false,
                 localSections = p[K.localSections]?.split(",")?.mapNotNull { n -> LocalSection.entries.firstOrNull { it.name == n } }?.takeIf { it.isNotEmpty() } ?: d.localSections,
                 localSort = p[K.localSort] ?: d.localSort,
-                startTab = p.enum(K.startTab, d.startTab),
+                startTab = NavTabOrder.canonical(p.enum(K.startTab, d.startTab)),
                 miniPlayerStyle = MiniPlayerStyle.PILL,
                 miniSkipButtons = p[K.miniSkipButtons] ?: d.miniSkipButtons,
                 miniPrevButton = p[K.miniPrevButton] ?: d.miniPrevButton,
@@ -3941,14 +3960,15 @@ class SettingsRepository(
     fun setNavTabs(v: List<NavTab>) = edit { p ->
         val order = NavTabOrder.normalize(v)
         p[K.navTabs] = order.joinToString(",") { t -> t.name }
-        val start = p[K.startTab]
-        if (start != null && order.none { it.name == start && it != NavTab.SEARCH }) p[K.startTab] = NavTab.HOME.name
+        val start = p[K.startTab]?.let { name -> NavTab.entries.firstOrNull { it.name == name } }?.let(NavTabOrder::canonical)
+        if (start != null) p[K.startTab] = (start.takeIf { it in order && it != NavTab.SEARCH } ?: NavTab.HOME).name
     }
     /** A tab's own name; blank gives it back its own. */
     fun setTabName(tab: NavTab, name: String) = edit {
         val names = (it[K.tabNames]?.let(::parseTabNames) ?: emptyMap()).toMutableMap()
+        val canonical = NavTabOrder.canonical(tab)
         val clean = cleanTabName(name)
-        if (clean.isEmpty() || clean == tab.label) names.remove(tab) else names[tab] = clean
+        if (clean.isEmpty() || clean == canonical.label) names.remove(canonical) else names[canonical] = clean
         it[K.tabNames] = names.entries.joinToString("|") { (t, n) -> "${t.name}=$n" }
     }
     fun setNavBarSize(v: NavBarSize) = edit { it[K.navBarSize] = v.name }
@@ -3957,7 +3977,7 @@ class SettingsRepository(
     fun setMiniPlayerJoined(v: Boolean) = edit { it[K.miniPlayerJoined] = v }
     fun setLocalSections(v: List<LocalSection>) = edit { it[K.localSections] = v.joinToString(",") { t -> t.name } }
     fun setLocalSort(v: String) = edit { it[K.localSort] = v }
-    fun setStartTab(v: NavTab) = edit { it[K.startTab] = v.name }
+    fun setStartTab(v: NavTab) = edit { it[K.startTab] = NavTabOrder.canonical(v).name }
     fun setMiniPlayerStyle(v: MiniPlayerStyle) = edit { it[K.miniPlayerStyle] = v.name }
     fun setMiniSkipButtons(v: Boolean) = edit { it[K.miniSkipButtons] = v }
     fun setMiniPrevButton(v: Boolean) = edit { it[K.miniPrevButton] = v }

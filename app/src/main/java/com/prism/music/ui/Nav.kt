@@ -42,6 +42,9 @@ object Routes {
     const val DOWNLOADS = "downloads"
     const val LOCAL = "local"
     const val MOODS = "moods"
+    const val TOP_PICKS = "top_picks"
+    const val PODCAST_DOWNLOADS = "podcasts/downloads"
+    fun podcastCollection(kind: String) = "podcasts/collection/${Uri.encode(kind)}"
     const val BACKGROUNDS = "backgrounds"
     const val IMPORT = "import"
     const val TOGETHER = "together"
@@ -117,6 +120,7 @@ fun filledRoute(pattern: String, arg: (String) -> String?): String =
 
 /** Everything a screen needs to move around the app. */
 class Navigator(val nav: NavController, val openPlayer: () -> Unit, private val playMix: (PlaylistItem) -> Unit = {}) {
+    internal var topPicksSnapshot: Pair<String, com.prism.music.data.foryou.TopPicks.Feed>? = null
     internal val artworkLinks = androidx.compose.runtime.mutableStateMapOf<String, CollectionLink>()
     private var tappedArtwork: CollectionOrigin? = null
     internal var routeInterceptor: ((String) -> Boolean)? = null

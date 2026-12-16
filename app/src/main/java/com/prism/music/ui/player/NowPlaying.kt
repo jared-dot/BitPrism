@@ -333,7 +333,7 @@ internal fun shownSongKey(currentId: String?, blendToId: String?): String? = ble
  * the queue live inside the player; the sleeve collapses into a header for them.
  */
 @Composable
-fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tabletPortrait: Boolean = false, onImmersiveToggle: (() -> Unit)? = null, onCollapse: () -> Unit) {
+fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tabletPortrait: Boolean = false, onImmersiveToggle: (() -> Unit)? = null, menuHaze: dev.chrisbanes.haze.HazeState? = null, onCollapse: () -> Unit) {
     val c = LocalContainer.current
     val pc = c.player
     val nav = LocalNavigator.current
@@ -563,7 +563,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
     androidx.activity.compose.PredictiveBackHandler(enabled = !adaptivePane && !internalBack && !closing) { events ->
         val useFlight = CoverFlight.returnsWith(settings.view.coverFlight, settings.view.coverFlightBack, settings.reduceMotion) && CoverFlight.beginPredictiveReturn(song.id)
         gestureFlight = useFlight
-        if (useFlight) cover.pulled = true
+        cover.pulled = true
         try {
             events.collect { event ->
                 val amount = if (settings.reduceMotion) 0f else event.progress.coerceIn(0f, 1f)
@@ -582,6 +582,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                 if (useFlight) CoverFlight.cancelPredictiveReturn() else dismiss.animateTo(0f, spring())
                 gestureFlight = false
+                cover.pulled = false
             }
             throw cancel
         }
@@ -968,8 +969,15 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
     // The player menu source includes controls; these controls must sample only the background sibling.
     val controlBackdrop = dev.chrisbanes.haze.rememberHazeState()
     val controlSamples = !adaptivePane && !docked && com.prism.music.ui.theme.glassSamplesThePage(settings)
+    val referencePlayer = !wide && !docked && !adaptivePane
+    // The dark, composed backdrop is the blend destination. White mode keeps the existing ink inversion.
+    val spatialChrome = referencePlayer && !inkLight
+    val softenChrome = settings.player.background == com.prism.music.data.prefs.PlayerBackground.MESH && !canvasBehind
     androidx.compose.runtime.CompositionLocalProvider(LocalVisualizer provides viz,
-        LocalPlayerControlBackdrop provides controlBackdrop.takeIf { controlSamples }) {
+        LocalPlayerControlBackdrop provides controlBackdrop.takeIf { controlSamples },
+        LocalReferencePlayerLayout provides referencePlayer,
+        LocalSpatialPlayerChrome provides spatialChrome,
+        LocalSpatialChromeSoftened provides softenChrome) {
     Box(
         Modifier
             .fillMaxSize()
@@ -980,7 +988,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                 scaleX = 1f - f * 0.06f; scaleY = 1f - f * 0.06f
                 shape = RoundedCornerShape((f * 140).dp); clip = f > 0f
             }
-            .background(PlayerFallbackBackdrop)
+            .then(if (menuHaze != null) Modifier.glassSource(menuHaze, true, PlayerFallbackBackdrop) else Modifier.background(PlayerFallbackBackdrop))
             // A touch or a key anywhere keeps the controls up over a full-screen canvas (seen on its way down, taken from nobody).
             .pointerInput(canvasFades) {
                 if (!canvasFades) return@pointerInput
@@ -1132,7 +1140,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                 onDragCancel = { if (!closing) scope.launch { dismiss.animateTo(0f) } },
             ) { change, amount ->
                 change.consume()
-                if (!closing) scope.launch { dismiss.snapTo((dismiss.value + amount).coerceAtLeast(0f)) }
+                if (!closing) { cover.pulled = true; scope.launch { dismiss.snapTo((dismiss.value + amount).coerceAtLeast(0f)) } }
             }
         }
         // Settings → Player → Gestures (1.7.4): what a swipe, double tap or long press on the cover does. Read from the
@@ -1188,7 +1196,7 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                 change.consume()
                 total += amount
                 // Back above where it started: follow the finger back to the top rather than stopping short of it.
-                if (!closing) scope.launch { dismiss.snapTo(total.coerceAtLeast(0f)) }
+                if (!closing) { if (total > 0f) cover.pulled = true; scope.launch { dismiss.snapTo(total.coerceAtLeast(0f)) } }
             }
         }
         val sleeveGesture = if (docked) Modifier else sleeveDrag(lyricsOpen, queueOpen, statsOpen)
@@ -1613,10 +1621,14 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                 // Cover layout: the deck stays away until the cover's tapped (the lyrics and queue bring it as before).
                 val deckShown = (!lyricsOpen || lyricsControlsOpen || controlsStay) && (!queueOpen || queueControlsOpen || controlsStay) &&
                     (!deckOnTap || coverDeck || lyricsOpen || queueOpen || statsOpen || (videoHidesDeck && !isPlaying))
+                val spatialDeckFade by animateFloatAsState(if (deckShown) 1f else 0f,
+                    if (settings.reduceMotion) androidx.compose.animation.core.snap() else tween(if (deckShown) 420 else 300), label = "spatialDeckFade")
                 AnimatedVisibility(
                     deckShown,
-                    enter = expandVertically(tween(420, easing = FastOutSlowInEasing), expandFrom = Alignment.Top) + fadeIn(tween(420)),
-                    exit = shrinkVertically(tween(420, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) + fadeOut(tween(300)),
+                    enter = expandVertically(tween(420, easing = FastOutSlowInEasing), expandFrom = Alignment.Top) +
+                        (if (spatialChrome) androidx.compose.animation.EnterTransition.None else fadeIn(tween(420))),
+                    exit = shrinkVertically(tween(420, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) +
+                        (if (spatialChrome) androidx.compose.animation.ExitTransition.None else fadeOut(tween(300))),
                 ) {
                     // Settings → Controls & gestures → "Swipe up for the queue" (#200, #197): up on the controls opens the
                     // queue (from their right half) or the lyrics (left half); down closes whichever is open. One-handed,
@@ -1649,7 +1661,11 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                         else -> sleeveGesture.then(doubleTapSeek)
                     }
                     Column(
-                        swipes.then(coverGestures).testTag("playerDeck").onSizeChanged { deckHeightPx = it.height }.graphicsLayer { alpha = ctl() }.inked(),
+                        swipes.then(coverGestures).testTag("playerDeck").onSizeChanged { deckHeightPx = it.height }.graphicsLayer {
+                            alpha = ctl() * if (spatialChrome) spatialDeckFade else 1f
+                            // Offscreen deck alpha would hide the live background from the ColorDodge layers.
+                            if (spatialChrome) compositingStrategy = CompositingStrategy.ModulateAlpha
+                        }.inked(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // #293: closer together over a full-bleed picture ("More room for the picture").
@@ -1684,8 +1700,8 @@ fun NowPlayingScreen(docked: Boolean = false, adaptivePane: Boolean = false, tab
                                         // Q0 (1.8.8.5): nothing during a skip-blend; until the hand-over the stream is still the old song's.
                                         if (settings.showMixing && blendState.value?.automix == true) {
                                             val mixingAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
-                                            LaunchedEffect(Unit) { mixingAlpha.animateTo(1f, tween(180)) }
-                                            Text(tr(R.string.mixing), Modifier.align(Alignment.Center).graphicsLayer { alpha = mixingAlpha.value }, style = MaterialTheme.typography.labelSmall)
+                                            LaunchedEffect(Unit) { mixingAlpha.animateTo(1f, if (settings.reduceMotion) androidx.compose.animation.core.snap() else tween(180)) }
+                                            Text(tr(R.string.mixing), Modifier.align(Alignment.Center).playerChrome().graphicsLayer { alpha = mixingAlpha.value }, style = MaterialTheme.typography.labelSmall, color = playerChromeInk() ?: Color.White)
                                         }
                                         else if (!SingWord() && !BestPartChip() && settings.showQuality && skippingTo == null) QualityLabel(Modifier.align(Alignment.Center), selected = statsOpen) { toggleStats() }
                                     }

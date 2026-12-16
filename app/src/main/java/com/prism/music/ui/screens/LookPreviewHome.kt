@@ -134,7 +134,7 @@ private fun NavTab.icon(): ImageVector = when (this) {
     NavTab.LOCAL -> PrismIcons.Phone
     NavTab.DOWNLOADS -> PrismIcons.Download
     NavTab.LIKED -> PrismIcons.Heart
-    NavTab.PODCASTS -> PrismIcons.Podcasts
+    NavTab.PODCASTS -> PrismIcons.Radio
     NavTab.EXPLORE -> PrismIcons.Globe
     NavTab.RADIO -> PrismIcons.Radio
 }

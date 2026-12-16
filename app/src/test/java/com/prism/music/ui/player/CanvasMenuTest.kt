@@ -132,7 +132,7 @@ class CanvasMenuTest {
         assertEquals(tr(R.string.animated_cover), menuLabel(MenuAction.ANIMATED_COVER))
         assertEquals(tr(R.string.prism_canvas), menuLabel(MenuAction.CANVAS))
         // Owner, 2026-11-16: the menu says whose loop it is.
-        assertEquals("Prism Canvas", tr(R.string.prism_canvas))
+        assertEquals("BitPrism Canvas", tr(R.string.prism_canvas))
         // Later that day: three switches, each its own row with its own stored name.
         assertEquals("Spotify canvas", tr(R.string.spotify_canvas))
         assertEquals(tr(R.string.spotify_canvas), menuLabel(MenuAction.SPOTIFY_CANVAS))
@@ -147,7 +147,7 @@ class CanvasMenuTest {
         assertFalse("Spotify's canvas not asked", canvasSpotifySwitchShown(asked = false, hasCanvas = true, switchedOff = true))
     }
 
-    /** Owner, 2026-11-16: with Spotify canvas selected, Prism Canvas reads as unchecked, and the other way round. */
+    /** Owner, 2026-11-16: with Spotify canvas selected, BitPrism Canvas reads as unchecked, and the other way round. */
     @Test fun onlyTheOneThatPlaysIsCheckedWhenTheCoverIsSpotifys() {
         // Both on for the song: the one in use.
         assertEquals(CanvasPair(spotify = true, prism = false), canvasPairShown(coverOff = false, loopOff = false, now = CanvasSource.COVER))

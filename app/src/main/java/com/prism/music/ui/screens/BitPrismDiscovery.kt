@@ -128,41 +128,16 @@ internal fun DiscoveryHeading(title: String, onMore: (() -> Unit)? = null) {
 @Composable
 internal fun HomeMoodDiscovery(picks: List<MoodItem>, all: List<MoodItem>, title: String, style: com.prism.music.data.prefs.SectionStyle, onOpen: (MoodItem) -> Unit) {
     val nav = LocalNavigator.current
-    val featured = remember(picks, all) { (picks.ifEmpty { all }).distinctBy { it.identity() }.take(5) }
     // The reference leads with Energy, Relax and Feeling Blue when the provider supplies them.
     val tiles = remember(picks, all) {
         val available = (picks + all).distinctBy { it.identity() }
         (listOf(1, 2, 3).mapNotNull { kind -> available.firstOrNull { it.motif() == kind } } + available)
             .distinctBy { it.identity() }.take(16)
     }
-    if (featured.isNotEmpty()) {
-        DiscoveryHeading(tr(R.string.bp_top_picks)) { nav.go(Routes.MOODS) }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cardWidth = (maxWidth * .60f).coerceAtMost(280.dp)
-            LazyRow(contentPadding = PaddingValues(horizontal = ReferencePageLayout.GUTTER.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                items(featured, key = { it.identity() }) { mood ->
-                    Box(Modifier.width(cardWidth).aspectRatio(.75f).clip(RoundedCornerShape(12.dp)).background(mood.tileColor()).clickable(onClickLabel = mood.title) { onOpen(mood) }) {
-                        Column(Modifier.fillMaxSize().padding(16.dp)) {
-                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                                MoodSymbol(mood.motif(), Modifier.fillMaxWidth(.84f).aspectRatio(1f), animated = true)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text(tr(R.string.bp_mood_for_you), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = .90f))
-                            Text(mood.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(tr(mood.descriptionRes()), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .90f), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        }
-                        CollectionMark(Modifier.align(Alignment.TopEnd).padding(12.dp).size(21.dp, 14.dp))
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(ReferencePageLayout.SECTION_GAP.dp))
-    }
     if (tiles.isNotEmpty()) {
         DiscoveryHeading(title) { nav.go(Routes.MOODS) }
-        // GRID is the historical default for this section; the new default treatment is a
-        // reference-style strip of square cards. Explicit list, spotlight and dial modes remain available.
-        if (style != com.prism.music.data.prefs.SectionStyle.GRID && style != com.prism.music.data.prefs.SectionStyle.CAROUSEL) {
+        // Carousel uses the animated mood strip. Other selected styles retain their own layout.
+        if (style != com.prism.music.data.prefs.SectionStyle.CAROUSEL) {
             StyledItems(style, tiles) { if (it is MoodItem) onOpen(it) }
             return
         }
@@ -178,7 +153,7 @@ internal fun HomeMoodDiscovery(picks: List<MoodItem>, all: List<MoodItem>, title
 internal fun DiscoveryMoodTile(mood: MoodItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = mood.title, onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(mood.tileColor())) {
-            MoodSymbol(mood.motif(), Modifier.align(Alignment.Center).fillMaxSize(.70f))
+            MoodSymbol(mood.motif(), Modifier.align(Alignment.Center).fillMaxSize(.70f), animated = true)
             CollectionMark(Modifier.align(Alignment.TopEnd).padding(8.dp).size(17.dp, 11.dp))
         }
         Text(mood.title, Modifier.padding(top = ReferencePageLayout.CREDIT_GAP.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -274,7 +249,7 @@ internal fun LibraryQuickRow(icon: androidx.compose.ui.graphics.vector.ImageVect
     val longPress = onLongClickAt?.let { open -> { open(anchor.row) } } ?: onLongClick
     Row(Modifier.fillMaxWidth().captureMenuBounds { anchor.row = it }.clip(RoundedCornerShape(12.dp)).combinedClickable(onClickLabel = label, onLongClick = longPress, onClick = onClick)
         .heightIn(min = 54.dp).padding(horizontal = ReferencePageLayout.GUTTER.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Icon(icon, null, Modifier.size(24.dp))
+        androidx.compose.material3.Icon(icon, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.primary)
         Text(label, Modifier.weight(1f).padding(start = 16.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         androidx.compose.material3.Icon(PrismIcons.ChevronRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

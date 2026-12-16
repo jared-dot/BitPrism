@@ -442,6 +442,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
         if (!online) value = runCatching { c.yourMusic.offlinePicks() }.getOrDefault(emptyList())
     }
 
+    val topPicks = rememberTopPicks(shelves, pickSongs, online, refreshes, layout.any { it.key == HomeSections.TOP_PICKS && it.visible })
     val onSong: (SongItem) -> Unit = { c.player.playTappedSingle(it.song) }
     val openItem: (BrowseItem) -> Unit = { nav.open(it, onSong) }
 
@@ -524,6 +525,11 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                         HomeSections.ON_THIS_DAY -> OnThisDaySection(cfg, online)
                         HomeSections.REPLAY -> ReplaySection(cfg, recap)
                         HomeSections.GENRES -> TopGenresSection(cfg)
+                        HomeSections.TOP_PICKS -> TopPicksShelf(topPicks, cfg.titled(tr(R.string.bp_top_picks)), cfg.style,
+                            onMore = { feed ->
+                                nav.topPicksSnapshot = "${settings.authUser}:${settings.dataSyncId}:${settings.cookie.hashCode()}" to feed
+                                nav.go(Routes.TOP_PICKS)
+                            }, open = openItem)
                         HomeSections.MOODS -> {
                             val ranked = (moods.state as? Load.Ok)?.value
                             if (ranked != null && ranked.picks.isNotEmpty()) {
@@ -786,15 +792,11 @@ private fun HomeHeaderActions() {
         // Podcasts live a tap away from Home (as on Spotify's), in the same quiet round button as Customize.
         // With the top Customize button off, Podcasts moves over into its place, beside the account.
         // Settings → Home screen → "Podcasts button" off (#28): Podcasts opens from Library instead.
-        if (settings.home.podcastsButton) com.prism.music.ui.components.RoundAction(PrismIcons.Podcasts, tr(R.string.podcasts), glass = true) { nav.go(Routes.PODCASTS) }
+        if (settings.home.podcastsButton && com.prism.music.data.prefs.NavTab.PODCASTS !in settings.navTabs) com.prism.music.ui.components.RoundAction(PrismIcons.Podcasts, tr(R.string.podcasts), glass = true) { nav.go(Routes.PODCASTS) }
         if (settings.home.customizeTopButton) {
             com.prism.music.ui.components.RoundAction(PrismIcons.Customize, tr(R.string.customize_home_2), glass = true) { nav.go(Routes.CATALOGUE) }
         }
-        // 1.8.8: with no Settings tab in the bar, this is where the coach's "Everything can look your way" points.
-        val settingsMark = if (com.prism.music.data.prefs.NavTab.SETTINGS in settings.navTabs) null else com.prism.music.ui.tour.TourAnchor.SETTINGS_TAB
-        if (com.prism.music.ui.theme.LocalTabletBrowsingChrome.current == null) com.prism.music.ui.screens.ProfilePicture(
-            Modifier.size(42.dp).then(settingsMark?.mark ?: Modifier).clickable(onClickLabel = tr(R.string.settings)) { nav.go(Routes.SETTINGS) }, description = tr(R.string.settings),
-        )
+        PrimaryProfileAction()
     }
 }
 

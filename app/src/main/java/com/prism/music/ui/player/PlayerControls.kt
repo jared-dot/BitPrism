@@ -178,7 +178,9 @@ fun ThinSlider(
     onMarkTap: (() -> Unit)? = null,
     markTag: String? = null,
     markLabel: String? = null,
+    spatialChrome: Boolean = false,
 ) {
+    val chromeTint = if (spatialChrome) playerChromeInk(slider = true) else null
     var dragging by remember { mutableStateOf(false) }
     val markTapNow by androidx.compose.runtime.rememberUpdatedState(markTap.takeIf { onMarkTap != null })
     val onMarkTapNow by androidx.compose.runtime.rememberUpdatedState(onMarkTap)
@@ -208,6 +210,7 @@ fun ThinSlider(
         modifier
             .fillMaxWidth()
             .height(activeHeight + 22.dp)
+            .spatialPlayerChrome(spatialChrome && chromeTint != null)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -251,7 +254,8 @@ fun ThinSlider(
             val r = CornerRadius(size.height / 2f)
             val filled = size.width * value.coerceIn(0f, 1f)
             // The player is always dark: White light's white (not its mid grey) on it (Reddit: "white is giving gray").
-            val brush = fill ?: if (spectrum) Brush.horizontalGradient(*com.prism.music.ui.theme.PrismTokens.spectrumColors(true).toTypedArray(), startX = 0f, endX = size.width) else null
+            val chrome = chromeTint ?: Color.White
+            val brush = if (chromeTint != null) neutralChromeFill(chromeTint) else fill ?: if (spectrum) Brush.horizontalGradient(*com.prism.music.ui.theme.PrismTokens.spectrumColors(true).toTypedArray(), startX = 0f, endX = size.width) else null
             if (wave != null && wave.isNotEmpty()) {
                 // The waveform: a bar per point, its height the song's loudness there; the played part in the fill.
                 val step = size.width / wave.size
@@ -263,47 +267,47 @@ fun ThinSlider(
                     val top = Offset(x, (size.height - h) / 2)
                     val bar = Size(w, h)
                     if (x + w / 2 <= filled) {
-                        if (brush != null) drawRoundRect(brush, top, bar, bars) else drawRoundRect(Color.White.copy(alpha = 0.92f), top, bar, bars)
-                    } else drawRoundRect(Color.White.copy(alpha = 0.22f), top, bar, bars)
+                        if (brush != null) drawRoundRect(brush, top, bar, bars) else drawRoundRect(chrome.copy(alpha = 0.92f), top, bar, bars)
+                    } else drawRoundRect(chrome.copy(alpha = if (chromeTint != null) PlayerChromeTint.TRACK_ALPHA else 0.22f), top, bar, bars)
                 }
             } else if (shape != null && outline != null) {
                 // Shaped by the crossfade (1.8.1, as the owner's mockup): the bar's outline, the played part of it in the
                 // fill up to the playhead, the rest in the track's grey.
                 val path = outline.outline(shape, size.width, size.height)
-                drawPath(path, Color.White.copy(alpha = 0.20f))
-                if (secondary > 0f) clipRect(right = size.width * secondary.coerceIn(0f, 1f)) { drawPath(path, Color.White.copy(alpha = 0.12f)) }
+                drawPath(path, chrome.copy(alpha = if (chromeTint != null) PlayerChromeTint.TRACK_ALPHA else 0.20f))
+                if (secondary > 0f) clipRect(right = size.width * secondary.coerceIn(0f, 1f)) { drawPath(path, chrome.copy(alpha = 0.12f)) }
                 if (filled > 0f) {
                     val beat = pulse?.invoke()?.coerceIn(0f, 1f) ?: 0f
                     if (beat > 0.02f) {
                         val grow = size.height * 1.6f * beat
-                        val glow = brush ?: androidx.compose.ui.graphics.SolidColor(Color.White)
+                        val glow = brush ?: androidx.compose.ui.graphics.SolidColor(chrome)
                         drawRoundRect(glow, Offset(0f, -grow), Size(filled, size.height + 2 * grow), CornerRadius(size.height / 2 + grow), alpha = 0.22f * beat)
                     }
                     clipRect(right = filled) {
-                        if (brush != null) drawPath(path, brush) else drawPath(path, Color.White.copy(alpha = 0.92f))
+                        if (brush != null) drawPath(path, brush) else drawPath(path, chrome.copy(alpha = 0.92f))
                     }
                 }
             } else {
-                drawRoundRect(Color.White.copy(alpha = 0.20f), cornerRadius = r)
-                if (secondary > 0f) drawRoundRect(Color.White.copy(alpha = 0.12f), size = Size(size.width * secondary.coerceIn(0f, 1f), size.height), cornerRadius = r)
+                drawRoundRect(chrome.copy(alpha = if (chromeTint != null) PlayerChromeTint.TRACK_ALPHA else 0.20f), cornerRadius = r)
+                if (secondary > 0f) drawRoundRect(chrome.copy(alpha = 0.12f), size = Size(size.width * secondary.coerceIn(0f, 1f), size.height), cornerRadius = r)
                 val played = Size(filled.coerceAtLeast(size.height).coerceAtMost(size.width), size.height)
                 if (filled > 0f) {
                     // Pulse: the played part swells around its middle and a soft glow rises from it.
                     val beat = pulse?.invoke()?.coerceIn(0f, 1f) ?: 0f
                     if (beat > 0.02f) {
                         val grow = size.height * 1.6f * beat
-                        val glow = brush ?: androidx.compose.ui.graphics.SolidColor(Color.White)
+                        val glow = brush ?: androidx.compose.ui.graphics.SolidColor(chrome)
                         drawRoundRect(glow, Offset(0f, -grow), Size(played.width, size.height + 2 * grow), CornerRadius(size.height / 2 + grow), alpha = 0.22f * beat)
                     }
                     if (brush != null) drawRoundRect(brush, size = played, cornerRadius = r)
-                    else drawRoundRect(Color.White.copy(alpha = 0.92f), size = played, cornerRadius = r)
+                    else drawRoundRect(chrome.copy(alpha = 0.92f), size = played, cornerRadius = r)
                     ribbons?.let { drawRibbonStrands(strands, filled, it(), brush) }
                 }
             }
             // Ticks: a faint hairline that stands just past the line, there if you look, never in the way.
             marks.forEach { m ->
                 val x = size.width * m.coerceIn(0f, 1f)
-                drawLine(Color.White.copy(alpha = 0.34f), Offset(x, -1.5.dp.toPx()), Offset(x, size.height + 1.5.dp.toPx()), 1.dp.toPx(), StrokeCap.Round)
+                drawLine(chrome.copy(alpha = if (chromeTint != null) 0.85f else 0.34f), Offset(x, -1.5.dp.toPx()), Offset(x, size.height + 1.5.dp.toPx()), 1.dp.toPx(), StrokeCap.Round)
             }
             if (thumb) {
                 // On the shaped bar the knob rides the shape: as small as the bar is thin there (1.8.1).
@@ -318,16 +322,16 @@ fun ThinSlider(
                         val half = maxOf(size.height / 2 + 5.dp.toPx(), base) * ride
                         val w = (if (dragging) 4.dp else 3.dp).toPx()
                         drawLine(Color.Black.copy(alpha = 0.18f), Offset(x, y - half + 1f), Offset(x, y + half + 1f), w + 1.5f, StrokeCap.Round)
-                        drawLine(Color.White, Offset(x, y - half), Offset(x, y + half), w, StrokeCap.Round)
+                        drawLine(chrome, Offset(x, y - half), Offset(x, y + half), w, StrokeCap.Round)
                     }
                     com.prism.music.data.prefs.ScrubberThumb.RING -> {
                         drawCircle(Color.Black.copy(alpha = 0.18f), knob + 1.5f, Offset(x, y + 1f))
                         drawCircle(Color.Black.copy(alpha = 0.55f), knob, Offset(x, y))
-                        drawCircle(Color.White, knob, Offset(x, y), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                        drawCircle(chrome, knob, Offset(x, y), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
                     }
                     else -> {
                         drawCircle(Color.Black.copy(alpha = 0.18f), knob + 1.5f, Offset(x, y + 1f))
-                        drawCircle(Color.White, knob, Offset(x, y))
+                        drawCircle(chrome, knob, Offset(x, y))
                     }
                 }
             }
@@ -415,17 +419,18 @@ internal fun waveformFor(style: ScrubberStyle, scanned: FloatArray?): FloatArray
 /** Seek bar with elapsed / remaining under it and a centre label between them. */
 @Composable
 fun PlayerScrubber(positionMs: Long, durationMs: Long, centerLabel: @Composable BoxScope.() -> Unit = {}) {
+    val chrome = playerChromeInk()
     val pc = LocalContainer.current.player
     val current by pc.currentSong.collectAsState()
     // A live stream has no start or end: a full bar marked LIVE, not a clock of its rolling window.
     if (current?.isLive == true) {
         Column(Modifier.fillMaxWidth()) {
-            ThinSlider(value = 1f, onValueChange = {}, idleHeight = 7.dp, activeHeight = 7.dp)
+            ThinSlider(value = 1f, onValueChange = {}, idleHeight = 7.dp, activeHeight = 7.dp, spatialChrome = chrome != null)
             Box(Modifier.fillMaxWidth().offset(y = (-9).dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(7.dp).background(Color(0xFFFF4D4D), androidx.compose.foundation.shape.CircleShape))
                     Spacer(Modifier.width(6.dp))
-                    Text("LIVE", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.8f))
+                    Text("LIVE", modifier = Modifier.playerChrome(), style = MaterialTheme.typography.labelMedium, color = chrome ?: Color.White.copy(alpha = 0.8f))
                 }
                 centerLabel()
             }
@@ -454,7 +459,8 @@ fun PlayerScrubber(positionMs: Long, durationMs: Long, centerLabel: @Composable 
     val blendMark = blend?.takeIf { settings.view.crossfadeMark && it.songId == current?.id && blendShape?.fadesOut != true }
         ?.let { (it.startMs.toFloat() / duration).takeIf { f -> f in 0.01f..0.99f } }
     val times = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
-    val fill = scrubberFill(settings.scrubberColor, current?.let { com.prism.music.data.PlaylistCovers.artOf(it) })
+    val spatialBar = chrome != null && settings.scrubberColor in setOf(com.prism.music.data.prefs.ScrubberColor.SPECTRUM, com.prism.music.data.prefs.ScrubberColor.COVER)
+    val fill = if (spatialBar) null else scrubberFill(settings.scrubberColor, current?.let { com.prism.music.data.PlaylistCovers.artOf(it) })
     // Waveform: the song's outline from its scan, or a calm placeholder while it's being scanned (#635).
     val waveStamp by c.waves.stamp.collectAsState()
     val scannedWave by androidx.compose.runtime.produceState<FloatArray?>(null, style, current?.id, waveStamp) {
@@ -510,6 +516,7 @@ fun PlayerScrubber(positionMs: Long, durationMs: Long, centerLabel: @Composable 
             spectrum = true,
             marks = listOfNotNull(bestMark, blendMark),
             fill = fill,
+            spatialChrome = spatialBar,
             wave = wave,
             pulse = pulse?.let { level -> { level.floatValue } },
             ribbons = if (style == ScrubberStyle.RIBBONS && !waved) ({ ribbonPhase.floatValue }) else null,
@@ -523,11 +530,11 @@ fun PlayerScrubber(positionMs: Long, durationMs: Long, centerLabel: @Composable 
         Box(Modifier.fillMaxWidth().offset(y = (-9).dp).heightIn(min = 16.dp)) {
             val elapsed = settings.player.times == com.prism.music.data.prefs.PlayerTimes.BOTH || settings.player.times == com.prism.music.data.prefs.PlayerTimes.ELAPSED
             val left = settings.player.times == com.prism.music.data.prefs.PlayerTimes.BOTH || settings.player.times == com.prism.music.data.prefs.PlayerTimes.LEFT
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                if (elapsed) Text(formatTime((shown * duration).toLong()), style = times, color = Color.White.copy(alpha = 0.55f)) else Spacer(Modifier.width(1.dp))
+            Row(Modifier.fillMaxWidth().playerChrome(), horizontalArrangement = Arrangement.SpaceBetween) {
+                if (elapsed) Text(formatTime((shown * duration).toLong()), style = times, color = chrome ?: Color.White.copy(alpha = 0.55f)) else Spacer(Modifier.width(1.dp))
                 if (left) Text(
                     if (showLength) formatTime(duration) else "−" + formatTime(duration - (shown * duration).toLong()),
-                    style = times, color = Color.White.copy(alpha = 0.55f),
+                    style = times, color = chrome ?: Color.White.copy(alpha = 0.55f),
                     modifier = Modifier
                         .clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
                         .clickable(onClickLabel = if (showLength) tr(R.string.show_time_left) else tr(R.string.show_song_length)) { c.settings.setShowTrackLength(!showLength) },
@@ -584,10 +591,12 @@ fun BoxScope.BestPartChip(): Boolean {
     val haptics = rememberHaptics()
     // A small glass tag with a hairline of split light round it; the flame and the words in plain white.
     // Held, it opens "Your best part" to set the listener's own.
+    val sampled = playerChromeInk()
     val tag = CircleShape
     Row(
         Modifier.align(Alignment.Center).clip(tag).background(Color.White.copy(alpha = 0.08f))
-            .border(1.dp, com.prism.music.ui.theme.PrismTokens.spectrumRing(), tag)
+            .border(1.dp, neutralChromeFill(sampled) ?: com.prism.music.ui.theme.PrismTokens.spectrumRing(), tag)
+            .playerChrome()
             .combinedClickable(
                 onClickLabel = tr(R.string.skip_to_the_best_part), onLongClickLabel = tr(R.string.set_your_own_best_part),
                 onLongClick = { haptics.tick(); BestPartEditor.open = true },
@@ -595,9 +604,9 @@ fun BoxScope.BestPartChip(): Boolean {
             .padding(horizontal = 10.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (now.mine) PrismIcons.FlameFilled else PrismIcons.Flame, null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(12.dp))
+        Icon(if (now.mine) PrismIcons.FlameFilled else PrismIcons.Flame, null, tint = sampled ?: Color.White.copy(alpha = 0.92f), modifier = Modifier.size(12.dp))
         Spacer(Modifier.width(5.dp))
-        Text(if (now.mine) tr(R.string.your_best_part) else tr(R.string.best_part), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.92f))
+        Text(if (now.mine) tr(R.string.your_best_part) else tr(R.string.best_part), style = MaterialTheme.typography.labelMedium, color = sampled ?: Color.White.copy(alpha = 0.92f))
     }
     return true
 }
@@ -939,17 +948,18 @@ fun barHeights(style: ScrubberStyle, thick: Float): Pair<Dp, Dp> = when (style) 
 
 @Composable
 fun VolumeRow(volume: PlayerVolume) {
+    val chrome = playerChromeInk()
     // Like the progress bar, its color can come from the cover: the song's art, read only when it's asked for.
     val cover = if (LocalAppSettings.current.volumeMatchesProgress) {
         val current by LocalContainer.current.player.currentSong.collectAsState()
         current?.let { com.prism.music.data.PlaylistCovers.artOf(it) }
     } else null
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(PrismIcons.VolumeDown, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+        Icon(PrismIcons.VolumeDown, null, tint = chrome ?: Color.White.copy(alpha = 0.5f), modifier = Modifier.size(20.dp).playerChrome())
         Spacer(Modifier.width(10.dp))
         VolumeSlider(volume.level, volume::drag, volume::release, cover, Modifier.weight(1f).testTag("volumeBar"))
         Spacer(Modifier.width(10.dp))
-        Icon(PrismIcons.VolumeUp, null, tint = Color.White.copy(alpha = 0.5f), modifier = Modifier.size(20.dp))
+        Icon(PrismIcons.VolumeUp, null, tint = chrome ?: Color.White.copy(alpha = 0.5f), modifier = Modifier.size(20.dp).playerChrome())
     }
 }
 
@@ -959,13 +969,17 @@ fun VolumeRow(volume: PlayerVolume) {
  */
 @Composable
 internal fun VolumeSlider(level: Float, onDrag: (Float) -> Unit, onRelease: () -> Unit, cover: String?, modifier: Modifier = Modifier) {
+    val chrome = playerChromeInk()
     val s = LocalAppSettings.current
     // Reddit, 1.7.9.1: "Volume bar like the progress bar" takes its style's height and thickness; else its own, as before.
     val like = s.volumeMatchesProgress
     val (idle, held) = if (like) barHeights(s.scrubberStyle, s.scrubberThickness) else 6.dp to 10.dp
+    val spatialBar = chrome != null && (!like || s.scrubberColor in setOf(com.prism.music.data.prefs.ScrubberColor.SPECTRUM, com.prism.music.data.prefs.ScrubberColor.COVER))
     ThinSlider(
         level, onDrag, modifier, onRelease, idleHeight = idle, activeHeight = held,
-        spectrum = like, fill = if (like) scrubberFill(s.scrubberColor, cover) else null,
+        spectrum = like,
+        fill = if (!spatialBar && like) scrubberFill(s.scrubberColor, cover) else null,
+        spatialChrome = spatialBar,
     )
 }
 
@@ -1009,7 +1023,7 @@ fun PlayerActionRow(
         val glyph = minOf(preferredGlyph, ((maxWidth - gap) / count.coerceAtLeast(1)).coerceAtLeast(36.dp))
         val row: @Composable () -> Unit = {
         Row(
-            if (pill) Modifier.padding(5.dp) else Modifier.fillMaxWidth(),
+            (if (pill) Modifier.padding(5.dp) else Modifier.fillMaxWidth()).playerChrome(),
             horizontalArrangement = if (pill) Arrangement.spacedBy(4.dp) else Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
             AnimatedContent(
@@ -1086,6 +1100,7 @@ private fun PlayerButtonGlyph(
     onVideoMode: (Boolean) -> Unit,
     onButton: (PlayerButton) -> Unit,
 ) {
+    val chrome = playerChromeInk() ?: Color.White
     val c = LocalContainer.current
     val pc = c.player
     val song by pc.currentSong.collectAsState()
@@ -1135,11 +1150,11 @@ private fun PlayerButtonGlyph(
             val haptics = rememberHaptics()
             if (speed == 1f) BottomGlyph(PrismIcons.Speed, if (pitch == 0) tr(R.string.speed_pitch_2) else tr(R.string.speed_pitch_pitch_moved), pitch != 0, { onButton(b) }, width, enabled = !s.isLive)
             else Box(
-                Modifier.size(width = width, height = BOTTOM_ACTION_SIZE).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))
+                Modifier.size(width = width, height = BOTTOM_ACTION_SIZE).clip(CircleShape).background(chrome.copy(alpha = 0.16f))
                     .clickable(onClickLabel = tr(R.string.speed_pitch, speedText(speed))) { haptics.tick(); onButton(b) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(speedText(speed), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = Color.White)
+                Text(speedText(speed), style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = chrome)
                 OnMark(true)
             }
         }
@@ -1169,19 +1184,20 @@ private fun PlayerButtonGlyph(
  */
 @Composable
 private fun EpisodeActionRow(queueOpen: Boolean, onToggleQueue: () -> Unit, onWorkspaceToggle: (() -> Unit)? = null, workspaceImmersive: Boolean = false) {
+    val chrome = playerChromeInk() ?: Color.White
     val pc = LocalContainer.current.player
     val speed by pc.episodeSpeed.collectAsState()
     val haptics = rememberHaptics()
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         PlayerControlSurface {
         Row(
-            Modifier.padding(5.dp),
+            Modifier.padding(5.dp).playerChrome(),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             val label = "${speed.toString().removeSuffix(".0")}×"
             Box(
                 Modifier.height(BOTTOM_ACTION_SIZE).clip(CircleShape)
-                    .background(if (speed != 1f) Color.White.copy(alpha = 0.14f) else Color.Transparent)
+                    .background(if (speed != 1f) chrome.copy(alpha = 0.14f) else Color.Transparent)
                     .clickable(onClickLabel = tr(R.string.playback_speed, label)) {
                         haptics.tick()
                         pc.setEpisodeSpeed(EPISODE_SPEEDS[(EPISODE_SPEEDS.indexOf(speed) + 1).mod(EPISODE_SPEEDS.size)])
@@ -1189,7 +1205,7 @@ private fun EpisodeActionRow(queueOpen: Boolean, onToggleQueue: () -> Unit, onWo
                     .padding(horizontal = 18.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge)
+                Text(label, color = chrome, style = MaterialTheme.typography.labelLarge)
             }
             BottomGlyph(PrismIcons.Queue, tr(R.string.up_next), queueOpen, onToggleQueue)
             if (onWorkspaceToggle != null) WorkspacePlayerToggle(workspaceImmersive, onWorkspaceToggle)
@@ -1223,10 +1239,11 @@ private fun PillDivider() {
 /** The mark under a bottom-row glyph that's on (lyrics open, video playing, shuffle on): a short line of split light. */
 @Composable
 private fun BoxScope.OnMark(on: Boolean) {
-    val shown by animateFloatAsState(if (on) 1f else 0f, tween(com.prism.music.ui.theme.PrismTokens.Motion.STANDARD), label = "onMark")
+    val chrome = playerChromeInk()
+    val shown by animateFloatAsState(if (on) 1f else 0f, if (LocalAppSettings.current.reduceMotion) androidx.compose.animation.core.snap() else tween(com.prism.music.ui.theme.PrismTokens.Motion.STANDARD), label = "onMark")
     if (shown > 0f) Box(
         Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).size(width = 14.dp * shown, height = 2.dp)
-            .clip(CircleShape).background(com.prism.music.ui.theme.PrismTokens.spectrum),
+            .clip(CircleShape).background(chrome?.let { androidx.compose.ui.graphics.SolidColor(it) } ?: com.prism.music.ui.theme.PrismTokens.spectrum),
     )
 }
 
@@ -1243,17 +1260,19 @@ private fun PillSegment(
     state: String? = null,
     onClick: () -> Unit,
 ) {
+    val sampled = playerChromeInk()
+    val chrome = sampled ?: Color.White
     val haptics = rememberHaptics()
     Box(
         Modifier.width(width).height(BOTTOM_ACTION_SIZE).clip(CircleShape)
-            .background(if (highlighted && enabled) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+            .background(if (highlighted && enabled) chrome.copy(alpha = 0.16f) else Color.Transparent)
             .semantics { selected = highlighted; if (state != null) stateDescription = state }
             .clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) { haptics.tick(); onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        val tint = Color.White.copy(alpha = when { !enabled -> 0.25f; highlighted -> 1f; else -> 0.7f })
-        Crossfade(Triple(icon, label, loading), animationSpec = tween(200), label = "segment") { (ic, lb, busy) ->
-            if (busy) CircularProgressIndicator(color = Color.White, strokeWidth = 1.5.dp, modifier = Modifier.size(20.dp))
+        val tint = chrome.copy(alpha = when { !enabled -> 0.25f; highlighted || sampled != null -> 1f; else -> 0.7f })
+        Crossfade(Triple(icon, label, loading), animationSpec = if (LocalAppSettings.current.reduceMotion) androidx.compose.animation.core.snap() else tween(200), label = "segment") { (ic, lb, busy) ->
+            if (busy) CircularProgressIndicator(color = chrome, strokeWidth = 1.5.dp, modifier = Modifier.size(20.dp))
             else if (ic != null) Icon(ic, description, tint = tint, modifier = Modifier.size(24.dp))
             else if (lb != null) Text(lb, color = tint, fontSize = 17.sp, fontWeight = FontWeight.Medium)
         }
@@ -1263,15 +1282,17 @@ private fun PillSegment(
 
 @Composable
 private fun BottomGlyph(icon: ImageVector, description: String, highlighted: Boolean, onClick: () -> Unit, width: Dp = 56.dp, enabled: Boolean = true, modifier: Modifier = Modifier) {
+    val sampled = playerChromeInk()
+    val chrome = sampled ?: Color.White
     val haptics = rememberHaptics()
     Box(
         modifier.size(width = width, height = BOTTOM_ACTION_SIZE).clip(CircleShape)
-            .background(if (highlighted && enabled) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+            .background(if (highlighted && enabled) chrome.copy(alpha = 0.16f) else Color.Transparent)
             .semantics { selected = highlighted }
             .clickable(remember { MutableInteractionSource() }, indication = null, enabled = enabled) { haptics.tick(); onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, tint = Color.White.copy(alpha = when { !enabled -> 0.25f; highlighted -> 1f; else -> 0.7f }), modifier = Modifier.size(25.dp))
+        Icon(icon, description, tint = chrome.copy(alpha = when { !enabled -> 0.25f; highlighted || sampled != null -> 1f; else -> 0.7f }), modifier = Modifier.size(25.dp))
         OnMark(highlighted && enabled)
     }
 }
@@ -1290,6 +1311,7 @@ fun CircleGlyph(icon: ImageVector, description: String, active: Boolean = false,
 /** The line under the transport: where the sound is going. Tap to pick another output, right in the player. */
 @Composable
 fun OutputCaption() {
+    val chrome = playerChromeInk()
     val context = LocalContext.current
     val c = LocalContainer.current
     val settings by c.settings.flow.collectAsState()
@@ -1313,17 +1335,18 @@ fun OutputCaption() {
     val away = castLabel != null
     Row(
         Modifier.clip(CircleShape)
-            .then(if (away) Modifier.background(Color.White.copy(alpha = 0.12f)).border(1.dp, com.prism.music.ui.theme.PrismTokens.spectrum, CircleShape) else Modifier)
+            .then(if (away) Modifier.background(Color.White.copy(alpha = 0.12f)).border(1.dp, neutralChromeFill(chrome) ?: com.prism.music.ui.theme.PrismTokens.spectrum, CircleShape) else Modifier)
+            .playerChrome()
             .clickable { picking = true }.padding(horizontal = if (away) 12.dp else 4.dp, vertical = if (away) 5.dp else 2.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (away) Icon(PrismIcons.Cast, null, Modifier.size(14.dp), tint = Color.White)
-        else Box(Modifier.size(6.dp).clip(CircleShape).background(com.prism.music.ui.theme.PrismTokens.spectrumRing()))
+        if (away) Icon(PrismIcons.Cast, null, Modifier.size(14.dp), tint = chrome ?: Color.White)
+        else Box(Modifier.size(6.dp).clip(CircleShape).background(neutralChromeFill(chrome) ?: com.prism.music.ui.theme.PrismTokens.spectrumRing()))
         Spacer(Modifier.width(7.dp))
         Text(
             castLabel ?: current?.let { outputLabel(it, phoneName) } ?: phoneName,
             style = MaterialTheme.typography.labelMedium,
-            color = Color.White.copy(alpha = if (away) 0.95f else 0.62f),
+            color = chrome ?: Color.White.copy(alpha = if (away) 0.95f else 0.62f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
@@ -1332,7 +1355,7 @@ fun OutputCaption() {
         // choice of its own (#149's switch is gone): the line itself can be hidden in What's on the player.
         if (!away) {
             Spacer(Modifier.width(7.dp))
-            Icon(PrismIcons.Cast, tr(R.string.play_on_a_speaker_or_tv), Modifier.size(14.dp), tint = Color.White.copy(alpha = 0.62f))
+            Icon(PrismIcons.Cast, tr(R.string.play_on_a_speaker_or_tv), Modifier.size(14.dp), tint = chrome ?: Color.White.copy(alpha = 0.62f))
         }
     }
     if (picking) OutputPickerSheet(phoneName) { picking = false }
@@ -1782,15 +1805,17 @@ fun qualityText(stats: com.prism.music.playback.NerdStats): String {
 /** Quality badge between the timestamps; tap for the full stats panel. */
 @Composable
 fun QualityLabel(modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
+    val chrome = playerChromeInk()
     val stats by LocalContainer.current.nerdStats.collectAsState()
     val text = qualityText(stats)
     if (text.isBlank()) return
     Text(
         text,
         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-        color = Color.White.copy(alpha = if (selected) 0.95f else 0.55f),
+        color = chrome ?: Color.White.copy(alpha = if (selected) 0.95f else 0.55f),
         modifier = modifier.clip(CircleShape)
-            .background(Color.White.copy(alpha = if (selected) 0.14f else 0f))
+            .background((chrome ?: Color.White).copy(alpha = if (selected) 0.14f else 0f))
+            .playerChrome()
             .clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }

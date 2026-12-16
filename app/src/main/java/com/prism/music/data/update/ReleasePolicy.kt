@@ -1,7 +1,7 @@
 package com.prism.music.data.update
 
 internal object ReleasePolicy {
-    const val CURRENT_REPOSITORY = "jared-dot/Prism-Glass"
+    const val CURRENT_REPOSITORY = "jared-dot/BitPrism"
     const val RENAMED_REPOSITORY = "jared-dot/BitPrism"
     private val names = Regex("(?i)^(?:prism(?:-glass)?|bitprism)(?:[-_.]v?[0-9]+(?:[.-][0-9a-z]+)*)?\\.apk$")
     fun apkName(name: String) = names.matches(name)

@@ -40,7 +40,12 @@ internal fun NavGraphBuilder.collectionComposable(
     content: @Composable (NavBackStackEntry) -> Unit,
 ) = composable(route, arguments) { entry ->
     CompositionLocalProvider(LocalCollectionEntry provides entry.id, LocalCollectionVisibility provides this) {
-        content(entry)
+        val collection = route == Routes.LIBRARY || route == Routes.LOCAL || route == Routes.DOWNLOADS ||
+            route.startsWith("library/") || route.startsWith("album/") || route.startsWith("artist/") ||
+            route.startsWith("playlist/") || route.startsWith("folder/") || route.startsWith("tag/") ||
+            route.startsWith("podcast/") || route.startsWith("podcasts") || route.startsWith("library-search") || route.startsWith("liked") || route == Routes.RADIO
+        if (collection) com.prism.music.ui.components.ReferenceCollectionContent { content(entry) }
+        else content(entry)
     }
 }
 

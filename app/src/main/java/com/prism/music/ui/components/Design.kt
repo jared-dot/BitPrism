@@ -190,8 +190,37 @@ fun SubPage(
      */
     pinned: (@Composable () -> Unit)? = null,
     pinnedKey: Any? = null,
+    primaryHeader: Boolean = false,
+    collectionHeader: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
+    if (primaryHeader && !showBack && com.prism.music.ui.theme.LocalTabletBrowsingChrome.current == null) {
+        Column(modifier.fillMaxSize()) {
+            com.prism.music.ui.screens.PrimaryPageHeader(title, actions)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val gutter = ((maxWidth - SUBPAGE_MAX_WIDTH) / 2).coerceAtLeast(0.dp)
+                LazyColumn(state = state, modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = horizontalPadding + gutter, end = horizontalPadding + gutter, bottom = bottomPadding + 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+            }
+        }
+        return
+    }
+    if (collectionHeader && showBack && com.prism.music.ui.theme.LocalTabletBrowsingChrome.current == null) {
+        val nav = LocalNavigator.current
+        Column(modifier.fillMaxSize()) {
+            com.prism.music.ui.screens.SecondaryPageHeader(title, { nav.back() }, actions)
+            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val gutter = ((maxWidth - SUBPAGE_MAX_WIDTH) / 2).coerceAtLeast(0.dp)
+                LazyColumn(state = state, modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = horizontalPadding + gutter, end = horizontalPadding + gutter, bottom = bottomPadding + 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+            }
+        }
+        return
+    }
     val nav = LocalNavigator.current
     val scheme = MaterialTheme.colorScheme
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()

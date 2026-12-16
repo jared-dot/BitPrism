@@ -378,7 +378,7 @@ object LookLabels {
             "nav_labels" to e(com.prism.music.data.prefs.NavLabels.entries) { it.label },
             "nav_bar_size" to e(com.prism.music.data.prefs.NavBarSize.entries) { it.label },
             "nav_bar_fill" to e(com.prism.music.data.prefs.NavBarFill.entries) { it.label },
-            "start_tab" to e(com.prism.music.data.prefs.NavTab.entries) { it.label },
+            "start_tab" to e(com.prism.music.data.prefs.NavTabOrder.offered) { it.label },
             "mini_player_style" to e(com.prism.music.data.prefs.MiniPlayerStyle.entries) { it.label },
             "mini_progress" to e(com.prism.music.data.prefs.MiniProgress.entries) { it.label },
             "mini_progress_color" to e(com.prism.music.data.prefs.ScrubberColor.entries) { it.label },

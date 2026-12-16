@@ -288,8 +288,8 @@ fun BoxScope.SingWord(): Boolean {
     val stamp = SingUi.wordStamp
     LaunchedEffect(stamp, SingUi.holding) { if (!SingUi.holding) { kotlinx.coroutines.delay(2000); SingUi.quiet() } }
     Text(
-        word, Modifier.align(Alignment.Center),
-        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = Color.White.copy(alpha = 0.85f),
+        word, Modifier.align(Alignment.Center).playerChrome(),
+        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = playerChromeInk() ?: Color.White.copy(alpha = 0.85f),
     )
     return true
 }

@@ -320,7 +320,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
     val ui = com.prism.music.ui.theme.LocalUi.current
     Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
         Column(Modifier.weight(1f).fillMaxWidth()) results@{
-        com.prism.music.ui.components.ScreenHeader(tr(R.string.search)) {
+        PrimaryPageHeader(tr(R.string.search)) {
             var tools by remember { mutableStateOf(false) }
             Box {
                 com.prism.music.ui.components.RoundAction(PrismIcons.More, tr(R.string.more), glass = true) { tools = true }

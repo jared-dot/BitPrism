@@ -251,7 +251,7 @@ private fun TabsList() {
         }
     }
     Column(Modifier.fillMaxWidth().testTag(SETTINGS_LIST_TAG)) {
-        (primary + NavTab.entries.filter { it !in tabs } + NavTab.SEARCH).distinct().forEach { t ->
+        (primary + com.prism.music.data.prefs.NavTabOrder.offered.filter { it !in tabs } + NavTab.SEARCH).distinct().forEach { t ->
             val enabled = t in tabs
             val index = primary.indexOf(t)
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

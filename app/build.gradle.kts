@@ -30,7 +30,7 @@ android {
         versionName = "1.0.7"
         buildConfigField("int", "UPSTREAM_FEATURE_VERSION", "71")
         vectorDrawables { useSupportLibrary = true }
-        // The name under the launcher icon; a side-by-side build (below) is called "Prism Glass Dev" so it can't be mistaken for Prism.
+        // The name under the launcher icon; a side-by-side build (below) is called "BitPrism Dev" so it can't be mistaken for Prism.
         manifestPlaceholders["appLabel"] = "@string/app_name"
         // Only the side-by-side test copy can be profiled from adb (simpleperf / Perfetto), for chasing jank (1.7.4).
         manifestPlaceholders["profileable"] = "false"
@@ -79,10 +79,10 @@ android {
             // that gets cut off, or a layout that doesn't turn around, shows up before any translation does.
             isPseudoLocalesEnabled = true
             // `-PsideBySide`: a debug Prism that installs next to the real one (for trying changes on your own phone), as
-            // "Prism Glass Dev". `-PsideBySide=name` installs as com.prism.music.name instead of .dev, beside an older dev copy.
+            // "BitPrism Dev". `-PsideBySide=name` installs as com.prism.music.name instead of .dev, beside an older dev copy.
             if (project.hasProperty("sideBySide")) {
                 applicationIdSuffix = "." + (project.property("sideBySide") as String).ifBlank { "dev" }
-                manifestPlaceholders["appLabel"] = (project.findProperty("sideByLabel") as String?) ?: "Prism Glass Dev"
+                manifestPlaceholders["appLabel"] = (project.findProperty("sideByLabel") as String?) ?: "BitPrism Dev"
             }
             // `-PsingBench`: not debuggable, so Sing's speed test (SingSpeedTest) times Prism's own code as a release
             // runs it (a debuggable app's Kotlin ran Sing's transforms several times slower on the A16).
@@ -98,13 +98,13 @@ android {
                 proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "r8-trial.pro")
             }
             signingConfig = signingConfigs.getByName(if (useReleaseKey) "release" else "debug")
-            // `-PsideBySide` on a release build: the same "Prism Glass Dev" test copy, but optimised like a release (debug
+            // `-PsideBySide` on a release build: the same "BitPrism Dev" test copy, but optimised like a release (debug
             // builds run Prism's own audio code slower, which matters when chasing stutters). Always the debug key, so
             // it can't be mistaken for (or installed over) the real Prism.
             if (project.hasProperty("sideBySide")) {
                 applicationIdSuffix = "." + (project.property("sideBySide") as String).ifBlank { "dev" }
                 // `-PsideByLabel="Prism Premium"`: a second test copy that reads differently on the home screen.
-                manifestPlaceholders["appLabel"] = (project.findProperty("sideByLabel") as String?) ?: "Prism Glass Dev"
+                manifestPlaceholders["appLabel"] = (project.findProperty("sideByLabel") as String?) ?: "BitPrism Dev"
                 manifestPlaceholders["profileable"] = "true"
                 signingConfig = signingConfigs.getByName("debug")
             }

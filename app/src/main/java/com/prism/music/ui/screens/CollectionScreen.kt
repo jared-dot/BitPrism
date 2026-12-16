@@ -924,7 +924,16 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
         Box(Modifier.fillMaxSize().onSizeChanged { with(density) { pageHeight = it.height.toDp(); measuredPageWidth = it.width.toDp() } }) {
             Box(Modifier.fillMaxSize().background(collectionBackground))
             val header: @Composable () -> Unit = {
-                if (emptyDownloads) {
+                if (tabletChrome == null && type in setOf(CollectionType.LIKED, CollectionType.DOWNLOADS, CollectionType.TAG)) {
+                    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 60.dp, start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                        Text(shown.title, style = com.prism.music.ui.components.pageTitleStyle(), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        HeaderDetails(shown, centred = false, privacy = privacy, saved = null, onSaved = {})
+                        if (coverKey != null && !emptyDownloads) {
+                            // The existing cover editor remains available, without an oversized legacy header.
+                            Artwork(art, Modifier.padding(top = 8.dp).size(76.dp).clickable { coverSheet = true }, LocalUi.current.shape(12.dp), size = 256)
+                        }
+                    }
+                } else if (emptyDownloads) {
                     Column(
                         Modifier.fillMaxWidth().statusBarsPadding().padding(top = 64.dp, start = 24.dp, end = 24.dp, bottom = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1531,17 +1540,20 @@ private fun CollectionTopBar(
 @Composable
 private fun Header(type: CollectionType, page: CollectionPage, art: String?, coverKey: String?, onEditCover: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val cover = LocalUi.current.shape(16.dp)
+    val reference = com.prism.music.ui.components.LocalReferenceCollection.current
+    val cover = if (reference) RoundedCornerShape(12.dp) else LocalUi.current.shape(16.dp)
     Column(
         Modifier.fillMaxWidth().statusBarsPadding().padding(top = 64.dp, start = 24.dp, end = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val sleeve = if (reference) (maxWidth * .84f).coerceAtMost(300.dp) else 248.dp
         Box(Modifier.clip(cover).clickable(enabled = coverKey != null, onClickLabel = tr(R.string.change_picture), onClick = onEditCover)) {
             if (art != null) {
-                Artwork(art, Modifier.size(248.dp).collectionArtworkMotion(destination = true), cover, size = 900, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                Artwork(art, Modifier.size(sleeve).collectionArtworkMotion(destination = true), cover, size = 900, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
             } else {
                 Box(
-                    Modifier.size(248.dp)
+                    Modifier.size(sleeve)
                         .background(scheme.primary.copy(alpha = .12f), cover),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1550,7 +1562,8 @@ private fun Header(type: CollectionType, page: CollectionPage, art: String?, cov
             }
 
         }
-        Spacer(Modifier.height(20.dp))
+        }
+        Spacer(Modifier.height(18.dp))
         Text(
             page.title, style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,

@@ -286,7 +286,8 @@ fun SongRowLayout(
     val scheme = MaterialTheme.colorScheme
     val lightPage = scheme.background.luminance() > 0.5f
     val ui = com.prism.music.ui.theme.LocalUi.current
-    val art = ui.songArt
+    val reference = LocalReferenceCollection.current
+    val art = if (reference) RoundedCornerShape(7.dp) else ui.songArt
     // #328: shown as the version picked to play in its place, if any.
     @Suppress("NAME_SHADOWING") val song = com.prism.music.data.SongVersions.shownOf(song)
     val view = com.prism.music.ui.theme.LocalAppSettings.current.view
@@ -298,7 +299,7 @@ fun SongRowLayout(
         modifier
             .fillMaxWidth()
             .insetSeparator(separator ?: (albumDivider || (!albumTrack && position != null && view.listRows == com.prism.music.data.prefs.ListRows.LINES)), collectionBackground ?: scheme.background,
-                leading = (16 + (if (index != null) 38 else 0) + (if (albumTrack) 0 else 64)).dp)
+                leading = (16 + (if (index != null) 38 else 0) + (if (albumTrack) 0 else if (reference) 60 else 64)).dp)
             .then(if (!albumTrack && view.listRows == com.prism.music.data.prefs.ListRows.ALTERNATING)
                 Modifier.listRowLook(view.listRows, position, scheme.onSurface) else Modifier)
             .then(if (pick == true) Modifier.background(scheme.onSurface.copy(alpha = 0.08f)) else Modifier)
@@ -307,7 +308,7 @@ fun SongRowLayout(
             // The playing song says so to TalkBack too, not only in color and the bars.
             .then(if (playing) Modifier.semantics { stateDescription = tr(R.string.now_playing) } else Modifier)
             .then(if (albumTrack) Modifier.heightIn(min = 52.dp) else Modifier)
-            .padding(start = com.prism.music.ui.theme.tabletContentInset(16.dp), end = com.prism.music.ui.theme.tabletContentInset(4.dp), top = ui.gap(6.dp), bottom = ui.gap(6.dp)),
+            .padding(start = com.prism.music.ui.theme.tabletContentInset(16.dp), end = com.prism.music.ui.theme.tabletContentInset(4.dp), top = if (reference) 4.dp else ui.gap(6.dp), bottom = if (reference) 4.dp else ui.gap(6.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (index != null) {
@@ -323,7 +324,7 @@ fun SongRowLayout(
         }
         // The cover picked for it or its album (#305), else its own.
         if (!albumTrack) {
-            Artwork(com.prism.music.data.PlaylistCovers.artOf(song), Modifier.size(52.dp), art, size = 226)
+            Artwork(com.prism.music.data.PlaylistCovers.artOf(song), Modifier.size(if (reference) 48.dp else 52.dp), art, size = 226)
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -332,7 +333,7 @@ fun SongRowLayout(
                 Text(
                 song.title, modifier = titleModifier, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = when {
-                    !playing -> MaterialTheme.typography.bodyLarge
+                    !playing -> if (reference) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge
                     pageMark != null -> MaterialTheme.typography.bodyLarge.copy(color = pageMark, fontWeight = FontWeight.Medium)
                     else -> MaterialTheme.typography.bodyLarge.copy(brush = com.prism.music.ui.theme.PrismTokens.spectrum(dark), fontWeight = FontWeight.Medium)
                 },
@@ -355,7 +356,7 @@ fun SongRowLayout(
             if (!albumTrack) Row(verticalAlignment = Alignment.CenterVertically) {
                 Marks()
                 Text(listOfNotNull(song.artistText.takeUnless { tabletColumns }, trailingInfo ?: song.album?.title?.takeIf { showAlbum }).joinToString(" · "),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, style = if (reference) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
         }
         if (tabletColumns && !albumTrack) Text(song.artistText, Modifier.weight(.40f).padding(horizontal = 10.dp),

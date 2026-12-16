@@ -35,7 +35,7 @@ object CrashLog {
         val d = dir(context).apply { mkdirs() }
         val stack = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
         val text = buildString {
-            append("Prism ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.APPLICATION_ID}\n")
+            append("BitPrism ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.APPLICATION_ID}\n")
             append("Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\n")
             append("When: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}\n")
             append("Thread: ${thread.name}\n\n")
@@ -80,16 +80,16 @@ object CrashLog {
                 runCatching { e.traceInputStream?.bufferedReader()?.use { r -> CharArray(MAX_CHARS).let { b -> String(b, 0, r.read(b).coerceAtLeast(0)) } } }.getOrNull()
             else null
             val text = buildString {
-                append("Prism ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.APPLICATION_ID}\n")
+                append("BitPrism ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.APPLICATION_ID}\n")
                 append("Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})\n")
                 append("When: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(e.timestamp))}\n")
-                append("Prism ended: $why\n")
+                append("BitPrism ended: $why\n")
                 append("While: ${if (visible) "playing or on screen" else "in the background"} (importance ${e.importance}); memory ${e.pss / 1024} MB PSS, ${e.rss / 1024} MB RSS\n")
                 e.description?.let { append("Android says: $it\n") }
                 trace?.let { append("\n").append(it) }
             }
             File(d, "crash-${e.timestamp}.txt").writeText(text)
-            runCatching { com.prism.music.playback.AudioDiagnostics.log("exit", "Prism ended at ${SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date(e.timestamp))}: $why${e.description?.let { " ($it)" } ?: ""}") }
+            runCatching { com.prism.music.playback.AudioDiagnostics.log("exit", "BitPrism ended at ${SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(Date(e.timestamp))}: $why${e.description?.let { " ($it)" } ?: ""}") }
         }
         d.listFiles()?.sortedByDescending { it.name }?.drop(KEEP)?.forEach { it.delete() }
     }

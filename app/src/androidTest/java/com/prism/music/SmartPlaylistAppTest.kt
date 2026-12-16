@@ -57,14 +57,9 @@ class SmartPlaylistAppTest {
             compose.waitForIdle()
         }
         compose.onAllNodes(hasText("Playlists") and hasClickAction()).onFirst().performClick()
-        // Below Liked songs, Downloads and the other tiles.
-        for (i in 0 until 6) {
-            if (hasTag("newSmart")) break
-            compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.35f) }
-            compose.waitForIdle()
-        }
+        compose.clickWhenFound(hasTestTag("libraryAdd"))
         compose.waitUntil(10_000) { hasTag("newSmart") }
-        compose.onAllNodes(hasTestTag("newSmart")).onFirst().performScrollTo().performClick()
+        compose.onAllNodes(hasTestTag("newSmart")).onFirst().performClick()
         compose.waitUntil(5_000) { hasTag("smartEditor") }
 
         compose.onAllNodes(hasTestTag("smartName")).onFirst().performTextInput("Gym mix")

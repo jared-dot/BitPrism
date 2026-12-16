@@ -539,8 +539,8 @@ internal fun List<LyricLine>.activeAt(ms: Long): List<Int> {
 internal val STRIP_ROW_PAD = 2.dp
 
 /**
- * The current-lyric strip's container on the player (#651): centres its text vertically in its box (for both 1-line
- * and 2-line modes) with even, trimmed top/bottom padding and no downward offset.
+ * Shared lyric slot: retain balanced geometry for legacy/custom multi-line uses; the mobile reference slot
+ * reserves a stable title line and places compact content close to the scrubber.
  */
 @Composable
 internal fun CurrentLyricStripBox(
@@ -548,22 +548,29 @@ internal fun CurrentLyricStripBox(
     twoLines: Boolean,
     baseStyle: TextStyle,
     modifier: Modifier = Modifier,
+    referenceSlot: Boolean = false,
+    overScrubber: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val room = if (twoLines) {
+    val room = if (referenceSlot) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val line = MaterialTheme.typography.titleMedium.lineHeight.takeIf { it.isSp && it.value >= 24f } ?: 24.sp
+        Modifier.heightIn(min = with(density) { line.toDp() } * (if (twoLines) 2 else 1) + 8.dp)
+    } else if (twoLines) {
         val density = androidx.compose.ui.platform.LocalDensity.current
         val line = baseStyle.lineHeight.takeIf { it.isSp } ?: (baseStyle.fontSize * 1.35f)
         Modifier.heightIn(min = with(density) { line.toDp() } * 2 + STRIP_ROW_PAD * 2)
     } else Modifier
     val place = if (centered) Alignment.Center else Alignment.CenterStart
     Box(modifier.fillMaxWidth().then(room).testTag("currentLyricStrip"), contentAlignment = place) {
-        content()
+        if (referenceSlot && overScrubber && !twoLines) {
+            Box(Modifier.fillMaxWidth().offset(y = 6.dp), contentAlignment = place) { content() }
+        } else content()
     }
 }
 
 /**
- * Current lyric, one line, directly above the scrubber. [overScrubber] kept for caller compatibility;
- * the line is centred vertically in its box with balanced padding (#651).
+ * Current lyric directly above the scrubber. Compact mobile placement follows the reference; custom two-line and centered settings remain available.
  */
 @Composable
 fun CurrentLyricStrip(state: LyricsState, isPlaying: Boolean, overScrubber: Boolean = true, onClick: () -> Unit) {
@@ -572,6 +579,7 @@ fun CurrentLyricStrip(state: LyricsState, isPlaying: Boolean, overScrubber: Bool
     val instead = romanizeMode(state.song.id) == com.prism.music.data.prefs.RomanizeMode.INSTEAD
     // As the lyrics page draws them (1.8.0: always; "Same look everywhere" is gone).
     val settings = LocalAppSettings.current
+    val referenceChrome = LocalReferencePlayerLayout.current
     val look = rememberLyricsLook(settings, com.prism.music.data.PlaylistCovers.artOf(state.song))
     val lines = remember(state.lines, roman, instead, look.uppercase) {
         (if (instead && roman != null) state.lines.mapIndexed { i, l -> roman.getOrNull(i) ?: l } else state.lines).map(look::shown)
@@ -581,11 +589,20 @@ fun CurrentLyricStrip(state: LyricsState, isPlaying: Boolean, overScrubber: Bool
     // player doesn't move up and down as lines change length; the line sits centred vertically in its box (#651).
     val centered = settings.lyrics.stripAlign == com.prism.music.data.prefs.LyricsAlign.CENTER
     val rows = if (settings.lyrics.stripTwoLines) 2 else 1
-    val baseStyle = MaterialTheme.typography.titleMedium.let { if (centered) it.copy(textAlign = TextAlign.Center) else it }
-    CurrentLyricStripBox(centered = centered, twoLines = rows > 1, baseStyle = baseStyle) {
+    val titleStyle = MaterialTheme.typography.titleMedium
+    val baseStyle = titleStyle.let { style ->
+        val compact = if (referenceChrome) style.copy(lineHeight = 20.sp,
+            lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None)) else style
+        if (centered) compact.copy(textAlign = TextAlign.Center) else compact
+    }
+    val rowPad = if (referenceChrome) 4.dp else STRIP_ROW_PAD
+    CurrentLyricStripBox(centered = centered, twoLines = rows > 1, baseStyle = baseStyle,
+        referenceSlot = referenceChrome, overScrubber = overScrubber) {
         when {
             // A podcast episode has no lyrics to look for: the line keeps its room, empty.
-            state.song.isEpisode -> Text(" ", style = baseStyle, modifier = Modifier.padding(vertical = STRIP_ROW_PAD))
+            state.song.isEpisode -> Text(" ", style = baseStyle, modifier = Modifier.padding(vertical = rowPad))
             lines.isNotEmpty() && !synced -> StripRow(onClick, note = true, centered = centered) {
                 Text(tr(R.string.open_lyrics), style = baseStyle, color = Color.White, maxLines = 1)
             }
@@ -607,14 +624,20 @@ fun CurrentLyricStrip(state: LyricsState, isPlaying: Boolean, overScrubber: Bool
                     AnimatedContent(
                         index to text,
                         transitionSpec = {
-                            (fadeIn(tween(340, easing = FastOutSlowInEasing)) + slideInVertically(tween(340, easing = FastOutSlowInEasing)) { (it * 0.35f).toInt() }) togetherWith
+                            if (settings.reduceMotion) {
+                                (fadeIn(androidx.compose.animation.core.snap()) togetherWith fadeOut(androidx.compose.animation.core.snap())) using SizeTransform(clip = false, sizeAnimationSpec = { _, _ -> androidx.compose.animation.core.snap() })
+                            } else (fadeIn(tween(340, easing = FastOutSlowInEasing)) + slideInVertically(tween(340, easing = FastOutSlowInEasing)) { (it * 0.35f).toInt() }) togetherWith
                                 (fadeOut(tween(340, easing = FastOutSlowInEasing)) + slideOutVertically(tween(340, easing = FastOutSlowInEasing)) { -(it * 0.35f).toInt() }) using
                                 SizeTransform(clip = false)
                         },
                         label = "strip",
                     ) { (i, t) ->
                         val line = lines.getOrNull(i)
-                        if (line != null && !line.isGap && (line.isWordSynced || !look.plainWhenLineTimed)) {
+                        if (referenceChrome && rows == 1 && line != null && !line.isGap && line.isWordSynced) {
+                            // Reference compact strip: actual word timing, brighter sung part and dim upcoming words.
+                            // Keep the configured lyric font/color; do not fabricate word times for line-only lyrics.
+                            SweptLine(line, clock, stripStyle, maxLines = 1, dimAlpha = 0.55f, litBrush = look.sung)
+                        } else if (line != null && !line.isGap && (line.isWordSynced || !look.plainWhenLineTimed)) {
                             SungLine(line, clock, stripStyle.copy(shadow = look.shadow), look, null, maxLines = rows, strip = true)
                         } else {
                             Text(
@@ -631,13 +654,13 @@ fun CurrentLyricStrip(state: LyricsState, isPlaying: Boolean, overScrubber: Bool
             state.unavailable -> {
                 var visible by remember(state.song.id) { mutableStateOf(true) }
                 LaunchedEffect(state.song.id) { delay(4000); visible = false }
-                val a by animateFloatAsState(if (visible) 0.55f else 0f, tween(900), label = "na")
+                val a by animateFloatAsState(if (visible) 0.55f else 0f, if (settings.reduceMotion) androidx.compose.animation.core.snap() else tween(900), label = "na")
                 Text(tr(R.string.lyrics_not_available), style = baseStyle, color = Color.White, maxLines = 1, textAlign = if (centered) TextAlign.Center else null,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = STRIP_ROW_PAD).graphicsLayer { alpha = a })
+                    modifier = Modifier.fillMaxWidth().padding(vertical = rowPad).graphicsLayer { alpha = a })
             }
             else -> Text(
                 tr(R.string.looking_for_lyrics), style = baseStyle, color = Color.White.copy(alpha = 0.55f), maxLines = 1, textAlign = if (centered) TextAlign.Center else null,
-                modifier = Modifier.fillMaxWidth().padding(vertical = STRIP_ROW_PAD),
+                modifier = Modifier.fillMaxWidth().padding(vertical = rowPad),
             )
         }
     }
@@ -696,9 +719,10 @@ private const val CANVAS_LYRIC_ROWS = 3
 internal fun StripRow(onClick: () -> Unit, note: Boolean, rtl: Boolean = false, centered: Boolean = false, content: @Composable () -> Unit) {
     // The strip follows the line's own direction, not the phone's: a right-to-left line starts at the right and
     // its arrow (mirrored) follows it on the left.
+    val rowPad = if (LocalReferencePlayerLayout.current) 4.dp else STRIP_ROW_PAD
     CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = STRIP_ROW_PAD).testTag("currentLyricRow"),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = rowPad).testTag("currentLyricRow"),
             horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -54,7 +54,7 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
 
     /** The ledger's rows for the page, as the page names them (with a fresh install's settings, on a phone). */
     private val compactTitle = "Compact on scroll"
-    private val expected = listOf("Navigation bar › Compact on scroll", "Tabs › Home", "Tabs › Open Prism on", "Mini player › Mini player buttons", "Pages › Status bar")
+    private val expected = listOf("Navigation bar › Compact on scroll", "Tabs › Home", "Tabs › Open BitPrism on", "Mini player › Mini player buttons", "Pages › Status bar")
 
     @Test fun theGroupsAndRowsAreTheLedgersWithinTheBudgets() {
         show()
@@ -70,10 +70,10 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
         show()
         assertEquals(SettingsTags.ROW_SWITCH, typeOf(rowNode(bar, compactTitle)))
         assertEquals(listTag, typeOf(rowNode(tabs, "Home")))
-        assertEquals(SettingsTags.ROW_CHOICE, typeOf(rowNode(tabs, "Open Prism on")))
+        assertEquals(SettingsTags.ROW_CHOICE, typeOf(rowNode(tabs, "Open BitPrism on")))
         assertEquals(SettingsTags.ROW_CHOICE, typeOf(rowNode(mini, "Mini player buttons")))
         assertEquals(SettingsTags.ROW_CHOICE, typeOf(rowNode(pages, "Status bar")))
-        assertEquals("Home", valueOf(rowNode(tabs, "Open Prism on")))
+        assertEquals("Home", valueOf(rowNode(tabs, "Open BitPrism on")))
         assertEquals("Play/pause · Next", valueOf(rowNode(mini, "Mini player buttons")))
     }
 
@@ -123,13 +123,13 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
         assertEquals(position, stored.behavior.tabBarPosition)
     }
 
-    /** nav_tabs, tab_names, start_tab: the tabs' list works as it did (tick, move, rename), with "Open Prism on" under it. */
+    /** nav_tabs, tab_names, start_tab: the tabs' list works as it did (tick, move, rename), with "Open BitPrism on" under it. */
     @Test fun theTabsListStillTicksMovesAndRenames() {
         show()
-        val defaults = listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.RADIO, NavTab.LIBRARY, NavTab.SEARCH)
+        val defaults = listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.PODCASTS, NavTab.LIBRARY, NavTab.SEARCH)
         assertEquals(defaults, stored.navTabs)
-        compose.onNodeWithTag("nav-choice:RADIO", useUnmergedTree = true).performClick()
-        await("hide radio") { stored.navTabs == defaults - NavTab.RADIO }
+        compose.onNodeWithTag("nav-choice:PODCASTS", useUnmergedTree = true).performClick()
+        await("hide podcast") { stored.navTabs == defaults - NavTab.PODCASTS }
         compose.onNodeWithTag("nav-choice:DOWNLOADS", useUnmergedTree = true).performClick()
         await("optional downloads") { stored.navTabs == listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.LIBRARY, NavTab.DOWNLOADS, NavTab.SEARCH) }
         compose.onNodeWithTag("nav-up:DOWNLOADS", useUnmergedTree = true).performClick()
@@ -138,9 +138,9 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
         container.settings.setTabName(NavTab.LIBRARY, "Shelf")
         await("tab_names") { stored.tabNames[NavTab.LIBRARY] == "Shelf" }
         compose.onNode(hasText("Shelf") and androidx.compose.ui.test.hasAnyAncestor(hasTestTag(listTag)), useUnmergedTree = true).assertExists()
-        chip(tabs, "Open Prism on", "Shelf")
+        chip(tabs, "Open BitPrism on", "Shelf")
         await("start_tab") { stored.startTab == NavTab.LIBRARY }
-        assertEquals("Shelf", valueOf(rowNode(tabs, "Open Prism on")))
+        assertEquals("Shelf", valueOf(rowNode(tabs, "Open BitPrism on")))
         assertBudgets()
     }
 

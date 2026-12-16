@@ -15,6 +15,10 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.test.performClick
+import com.prism.music.ui.player.LocalReferencePlayerLayout
 import com.prism.music.data.prefs.AppSettings
 import com.prism.music.data.prefs.ThemeMode
 import com.prism.music.ui.player.ART_BOX_BOTTOM_PAD
@@ -96,6 +100,30 @@ class PlayerLyricStripLayoutTest {
         val bottomSpace = box.bottom - row.bottom
         assertEquals("top and bottom padding inside box match", topSpace.value, bottomSpace.value, 0.5f)
         assertTrue("row vertical padding is trimmed (<= 2 dp)", STRIP_ROW_PAD <= 2.dp)
+    }
+
+    @Test
+    fun referenceSlotKeepsStableBoundsAndLyricsClick() {
+        var opened = false
+        val settings = AppSettings(themeMode = ThemeMode.DARK)
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalReferencePlayerLayout provides true) {
+                PrismTheme(settings, artworkColor = null) {
+                    Column(Modifier.width(300.dp)) {
+                        CurrentLyricStripBox(centered = false, twoLines = false,
+                            baseStyle = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp), referenceSlot = true) {
+                            StripRow(onClick = { opened = true }, note = false) {
+                                Text("One line", style = MaterialTheme.typography.titleMedium.copy(lineHeight = 20.sp), maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        val slot = compose.onNodeWithTag("currentLyricStrip").getUnclippedBoundsInRoot()
+        assertTrue(slot.height >= 32.dp)
+        compose.onNodeWithTag("currentLyricRow").performClick()
+        compose.runOnIdle { assertTrue(opened) }
     }
 
     @Test

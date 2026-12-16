@@ -852,7 +852,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             flushPlayTime()
             saveEpisodePosition()
             android.util.Log.i("PrismControl", "swiped away while paused: stopping, notification closed until something plays")
-            AudioDiagnostics.log("control", "swiped away while paused: Prism stops until something plays")
+            AudioDiagnostics.log("control", "swiped away while paused: BitPrism stops until something plays")
             setNotificationClosed(true)
             player.stop()
             stopSelf()
@@ -1191,7 +1191,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private fun closedFromNotification() {
         if (player.isPlaying) return
         android.util.Log.i("PrismControl", "the notification was swiped away: stopping until something plays")
-        AudioDiagnostics.log("control", "the notification was swiped away: Prism stops until something plays")
+        AudioDiagnostics.log("control", "the notification was swiped away: BitPrism stops until something plays")
         setNotificationClosed(true)
         flushPlayTime()
         saveEpisodePosition()
@@ -3462,7 +3462,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
                     outputSampleRate = audioTrackConfig.sampleRate,
                     offload = audioTrackConfig.offload,
                     spatializer = c.settings.current.let { s ->
-                        if (s.spatial) "Prism Spatial · ${(s.spatialAmount * 100).roundToInt()}%" else "Off"
+                        if (s.spatial) "BitPrism Spatial · ${(s.spatialAmount * 100).roundToInt()}%" else "Off"
                     },
                 )
             }

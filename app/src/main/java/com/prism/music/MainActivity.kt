@@ -409,9 +409,9 @@ private fun NavTab.tab(name: String? = null): Tab {
         NavTab.LOCAL -> Tab(Routes.LOCAL, label, PrismIcons.Phone, PrismIcons.Phone)
         NavTab.DOWNLOADS -> Tab(Routes.DOWNLOADS, label, PrismIcons.Download, PrismIcons.DownloadDone)
         NavTab.LIKED -> Tab(Routes.liked(), label, PrismIcons.Heart, PrismIcons.HeartFilled)
-        NavTab.PODCASTS -> Tab(Routes.PODCASTS, label, PrismIcons.Podcasts, PrismIcons.Podcasts)
+        NavTab.PODCASTS -> Tab(Routes.PODCASTS, label, PrismIcons.Radio, PrismIcons.Radio)
         NavTab.EXPLORE -> Tab(Routes.EXPLORE, label, PrismIcons.Globe, PrismIcons.Globe)
-        NavTab.RADIO -> Tab(Routes.RADIO, label, PrismIcons.Radio, PrismIcons.Radio)
+        NavTab.RADIO -> Tab(Routes.PODCASTS, tr(R.string.podcast), PrismIcons.Radio, PrismIcons.Radio)
     }
 }
 
@@ -1114,9 +1114,10 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         }
                         collectionComposable(Routes.EQ) { ScreenBackdrop(BackdropScreen.SETTINGS) { EqualizerScreen(bottomPadding) } }
                         collectionComposable(Routes.CATALOGUE + "?find={find}", listOf(navArgument("find") { type = NavType.StringType; nullable = true; defaultValue = null })) { ScreenBackdrop(BackdropScreen.HOME) { CatalogueScreen(bottomPadding) } }
+                        collectionComposable(Routes.TOP_PICKS) { ScreenBackdrop(BackdropScreen.HOME) { com.prism.music.ui.screens.TopPicksScreen(bottomPadding) } }
                         collectionComposable(Routes.MOODS) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.MoodsScreen(bottomPadding) } }
                         collectionComposable(Routes.EXPLORE) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.ExploreScreen(bottomPadding, showBack = NavTab.EXPLORE !in settings.navTabs) } }
-                        collectionComposable(Routes.RADIO) { ScreenBackdrop(BackdropScreen.SEARCH) { com.prism.music.ui.screens.RadioScreen(bottomPadding, showBack = NavTab.RADIO !in settings.navTabs) } }
+                        collectionComposable(Routes.RADIO) { ScreenBackdrop(BackdropScreen.LIBRARY, tabletScrollsUnderChrome = true) { com.prism.music.ui.screens.PodcastsScreen(bottomPadding, showBack = true) } }
                         collectionComposable(Routes.IMPORT) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.ImportScreen(bottomPadding) } }
                         collectionComposable(Routes.DESIGN_GALLERY) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.components.DesignGallery(bottomPadding) } }
                         collectionComposable(Routes.SUPPORTERS) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.screens.settings.SupportersScreen(bottomPadding) } }
@@ -1124,7 +1125,12 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                         collectionComposable(Routes.GUIDE) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.tour.GuideScreen(bottomPadding, onFirstSteps = { com.prism.music.ui.tour.FirstSteps.start(context) { com.prism.music.ui.tour.FirstSteps.quickPick?.let { c.player.cue(it) } } }) } }
                         collectionComposable(Routes.guideTopic("{topic}")) { ScreenBackdrop(BackdropScreen.SETTINGS) { com.prism.music.ui.tour.GuideTopicScreen(bottomPadding, it.arguments?.getString("topic")) } }
                         collectionComposable(Routes.TOGETHER) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.TogetherScreen(bottomPadding) } }
-                        collectionComposable(Routes.PODCASTS) { ScreenBackdrop(BackdropScreen.LIBRARY, tabletScrollsUnderChrome = true) { com.prism.music.ui.screens.PodcastsScreen(bottomPadding) } }
+                        collectionComposable("podcasts/collection/{kind}", listOf(navArgument("kind") { type = NavType.StringType })) {
+                            ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.PodcastCollectionScreen(it.arguments?.getString("kind") ?: "shows", bottomPadding) }
+                        }
+                        collectionComposable("podcasts/manage-saved") { Beside { CollectionScreen(CollectionType.PLAYLIST, "SE", null, bottomPadding) } }
+                        collectionComposable(Routes.PODCAST_DOWNLOADS) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.PodcastDownloadsScreen(bottomPadding) } }
+                        collectionComposable(Routes.PODCASTS) { ScreenBackdrop(BackdropScreen.LIBRARY, tabletScrollsUnderChrome = true) { com.prism.music.ui.screens.PodcastsScreen(bottomPadding, showBack = NavTab.PODCASTS !in settings.navTabs) } }
                         collectionComposable(Routes.UPLOADS) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.UploadsScreen(bottomPadding) } }
                         collectionComposable(Routes.SAVED) { ScreenBackdrop(BackdropScreen.LIBRARY) { com.prism.music.ui.screens.SavedWhilePlayingScreen(bottomPadding) } }
                         collectionComposable("podcast/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
@@ -1173,7 +1179,9 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                             val type = if (com.prism.music.data.PrismLibrary.isPrismList(id)) CollectionType.PRISM else CollectionType.PLAYLIST
                             // A tag found by Search (1.8.3) comes as a playlist: its own page.
                             if (id.startsWith(com.prism.music.ui.screens.TAG_PAGE)) Beside { CollectionScreen(CollectionType.TAG, id.removePrefix(com.prism.music.ui.screens.TAG_PAGE), null, bottomPadding) }
-                            else Beside { CollectionScreen(type, id, null, bottomPadding) }
+                            else if (com.prism.music.data.innertube.YouTubeMusic.isEpisodeList(id)) ScreenBackdrop(BackdropScreen.LIBRARY) {
+                                com.prism.music.ui.screens.PodcastCollectionScreen(if (com.prism.music.data.innertube.YouTubeMusic.isEpisodesForLater(id)) "saved" else "new", bottomPadding)
+                            } else Beside { CollectionScreen(type, id, null, bottomPadding) }
                         }
                         collectionComposable("tag/{name}", listOf(navArgument("name") { type = NavType.StringType })) {
                             Beside { CollectionScreen(CollectionType.TAG, it.arguments?.getString("name")!!, null, bottomPadding) }
@@ -1517,9 +1525,10 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                             val playerSamples = com.prism.music.ui.theme.glassSamplesThePage(settings) &&
                                 !settings.performancePauses(com.prism.music.data.prefs.PerformancePart.GLASS)
                             CompositionLocalProvider(LocalHazeState provides playerHaze.takeIf { playerSamples }) {
-                                Box(Modifier.fillMaxSize().glassSource(playerHaze, playerSamples, MaterialTheme.colorScheme.background)) {
-                                    NowPlayingScreen { playerOpen = false }
-                                }
+                                // Do not put an opaque glass source on this stationary parent: NowPlaying
+                                // translates its own root during gesture/tap dismissal, exposing the parent.
+                                // The source and its ground belong to that same moving root.
+                                NowPlayingScreen(menuHaze = playerHaze.takeIf { playerSamples }) { playerOpen = false }
                             }
                         }
                     }
@@ -1740,6 +1749,8 @@ private fun tabMark(route: String): Modifier = Modifier.tourAnchor(
 internal fun isSelected(tab: Tab, route: String?): Boolean =
     route == tab.route || (tab.route == Routes.SETTINGS && route?.startsWith("settings/") == true) ||
         (tab.route == Routes.LIBRARY && route?.startsWith("library/collections/") == true) ||
+        (tab.route == Routes.PODCASTS && (route == Routes.RADIO || route?.startsWith("podcast/") == true || route?.startsWith("podcasts/") == true)) ||
+        (tab.route == Routes.HOME && route == Routes.TOP_PICKS) ||
         // A page with optional arguments ("liked?genre={genre}") is its tab's own route.
         (route != null && '?' in route && route.substringBefore('?') == tab.route)
 

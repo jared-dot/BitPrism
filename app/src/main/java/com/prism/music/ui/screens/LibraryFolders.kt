@@ -1,5 +1,7 @@
 package com.prism.music.ui.screens
 
+import com.prism.music.ui.components.ReferenceCollectionRow
+
 import androidx.compose.ui.unit.IntRect
 import com.prism.music.R
 import com.prism.music.tr
@@ -71,18 +73,18 @@ fun FolderScreen(id: String, bottomPadding: Dp) {
     var menuFor by remember { mutableStateOf<BrowseItem?>(null) }
     var openedMenuAnchor by remember { mutableStateOf<IntRect?>(null) }
     if (folder == null) {
-        SubPage(tr(R.string.folder), bottomPadding) { item { EmptyState(PrismIcons.Folder, tr(R.string.this_folder_is_gone), tr(R.string.its_playlists_are_back_in_library)) } }
+        SubPage(tr(R.string.folder), bottomPadding, collectionHeader = true) { item { EmptyState(PrismIcons.Folder, tr(R.string.this_folder_is_gone), tr(R.string.its_playlists_are_back_in_library)) } }
         return
     }
     val inside = folder.playlists.mapNotNull { pid -> all.firstOrNull { PrismLibrary.samePlaylist(it.id, pid) } }
-    SubPage(folder.name, bottomPadding, subtitle = trp(R.plurals.n_playlists, inside.size), actions = {
+    SubPage(folder.name, bottomPadding, collectionHeader = true, subtitle = trp(R.plurals.n_playlists, inside.size), actions = {
         RoundAction(PrismIcons.Edit, tr(R.string.rename_folder)) { renaming = true }
         RoundAction(PrismIcons.Delete, tr(R.string.take_the_folder_apart)) { c.prismLibrary.deleteFolder(id); nav.back() }
     }) {
         if (inside.isEmpty()) item {
             EmptyState(PrismIcons.Folder, tr(R.string.nothing_in_here_yet), tr(R.string.hold_a_playlist_in_library_playlists))
         }
-        items(inside, key = { it.id }) { p -> ResultRow(p, separator = p.id != inside.lastOrNull()?.id, onLongClickAt = { openedMenuAnchor = it; menuFor = p }) { nav.open(p) {} } }
+        items(inside, key = { it.id }) { p -> ReferenceCollectionRow(p, separator = p.id != inside.lastOrNull()?.id, onLongClickAt = { openedMenuAnchor = it; menuFor = p }) { nav.open(p) {} } }
     }
     if (renaming) FolderNameDialog(tr(R.string.rename_folder), folder.name, { renaming = false }) { c.prismLibrary.renameFolder(id, it); renaming = false }
     menuFor?.let { p ->
