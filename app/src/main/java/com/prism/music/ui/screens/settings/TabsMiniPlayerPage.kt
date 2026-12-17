@@ -239,7 +239,7 @@ private fun TabsList() {
     val tabs = s.navTabs
     var renaming by remember { mutableStateOf<NavTab?>(null) }
     renaming?.let { t -> RenameTabDialog(t, s.tabNames[t] ?: t.label, { renaming = null }) { prefs.setTabName(t, it); renaming = null } }
-    val required = com.prism.music.data.prefs.NavTabOrder.required
+    val required = if (tabs == listOf(NavTab.HOME)) setOf(NavTab.HOME) else com.prism.music.data.prefs.NavTabOrder.required
     val primary = tabs.filterNot { it == NavTab.SEARCH }
     fun move(t: NavTab, delta: Int) {
         val next = primary.toMutableList()

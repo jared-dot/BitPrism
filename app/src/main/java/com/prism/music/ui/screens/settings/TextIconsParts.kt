@@ -124,7 +124,7 @@ internal class IconChoices(private val context: Context) {
     fun reset() {
         saveLine(IconWeight.REGULAR to true)
         savePack(IconPack.PRISM)
-        saveLikeStar(false)
+        saveLikeStar(true)
         saveFill(IconFill.OUTLINE)
     }
 }
@@ -154,10 +154,20 @@ internal fun IconsSample(fill: IconFill, pack: IconPack, fills: Boolean = false)
 /** A launcher icon as its own two layers in a rounded square, [size] across. */
 @Composable
 internal fun AppIconPicture(icon: AppIcon, size: Dp) {
+    val night = LocalConfiguration.current.uiMode and
+        android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    val artwork = if (icon == AppIcon.SOLID && night) AppIcon.MIDNIGHT else icon
     Box(Modifier.size(size).clip(RoundedCornerShape(size / 4))) {
         // An adaptive icon's layers are 108 units with the visible 72 in the middle: draw them 1.5× and crop.
-        Image(painterResource(icon.background), null, Modifier.fillMaxSize().scale(1.5f))
-        Image(painterResource(icon.foreground), null, Modifier.fillMaxSize().scale(1.5f))
+        // The approved backgrounds include shape drawables, unsupported by painterResource.
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { android.widget.ImageView(it).apply { scaleType = android.widget.ImageView.ScaleType.FIT_XY } },
+            modifier = Modifier.fillMaxSize().scale(1.5f),
+            update = { view ->
+                view.setBackgroundResource(artwork.background)
+                view.setImageResource(artwork.foreground)
+            },
+        )
     }
 }
 

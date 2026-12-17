@@ -7,8 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BitPrismNavigationTest {
-    @Test fun defaultAndMissingValuesUseFiveDestinations() {
-        assertEquals(listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.PODCASTS, NavTab.LIBRARY, NavTab.SEARCH), NavTabOrder.read(null))
+    @Test fun defaultAndMissingValuesUseHomeOnly() {
+        assertEquals(listOf(NavTab.HOME), NavTabOrder.read(null))
         assertEquals(NavTabOrder.defaults, NavTabOrder.read(""))
         assertEquals(NavTabOrder.defaults, NavTabOrder.read("UNKNOWN"))
     }

@@ -56,7 +56,7 @@ Floating controls. Context where you need it. Glass that keeps the artwork in vi
 
 ## Find your next favorite.
 
-Discover real songs, artist releases and stations matched to your listening. Find Your Mood is a separate customizable shelf.
+Top Picks rotates songs, releases and stations based on your listening. Pull to refresh for another draw. Small libraries can produce repeats. Find Your Mood is a separate customizable shelf.
 
 <p align="center">
 <img src="docs/showcase/discovery/discovery-static-01.png" width="100%" alt="Find your next favorite. — Songs, releases and artist stations." />

@@ -20,3 +20,5 @@ com.prism.music.SettingsWords1885Test
 com.prism.music.ui.player.CanvasMenuTest
 com.prism.music.connect.RemoteServerTest
 com.prism.music.PlayPauseGeometryTest
+com.prism.music.FactoryMobileTest
+com.prism.music.PickRotationTest

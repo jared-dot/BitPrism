@@ -134,6 +134,7 @@ fun RecommendationsHistoryPage(bottomPadding: Dp, find: String? = null, showBack
             // Suggestions skipped at once stay out of mixes and radio for a while (1.7.9): this lets them all back.
             LinkRow(tr(R.string.forget_skipped_suggestions), value = tr(R.string.let_every_song_be_suggested_again), info = tr(R.string.forget_skipped_suggestions_info), action = true) {
                 c.recFeedback.clear()
+                c.homeCache.rotation.clear()
                 Toast.makeText(context, tr(R.string.suggestions_start_fresh), Toast.LENGTH_SHORT).show()
             }
         }

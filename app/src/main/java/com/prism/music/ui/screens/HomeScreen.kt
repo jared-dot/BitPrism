@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -113,6 +114,7 @@ import com.prism.music.ui.components.Playable
 import com.prism.music.ui.components.playable
 import com.prism.music.ui.components.rememberPlayMenu
 import com.prism.music.ui.rememberLoad
+import com.prism.music.data.foryou.pickOwner
 import com.prism.music.ui.theme.LocalAppSettings
 import com.prism.music.ui.theme.LocalContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -247,15 +249,18 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
     val nav = LocalNavigator.current
     val settings = LocalAppSettings.current
     // Signed out, signed in or switched while Home was kept: another account's lists don't stay on show.
-    val signIn = "${settings.cookie.hashCode()}/${settings.authUser}"
+    val signIn = remember(settings.authUser, settings.dataSyncId, settings.cookie, settings.accountEmail) { settings.pickOwner() }
     val signInChanged = remember(signIn) {
         (homeSignIn != null && homeSignIn != signIn).also { if (it) forgetHomeLists(); homeSignIn = signIn }
     }
-    val layoutNow by rememberUpdatedState(settings.home.layout)
+    val life by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val today = remember(life, settings.home.layout) { c.seasonal.today() }
+    val homeLayout = remember(settings.home.layout, today) { c.settings.homeForYear(settings.home.layout, today.year) }
+    val layoutNow by rememberUpdatedState(homeLayout)
     // Where each YouTube section's More button goes, by its key: the section is found again under another language's title.
     val shelfIds = remember { c.app.getSharedPreferences("home_shelf_ids", android.content.Context.MODE_PRIVATE) }
     fun knownShelves(): Map<String, String> = shelfIds.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
-    val home = rememberLoad("home") {
+    val home = rememberLoad("home:$signIn") {
         // YouTube's personalised feed reshuffles per load, so pinned shelves (e.g. "Mixed for you")
         // can land on a later page or drop out entirely. Page further for them, and keep the last
         // copy we saw rather than silently hiding a section the user turned on.
@@ -277,7 +282,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
             onPage = { got -> if (earlyPicks.value == null) earlyQuickPicks(got, owner)?.let { earlyPicks.value = it } },
         )
         // Kept for the next start, to show while this loads again (#126).
-        c.scope.launch { c.homeCache.write(pages) }
+        if (c.settings.current.pickOwner() == signIn) c.scope.launch { c.homeCache.write(pages) }
         // Each section's identity, under its title now (#277).
         shelfIds.edit().apply { fresh.forEach { s -> shelfIdentity(s)?.let { putString(shelfKey(s.title), it) } } }.apply()
         val freshKeys = matchShelves(wanted, fresh, known).keys
@@ -295,36 +300,36 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                 // #372: the tiles in YouTube's own order, by kind: is a first page of playlists how YouTube sent it?
                 fresh.speedDialOrderLine(owner),
         )
-        (fresh + kept).also { homeShelfCache.value = it }
+        (fresh + kept).also { if (c.settings.current.pickOwner() == signIn) homeShelfCache.value = it }
     }
     // The last Home (from this session, else kept on the phone) shows until the new one is in: no spinner at start.
-    val lastHome by produceState(homeShelfCache.collectAsState().value.ifEmpty { null }) {
+    val lastHome by produceState(homeShelfCache.collectAsState().value.ifEmpty { null }, signIn) {
+        if (signInChanged) { value = null; return@produceState }
         if (value == null) value = c.homeCache.read()?.also { if (homeShelfCache.value.isEmpty()) homeShelfCache.value = it }
     }
     val moods = rememberLoad(c.ytm.moodsLoadKey()) { c.taste.rank(c.ytm.moodsAndGenres()) }
-    LaunchedEffect(signIn) { if (signInChanged) home.reload(false) }
+
     val recent by c.library.recent.collectAsState()
     val liked by c.library.likedShown.collectAsState()
 
-    val shelves = (home.state as? Load.Ok)?.value ?: lastHome ?: emptyList()
+    val shelves = (home.state as? Load.Ok)?.value ?: lastHome.takeUnless { signInChanged } ?: emptyList()
     // A reload whose feed has no Quick picks keeps the last ones, rather than the section vanishing or swapping.
     val early by earlyPicks.collectAsState()
     val picks = remember(shelves, settings.accountName, early) { (early ?: shelves.quickPicks(settings.accountName))?.also { lastQuickPicks.value = it } ?: lastQuickPicks.value }
-    val dialOn = settings.home.layout.any { it.key == HomeSections.SPEED_DIAL && it.visible }
+    val dialOn = homeLayout.any { it.key == HomeSections.SPEED_DIAL && it.visible }
     // The Speed dial section shows YouTube's own, so it isn't added again as a shelf of its own.
     val dial = shelves.speedDial(settings.accountName)?.takeIf { dialOn }
     // The holiday section and holiday pins only in their season (1.8.0), read from the phone's own date.
-    val today = c.seasonal.today()
     // YouTube's sections on Home, found by title or, in another language, by where they lead (#277).
-    val ytShelves = remember(settings.home.layout, shelves) {
-        matchShelves(settings.home.layout.map { it.key }.filter { it.startsWith(HomeSections.YT_PREFIX) }, shelves, knownShelves())
+    val ytShelves = remember(homeLayout, shelves) {
+        matchShelves(homeLayout.map { it.key }.filter { it.startsWith(HomeSections.YT_PREFIX) }, shelves, knownShelves())
     }
-    val layout = remember(settings.home.layout, shelves, settings.autoAddSections, picks, settings.home.hideKinds, today, ytShelves) {
-        val known = settings.home.layout.map { it.key }.toSet()
+    val layout = remember(homeLayout, shelves, settings.autoAddSections, picks, settings.home.hideKinds, today, ytShelves) {
+        val known = homeLayout.map { it.key }.toSet()
         val placed = ytShelves.values
         val extra = if (settings.autoAddSections) extraShelves(shelves, known, placed, picks, shelves.quickPicks(settings.accountName), dial, settings.home.hideKinds)
             .map { HomeSectionConfig(shelfKey(it.title), it.title) } else emptyList()
-        HomeSections.inSeason(settings.home.layout, today).filter { it.visible } + extra
+        HomeSections.inSeason(homeLayout, today).filter { it.visible } + extra
     }
     // Last month's recap (1.8.5), part of the Replay section: looked for once while Home is open.
     val recap = rememberRecapCard(wanted = layout.any { it.key == HomeSections.REPLAY })
@@ -445,6 +450,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
     val topPicks = rememberTopPicks(shelves, pickSongs, online, refreshes, layout.any { it.key == HomeSections.TOP_PICKS && it.visible })
     val onSong: (SongItem) -> Unit = { c.player.playTappedSingle(it.song) }
     val openItem: (BrowseItem) -> Unit = { nav.open(it, onSong) }
+    val openPick = rememberPickOpen(openItem)
 
     val list = rememberLazyListState()
     // Whether Smart Downloads was ever answered (#339): its card shows until it is, and no other offer shows beside it.
@@ -526,10 +532,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                         HomeSections.REPLAY -> ReplaySection(cfg, recap)
                         HomeSections.GENRES -> TopGenresSection(cfg)
                         HomeSections.TOP_PICKS -> TopPicksShelf(topPicks, cfg.titled(tr(R.string.bp_top_picks)), cfg.style,
-                            onMore = { feed ->
-                                nav.topPicksSnapshot = "${settings.authUser}:${settings.dataSyncId}:${settings.cookie.hashCode()}" to feed
-                                nav.go(Routes.TOP_PICKS)
-                            }, open = openItem)
+                            onMore = { nav.go(Routes.TOP_PICKS) }, open = openPick)
                         HomeSections.MOODS -> {
                             val ranked = (moods.state as? Load.Ok)?.value
                             if (ranked != null && ranked.picks.isNotEmpty()) {

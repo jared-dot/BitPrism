@@ -331,6 +331,7 @@ fun <T> ChoiceRow(
     info: String? = null,
     changed: Boolean = false,
     enabled: Boolean = true,
+    preview: (@Composable () -> Unit)? = null,
     onSelect: (T) -> Unit,
 ) {
     // One capsule while the words fit in it; at large text (or long words) pills that wrap, so no word is cut off.
@@ -342,6 +343,7 @@ fun <T> ChoiceRow(
     RowFrame(
         SettingsTags.ROW_CHOICE, title, null, label(selected), info, changed, enabled, modifier, stacked = true,
         below = {
+            preview?.invoke()
             BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
                 // Measured, not guessed: every word must fit its share of the capsule on one line (the capsule's 3 dp
                 // rim, 6 dp beside each word), or the row falls back to chips that wrap.

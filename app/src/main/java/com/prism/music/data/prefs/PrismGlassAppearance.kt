@@ -33,8 +33,8 @@ internal object PrismGlassAppearance {
         "car_lyrics" to "b:true",
         "car_lyrics_keep_title" to "b:true",
         "car_lyrics_lines" to "s:ONE_LINE",
-        "car_lyrics_on_phone" to "b:false",
-        "car_lyrics_style" to "s:KARAOKE",
+        "car_lyrics_on_phone" to "b:true",
+        "car_lyrics_style" to "s:TEXT",
         "card_size" to "s:MEDIUM",
         "color_source" to "s:CUSTOM",
         "contrast_level" to "s:STANDARD",
@@ -69,7 +69,6 @@ internal object PrismGlassAppearance {
         "home_continue" to "b:true",
         "home_customize_top_button" to "b:false",
         "home_header" to "s:TITLE_ONLY",
-        "home_layout" to "s:[{\"key\":\"local:replay\",\"title\":\"Replay teaser\",\"visible\":false,\"style\":\"HERO\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"local:made_for_you\",\"title\":\"Made for you\",\"visible\":false,\"style\":\"LIST\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"local:on_repeat\",\"title\":\"On repeat\",\"visible\":false,\"style\":\"LIST\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"local:quick_picks\",\"title\":\"Quick picks\",\"visible\":true,\"style\":\"HERO\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"local:recent\",\"title\":\"Recently played\",\"visible\":true,\"style\":\"CAROUSEL\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"local:liked\",\"title\":\"Liked songs\",\"visible\":true,\"style\":\"LIST\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"rule:year:CURRENT_YEAR\",\"title\":\"Most played in CURRENT_YEAR\",\"visible\":true,\"style\":\"CAROUSEL\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"yt:shelf:new releases\",\"title\":\"New releases\",\"visible\":false,\"style\":\"GRID\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"local:new_releases\",\"title\":\"New from your artists\",\"visible\":false,\"style\":\"DIAL\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"local:new_to_you\",\"title\":\"New to you\",\"visible\":false,\"style\":\"HERO\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"local:greeting\",\"title\":\"Shortcut tiles\",\"visible\":false,\"style\":\"HERO\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"yt:shelf:today's biggest hits\",\"title\":\"Today's biggest hits\",\"visible\":false,\"style\":\"DIAL\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"local:holiday\",\"title\":\"Holiday music\",\"visible\":false,\"style\":\"HERO\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"local:on_this_day\",\"title\":\"On this day\",\"visible\":false,\"style\":\"CAROUSEL\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"yt:shelf:the holiday season\",\"title\":\"The holiday season\",\"visible\":true,\"style\":\"CAROUSEL\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"yt:shelf:happy hour vibes\",\"title\":\"Happy hour vibes\",\"visible\":true,\"style\":\"CAROUSEL\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"yt:shelf:throwbacks\",\"title\":\"Throwbacks\",\"visible\":true,\"style\":\"CAROUSEL\",\"name\":null,\"art\":null,\"tile\":false},{\"key\":\"yt:shelf:new & trending songs\",\"title\":\"New & trending songs\",\"visible\":true,\"style\":\"CAROUSEL\",\"name\":null,\"art\":null,\"tile\":false}]",
         "home_podcasts_button" to "b:false",
         "immersive_player" to "b:false",
         "library_columns" to "s:AUTO",
@@ -90,7 +89,7 @@ internal object PrismGlassAppearance {
         "lyrics_blur_amount" to "f:0.85",
         "lyrics_font" to "s:CLEAN",
         "lyrics_motion" to "s:SWEEP",
-        "lyrics_on_player" to "b:false",
+        "lyrics_on_player" to "b:true",
         "lyrics_order" to "s:KUGOU,QQ,APPLE,LYRICSPLUS,BINI,YTMUSIC,NETEASE,LRCLIB,UNISON,GENIUS,EMBEDDED",
         "lyrics_other_color" to "s:WHITE",
         "lyrics_others_alpha" to "f:0.45",
@@ -107,8 +106,8 @@ internal object PrismGlassAppearance {
         "lyrics_translate" to "b:false",
         "lyrics_translate_to" to "s:en",
         "lyrics_weight" to "s:BOLD",
-        "menu_blur" to "f:15.0",
-        "menu_tint" to "f:0.7",
+        "menu_blur" to "f:9.873806",
+        "menu_tint" to "f:0.4011777",
         "mesh_intensity" to "f:1.5",
         "mesh_speed" to "f:1.0",
         "mini_cover_color" to "b:false",
@@ -129,7 +128,7 @@ internal object PrismGlassAppearance {
         "nav_hide_on_scroll" to "b:true",
         "nav_labels" to "s:ALWAYS",
         "nav_style" to "s:FLOATING",
-        "nav_tabs" to "s:HOME,EXPLORE,RADIO,LIBRARY,SEARCH",
+        "nav_tabs" to "s:HOME",
         "normalize" to "b:true",
         "normalize_target" to "i:-16",
         "own_in_mix" to "s:LITTLE",
@@ -157,9 +156,9 @@ internal object PrismGlassAppearance {
         "radio_songs_only" to "b:true",
         "recent_shows" to "s:COLLECTIONS",
         "screen_fades" to "b:true",
-        "scrubber_color" to "s:WHITE",
+        "scrubber_color" to "s:COVER",
         "scrubber_style" to "s:BOLD",
-        "scrubber_thickness" to "f:1.0",
+        "scrubber_thickness" to "f:0.7032799",
         "scrubber_thumb" to "s:NONE",
         "session_buttons" to "s:SHUFFLE,REPEAT,LIKE,CAR_LYRICS,RADIO",
         "show_output_device" to "b:true",
@@ -171,9 +170,9 @@ internal object PrismGlassAppearance {
         "skip_blend" to "b:true",
         "skip_silence" to "b:true",
         "skip_silence_episodes" to "b:false",
-        "smart_downloads" to "b:true",
+        "smart_downloads" to "b:false",
         "smart_downloads_cellular" to "b:true",
-        "smooth_scrolling" to "b:false",
+        "smooth_scrolling" to "b:true",
         "soft_spatial" to "b:false",
         "songs_everywhere" to "b:false",
         "spectrum_preset" to "s:SILVER",
@@ -197,8 +196,17 @@ internal object PrismGlassAppearance {
         "volume_control" to "s:PHONE",
         "volume_matches_progress" to "b:true",
         "web_remote" to "b:false",
+        "search_sections" to "s:RECENT,MOODS,ARTISTS,EXPLORE",
+        "auto_grid" to "b:true",
+        "reduce_motion" to "b:false",
     )
-    val values: Map<String, String> get() = template.mapValues { (key, value) ->
-        if (key == "home_layout") value.replace("CURRENT_YEAR", java.util.Calendar.getInstance().get(java.util.Calendar.YEAR).toString()) else value
+    private val layoutJson = kotlinx.serialization.json.Json { encodeDefaults = true }
+    private val layouts = java.util.concurrent.ConcurrentHashMap<Int, String>()
+    val values: Map<String, String> get() {
+        val year = java.time.Year.now().value
+        val layout = layouts.getOrPut(year) {
+            "s:" + layoutJson.encodeToString(kotlinx.serialization.builtins.ListSerializer(HomeSectionConfig.serializer()), HomeSections.factory(year))
+        }
+        return template + ("home_layout" to layout)
     }
 }

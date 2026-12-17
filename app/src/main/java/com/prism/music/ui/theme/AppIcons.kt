@@ -35,14 +35,15 @@ object AppIcons {
         return AppIcon.entries.firstOrNull { icon ->
             when (pm.getComponentEnabledSetting(component(context, icon))) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
-                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == AppIcon.CLASSIC
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> icon == AppIcon.SOLID
                 else -> false
             }
-        } ?: AppIcon.CLASSIC
+        } ?: AppIcon.SOLID
     }
 
     fun set(context: Context, icon: AppIcon) {
         val pm = context.packageManager
+        if (current(context) == icon) return
         // The new one on first, so there's never a moment with no launcher entry at all.
         pm.setComponentEnabledSetting(component(context, icon), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
         AppIcon.entries.filter { it != icon }.forEach {

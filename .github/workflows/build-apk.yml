@@ -2,7 +2,7 @@ name: Build Prism Glass APK
 
 on:
   push:
-    branches: [mobile-visual-refinement]
+    branches: [main, mobile-visual-refinement]
     tags: ["v*"]
   workflow_dispatch:
     inputs:
@@ -68,7 +68,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           # v4 saves dependency state in its post step even on test failures.
-          cache-read-only: ${{ github.ref != 'refs/heads/mobile-visual-refinement' }}
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/mobile-visual-refinement' }}
           gradle-home-cache-excludes: |
             caches/build-cache-*
             caches/configuration-cache
@@ -87,7 +87,7 @@ jobs:
         run: python3 .github/ci/prepare.py runtimes
 
       - name: Save verified Robolectric SDKs before validation
-        if: github.ref == 'refs/heads/mobile-visual-refinement' && steps.robo.outputs.cache-hit != 'true'
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/mobile-visual-refinement') && steps.robo.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented

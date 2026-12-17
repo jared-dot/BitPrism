@@ -1,5 +1,6 @@
 package com.prism.music.data
 
+import com.prism.music.data.foryou.pickOwner
 import com.prism.music.AppContainer
 import com.prism.music.data.db.mainArtist
 import com.prism.music.data.innertube.SearchRank
@@ -61,17 +62,20 @@ class TasteRepository(private val c: AppContainer) {
         return byGenre.mapValues { it.value / total }.also { cached = System.currentTimeMillis() to it }
     }
 
-    @Volatile private var searchCached: Pair<Long, SearchRank.Taste>? = null
+    @Volatile private var searchCached: Triple<String, Long, SearchRank.Taste>? = null
 
     /**
      * The artists and songs the listener knows, for leaning search their way: a year of plays,
      * liked songs, starred artists and the library's artists. Kept for a few minutes.
      */
     suspend fun searchTaste(): SearchRank.Taste {
-        searchCached?.let { (at, t) -> if (System.currentTimeMillis() - at < 5 * 60_000) return t }
+        val owner = c.settings.current.pickOwner()
+        searchCached?.let { (account, at, t) -> if (owner == account && System.currentTimeMillis() - at < 5 * 60_000) return t }
         // Worked out off the main thread: Search asks as you type, and with thousands of liked songs this took long
         // enough to stall typing (GitHub #91: "searching makes the app very laggy").
-        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { buildSearchTaste() }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { buildSearchTaste() }.also {
+            if (owner == c.settings.current.pickOwner()) searchCached = Triple(owner, System.currentTimeMillis(), it)
+        }
     }
 
     private suspend fun buildSearchTaste(): SearchRank.Taste {
@@ -105,7 +109,7 @@ class TasteRepository(private val c: AppContainer) {
         val songs = HashMap<String, Double>()
         plays.tasteTopSongs(since, now, 500).forEach { s -> songs[s.songId] = 0.5 + 0.5 * (ln(1.0 + s.plays) / ln(1 + 30.0)).coerceAtMost(1.0) }
         c.library.likedIds.value.forEach { id -> songs[id] = maxOf(songs[id] ?: 0.0, 0.8) }
-        return SearchRank.Taste(artists, songs).also { searchCached = System.currentTimeMillis() to it }
+        return SearchRank.Taste(artists, songs)
     }
 
     suspend fun rank(shelves: List<Shelf>): RankedCategories {

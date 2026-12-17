@@ -21,6 +21,7 @@ import java.io.File
  * does ([clear], from signing out and switching accounts).
  */
 class HomeCache(dir: File) {
+    internal val rotation = com.prism.music.data.foryou.PickStore(File(dir, "home/top-picks.json"))
     private val file = File(dir, "home/feed.json")
 
     /** The shelves of the last Home, or null when none is kept. Parsed off the main thread. */
@@ -49,6 +50,7 @@ class HomeCache(dir: File) {
     }
 
     fun clear() {
+        rotation.clear()
         runCatching { file.delete() }
         runCatching { picksFile.delete() }
     }

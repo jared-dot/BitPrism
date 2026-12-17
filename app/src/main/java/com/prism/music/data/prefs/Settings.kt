@@ -451,7 +451,7 @@ data class BehaviorPrefs(
      * #336 (1.8.7): "Smoother scrolling", the phone's activity asks the screen for its fastest refresh rate at the current
      * resolution ([com.prism.music.ui.FastDisplayMode]). Off by default (it costs battery); Performance mode reads it as off.
      */
-    val smoothScrolling: Boolean = false,
+    val smoothScrolling: Boolean = true,
     /**
      * 1.8.7.6: "I've supported Prism". On, every support ask is off for good ([com.prism.music.ui.support.SupportAsks]).
      * Nothing checks it: it is the listener's word. Off by default, never part of a Look.
@@ -491,7 +491,7 @@ data class CanvasPrefs(
      */
     val covers: Boolean = true,
     /** A song without an animated cover may show a short silent loop cut from its music video. */
-    val useVideos: Boolean = false,
+    val useVideos: Boolean = true,
     /** When a song has both: false, the animated cover first (as before); true, the music video's loop first. */
     val videoFirst: Boolean = false,
     /** Full screen only: the controls stay up (by default they fade after a few seconds and come back on a tap). */
@@ -1645,17 +1645,28 @@ object HomeSections {
     )
 
     /** What a fresh install's Home shows (and what Reset goes back to). */
-    val initial = listOf(
-        HomeSectionConfig(REPLAY, "Replay teaser", style = SectionStyle.HERO),
-        HomeSectionConfig(GREETING, TILES_TITLE, style = SectionStyle.HERO),
-        HomeSectionConfig(QUICK_PICKS, "Quick picks", style = SectionStyle.LIST),
-        HomeSectionConfig(SEASONAL, "Holiday music"),
-        HomeSectionConfig(MADE_FOR_YOU, "Made for you"),
-        HomeSectionConfig(NEW_RELEASES, NEW_RELEASES_TITLE),
-        HomeSectionConfig(ON_REPEAT, "On repeat"),
-        HomeSectionConfig("${YT_PREFIX}mixed for you", "Mixed for you"),
-        HomeSectionConfig(TOP_PICKS, "Top Picks for You", style = SectionStyle.HERO),
-        HomeSectionConfig(MOODS, "Find Your Mood", style = SectionStyle.CAROUSEL),
+    val initial get() = factory(java.time.Year.now().value)
+    fun factory(year: Int) = listOf(
+        HomeSectionConfig("local:replay", "Replay teaser", false, SectionStyle.HERO),
+        HomeSectionConfig("local:made_for_you", "Made for you", false, SectionStyle.LIST),
+        HomeSectionConfig("local:on_repeat", "On repeat", false, SectionStyle.LIST),
+        HomeSectionConfig("local:top_picks", "Top Picks for You", true, SectionStyle.HERO),
+        HomeSectionConfig("yt:moods", "Find Your Mood", true, SectionStyle.CAROUSEL),
+        HomeSectionConfig("local:quick_picks", "Quick picks", false, SectionStyle.HERO),
+        HomeSectionConfig("local:recent", "Recently played", true, SectionStyle.CAROUSEL),
+        HomeSectionConfig("local:liked", "Liked songs", true, SectionStyle.LIST),
+        HomeSectionConfig("rule:year:$year", "Most played in $year", true, SectionStyle.CAROUSEL),
+        HomeSectionConfig("yt:shelf:new releases", "New releases", false, SectionStyle.GRID),
+        HomeSectionConfig("local:new_releases", "New from your artists", false, SectionStyle.DIAL),
+        HomeSectionConfig("local:new_to_you", "New to you", false, SectionStyle.HERO),
+        HomeSectionConfig("local:greeting", "Shortcut tiles", false, SectionStyle.HERO),
+        HomeSectionConfig("yt:shelf:today's biggest hits", "Today's biggest hits", false, SectionStyle.DIAL),
+        HomeSectionConfig("local:holiday", "Holiday music", false, SectionStyle.HERO),
+        HomeSectionConfig("local:on_this_day", "On this day", false, SectionStyle.CAROUSEL),
+        HomeSectionConfig("yt:shelf:the holiday season", "The holiday season", true, SectionStyle.CAROUSEL),
+        HomeSectionConfig("yt:shelf:happy hour vibes", "Happy hour vibes", true, SectionStyle.CAROUSEL),
+        HomeSectionConfig("yt:shelf:throwbacks", "Throwbacks", true, SectionStyle.CAROUSEL),
+        HomeSectionConfig("yt:shelf:new & trending songs", "New & trending songs", true, SectionStyle.CAROUSEL),
     )
 
     /** Split the formerly combined mood block without changing its visibility or custom name.
@@ -1830,7 +1841,7 @@ data class AppSettings(
     val carLyrics: Boolean = true,
     val carLyricsStyle: CarLyricsStyle = CarLyricsStyle.TEXT,
     /** Also on the phone's own media controls (notification, lock screen) when not in the car. */
-    val carLyricsOnPhone: Boolean = false,
+    val carLyricsOnPhone: Boolean = true,
     /**
      * The song's title and artist stay as they are and the lyrics show only on the cover (Karaoke and Line by line):
      * the car's small media card reads as usual, while its full player shows the lyric card big.
@@ -1857,7 +1868,7 @@ data class AppSettings(
     val cellularQuality: AudioQuality = AudioQuality.HIGH,
     /** Ask for songs as the signed-in account so Music Premium's 256 kbps streams come (StreamResolver.premiumFormats). */
     val premiumStream: Boolean = false,
-    val autoplay: Boolean = true,
+    val autoplay: Boolean = false,
     /** Where Autoplay's songs come from: your own music, YouTube Music's radio, or both (offline it's always yours). */
     val autoplaySource: AutoplaySource = AutoplaySource.MIXED,
     /** Home's Replay card look ([com.prism.music.ui.screens.ReplayCardStyle] name). */
@@ -1870,7 +1881,7 @@ data class AppSettings(
      */
     val songsEverywhere: Boolean = false,
     /** The player's right-hand time shows the song's length instead of the time left (#82; tapping it switches). */
-    val showTrackLength: Boolean = false,
+    val showTrackLength: Boolean = true,
     /** Playback diagnostics (Settings → About): a log of what the audio did, for chasing stutters ([AudioDiagnostics]). */
     val audioDiagnostics: Boolean = false,
     /** Search opens with the keyboard up (#71). */
@@ -1924,7 +1935,7 @@ data class AppSettings(
     // Home
     val autoAddSections: Boolean = false,
     /** Search's page before you type (1.7.6): its sections, in order. */
-    val searchSections: List<SearchSection> = SearchSection.entries.toList(),
+    val searchSections: List<SearchSection> = SearchSection.parse("RECENT,MOODS,ARTISTS,EXPLORE"),
     /** Search's chips in the listener's order (#224, 1.7.9.2): SearchFilter names and "PHONE"; the first is where Search opens. Empty: Prism's order. */
     val searchChips: List<String> = emptyList(),
     /** Replay shows listening time as hours and minutes (20h 4m) instead of minutes (1,204 min). */
@@ -1957,7 +1968,7 @@ data class AppSettings(
     /** The gestures on the player's cover and on the mini player. */
     val gestures: GesturePrefs = GesturePrefs(),
     /** Crossfade. */
-    val mix: MixPrefs = MixPrefs(),
+    val mix: MixPrefs = MixPrefs(on = true),
     /** Home. */
     val home: HomePrefs = HomePrefs(),
     /** Library. */
@@ -1975,8 +1986,8 @@ data class AppSettings(
     // Navigation
     // Aura × Spectrum: a floating glass capsule.
     val adaptiveCompactNavigation: Boolean = true,
-    val menuTint: Float = .7f,
-    val menuBlur: Float = 15f,
+    val menuTint: Float = .4011777f,
+    val menuBlur: Float = 9.873806f,
     val navStyle: NavBarStyle = NavBarStyle.FLOATING,
     val navLabels: NavLabels = NavLabels.ALWAYS,
     val navHideOnScroll: Boolean = true,
@@ -2021,7 +2032,7 @@ data class AppSettings(
     val vinylTonearm: Boolean = true,
     /** The buttons beside play in the notification, on the lock screen and in Android Auto, in order. */
     val sessionButtons: List<SessionButton> = SessionButton.DEFAULT,
-    val scrubberColor: ScrubberColor = ScrubberColor.SPECTRUM,
+    val scrubberColor: ScrubberColor = ScrubberColor.COVER,
     /**
      * The color mesh behind the player: how fast it drifts (0 still, as before, … 1) and how strong its colors are
      * (0.4 soft … 1.6 rich; 1 as before).
@@ -2029,7 +2040,7 @@ data class AppSettings(
     val meshSpeed: Float = 0f,
     val meshIntensity: Float = 1f,
     /** The progress bar's thickness (0.6 thin … 2 thick; 1 as the style draws it) and the knob at the playhead. */
-    val scrubberThickness: Float = 1f,
+    val scrubberThickness: Float = .7032799f,
     val scrubberThumb: ScrubberThumb = ScrubberThumb.AUTO,
     /** The volume bar takes the progress bar's style and thickness (Reddit, 1.7.9.1); off, its own height as before. */
     val volumeMatchesProgress: Boolean = false,
@@ -2896,6 +2907,12 @@ class SettingsRepository(
     )
 
     val current: AppSettings get() = flow.value
+
+    // Only an absent layout rolls over. A saved year rule is always an explicit choice.
+    internal fun homeForYear(layout: List<HomeSectionConfig>, year: Int): List<HomeSectionConfig> {
+        if (raw[K.homeLayout] != null || layout.any { it.key == HomeSections.yearKey(year) }) return layout
+        return HomeSections.factory(year).map(HomeSections::inYourLanguage)
+    }
 
     /** The settings as the listener set them (Settings shows these: Performance mode doesn't change a switch). */
     val stored: StateFlow<AppSettings> = context.dataStore.data.map { read(it) }.stateIn(scope, SharingStarted.Eagerly, read(raw))

@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-  <string name="pg_theme_1" formatted="false">System adaptive follows the launcher\'s themed icon setting.</string>
+  <string name="pg_theme_1" formatted="false">System Adaptive follows system light and dark mode. Themed icons can override its colors. Some launchers cache icon changes.</string>
   <string name="pg_theme_2" formatted="false">Music Red</string>
   <string name="pg_theme_3" formatted="false">Pink</string>
   <string name="pg_theme_4" formatted="false">Orange</string>

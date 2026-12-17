@@ -120,7 +120,6 @@ fun filledRoute(pattern: String, arg: (String) -> String?): String =
 
 /** Everything a screen needs to move around the app. */
 class Navigator(val nav: NavController, val openPlayer: () -> Unit, private val playMix: (PlaylistItem) -> Unit = {}) {
-    internal var topPicksSnapshot: Pair<String, com.prism.music.data.foryou.TopPicks.Feed>? = null
     internal val artworkLinks = androidx.compose.runtime.mutableStateMapOf<String, CollectionLink>()
     private var tappedArtwork: CollectionOrigin? = null
     internal var routeInterceptor: ((String) -> Boolean)? = null

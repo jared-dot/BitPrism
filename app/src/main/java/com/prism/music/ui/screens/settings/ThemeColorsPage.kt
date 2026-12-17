@@ -263,8 +263,9 @@ fun ThemeColorsPage(bottomPadding: Dp, find: String? = null, showBack: Boolean =
             val context = androidx.compose.ui.platform.LocalContext.current
             var icon by remember { mutableStateOf(com.prism.music.ui.theme.AppIcons.current(context)) }
             val choices = listOf(com.prism.music.ui.theme.AppIcon.CLASSIC, com.prism.music.ui.theme.AppIcon.MIDNIGHT,
-                com.prism.music.ui.theme.AppIcon.SPECTRUM) + if (Build.VERSION.SDK_INT >= 33) listOf(com.prism.music.ui.theme.AppIcon.SOLID) else emptyList()
-            ChoiceRow(tr(R.string.app_icon), choices, icon, { it.label }, info = tr(R.string.pg_theme_1)) {
+                com.prism.music.ui.theme.AppIcon.SPECTRUM, com.prism.music.ui.theme.AppIcon.SOLID)
+            ChoiceRow(tr(R.string.app_icon), choices, icon, { it.label }, info = tr(R.string.pg_theme_1),
+                preview = { Box(Modifier.padding(start = 16.dp, bottom = 8.dp)) { AppIconPicture(icon, 44.dp) } }) {
                 com.prism.music.ui.theme.AppIcons.set(context, it); icon = it
             }
         }

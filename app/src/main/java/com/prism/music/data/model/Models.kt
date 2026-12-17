@@ -51,6 +51,7 @@ data class Song(
     }
 }
 
+@Serializable
 sealed interface BrowseItem {
     val id: String
     val title: String
@@ -62,6 +63,7 @@ sealed interface BrowseItem {
  * A song or video in a list. [plays]: how often it's been played, as a search result says ("189M plays", a video's
  * "120M views"), in any language; null where nothing says (1.8.0: search ranks songs of the same title by it).
  */
+@Serializable
 data class SongItem(val song: Song, val plays: Long? = null) : BrowseItem {
     override val id get() = song.id
     override val title get() = song.title
@@ -69,6 +71,7 @@ data class SongItem(val song: Song, val plays: Long? = null) : BrowseItem {
     override val thumbnail get() = song.thumbnail
 }
 
+@Serializable
 data class AlbumItem(
     override val id: String,
     override val title: String,
@@ -77,6 +80,7 @@ data class AlbumItem(
     val playlistId: String? = null,
 ) : BrowseItem
 
+@Serializable
 data class PlaylistItem(
     override val id: String,
     override val title: String,
@@ -89,6 +93,7 @@ data class PlaylistItem(
     val params: String? = null,
 ) : BrowseItem
 
+@Serializable
 data class ArtistItem(
     override val id: String,
     override val title: String,
@@ -97,6 +102,7 @@ data class ArtistItem(
 ) : BrowseItem
 
 /** A podcast show. [id] is its browse id ("MPSP" + its playlist id); [subtitle] is the host. */
+@Serializable
 data class PodcastItem(
     override val id: String,
     override val title: String,
@@ -133,6 +139,7 @@ data class PodcastPage(
 }
 
 /** Mood / genre navigation tile from YouTube Music's "Moods & genres". */
+@Serializable
 data class MoodItem(
     override val id: String,
     override val title: String,

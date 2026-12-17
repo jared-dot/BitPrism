@@ -145,7 +145,9 @@ internal fun BackupAboutContent(
         confirmButton = { androidx.compose.material3.TextButton(onClick = {
             resetOfficial = false
             c.settings.resetOfficialDefaults()
-            com.prism.music.ui.theme.AppIcons.set(context, com.prism.music.ui.theme.AppIcon.CLASSIC)
+            IconChoices(context).reset()
+            c.homeCache.rotation.clear()
+            com.prism.music.ui.theme.AppIcons.set(context, com.prism.music.ui.theme.AppIcon.SOLID)
         }) { Text(tr(R.string.reset)) } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { resetOfficial = false }) { Text(tr(R.string.cancel)) } },
     )
