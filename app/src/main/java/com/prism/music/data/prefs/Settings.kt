@@ -611,7 +611,7 @@ data class HomePrefs(
 data class LibraryPrefs(
     val view: LibraryView = LibraryView.LIST,
     /** Library tabs shown their own way (1.7.6: "PLAYLISTS", "ALBUMS", "ARTISTS"); the rest as [view]. */
-    val views: Map<String, LibraryView> = emptyMap(),
+    val views: Map<String, LibraryView> = mapOf("ARTISTS" to LibraryView.GRID, "PLAYLISTS" to LibraryView.GRID),
     /** How many covers across Library's grid (1.7.6). */
     val columns: LibraryColumns = LibraryColumns.AUTO,
     /** Song counts, owners and years under Library's playlists, albums and artists (1.7.6). */
@@ -620,7 +620,7 @@ data class LibraryPrefs(
     val categoryOrder: List<String> = emptyList(),
     val hiddenCategories: Set<String> = emptySet(),
     /** Library's tiles that show, in order (the rest are hidden). */
-    val tiles: List<LibraryTile> = LibraryTile.initial,
+    val tiles: List<LibraryTile> = emptyList(),
     /** Library → Playlists shows your playlists above the tiles (Liked songs, Downloads…) instead of below them. */
     val playlistsFirst: Boolean = true,
 )
@@ -1652,9 +1652,9 @@ object HomeSections {
         HomeSectionConfig("local:on_repeat", "On repeat", false, SectionStyle.LIST),
         HomeSectionConfig("local:top_picks", "Top Picks for You", true, SectionStyle.HERO),
         HomeSectionConfig("yt:moods", "Find Your Mood", true, SectionStyle.CAROUSEL),
-        HomeSectionConfig("local:quick_picks", "Quick picks", false, SectionStyle.HERO),
         HomeSectionConfig("local:recent", "Recently played", true, SectionStyle.CAROUSEL),
-        HomeSectionConfig("local:liked", "Liked songs", true, SectionStyle.LIST),
+        HomeSectionConfig("local:quick_picks", "Quick picks", true, SectionStyle.LIST),
+        HomeSectionConfig("local:liked", "Liked songs", false, SectionStyle.LIST),
         HomeSectionConfig("rule:year:$year", "Most played in $year", true, SectionStyle.CAROUSEL),
         HomeSectionConfig("yt:shelf:new releases", "New releases", false, SectionStyle.GRID),
         HomeSectionConfig("local:new_releases", "New from your artists", false, SectionStyle.DIAL),
@@ -1841,7 +1841,7 @@ data class AppSettings(
     val carLyrics: Boolean = true,
     val carLyricsStyle: CarLyricsStyle = CarLyricsStyle.TEXT,
     /** Also on the phone's own media controls (notification, lock screen) when not in the car. */
-    val carLyricsOnPhone: Boolean = true,
+    val carLyricsOnPhone: Boolean = false,
     /**
      * The song's title and artist stay as they are and the lyrics show only on the cover (Karaoke and Line by line):
      * the car's small media card reads as usual, while its full player shows the lyric card big.
@@ -3201,6 +3201,7 @@ class SettingsRepository(
                 val present = stored.asMap().keys.mapTo(HashSet()) { it.name }
                 PrismGlassAppearance.values.forEach { (name, tagged) ->
                     if (name !in modelKeyNames || name in present) return@forEach
+                    if (name == K.libraryViews.name && stored[K.libraryView] != null) return@forEach
                     // Explicit template codes from historical Looks/backups retain their original
                     // unspecified details. Modern template selection materializes the existing details
                     // before changing style. Fresh installs (no explicit template) get our defaults.
@@ -3545,7 +3546,7 @@ class SettingsRepository(
                 ),
                 library = LibraryPrefs(
                     view = p.enum(K.libraryView, d.library.view),
-                    views = p[K.libraryViews]?.let(::parseLibraryViews) ?: d.library.views,
+                    views = p[K.libraryViews]?.let(::parseLibraryViews) ?: if (p[K.libraryView] != null) emptyMap() else d.library.views,
                     columns = p.enum(K.libraryColumns, d.library.columns),
                     subtitles = p[K.librarySubtitles] ?: d.library.subtitles,
                     startTab = p[K.libraryStartTab] ?: d.library.startTab,
@@ -4328,7 +4329,7 @@ class SettingsRepository(
     }
     /** One Library tab's view ("PLAYLISTS", "ALBUMS", "ARTISTS"). */
     fun setLibraryTabView(tab: String, v: LibraryView) = edit {
-        val views = (it[K.libraryViews]?.let(::parseLibraryViews) ?: emptyMap()) + (tab to v)
+        val views = (it[K.libraryViews]?.let(::parseLibraryViews) ?: if (it[K.libraryView] != null) emptyMap() else LibraryPrefs().views) + (tab to v)
         it[K.libraryViews] = views.entries.joinToString("|") { (t, view) -> "$t=${view.name}" }
     }
     fun setLibraryColumns(v: LibraryColumns) = edit { it[K.libraryColumns] = v.name }

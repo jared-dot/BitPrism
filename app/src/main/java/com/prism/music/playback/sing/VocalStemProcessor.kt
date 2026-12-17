@@ -122,6 +122,7 @@ class VocalStemProcessor(
 
     @Volatile private var alignerParked = false
     private val aligner = Thread({ alignLoop() }, "PrismSingAlign").apply { isDaemon = true; start() }
+    fun release() { aligner.interrupt() }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         val enc = inputAudioFormat.encoding
@@ -188,6 +189,8 @@ class VocalStemProcessor(
     }
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        val previousSong = songId
+        val previousPosition = position
         newTimeline = null
         val tl = streamMetadata.timeline
         val uid = streamMetadata.periodUid
@@ -196,10 +199,16 @@ class VocalStemProcessor(
         position = if (streamMetadata.positionOffsetUs == C.TIME_UNSET) 0 else streamMetadata.positionOffsetUs * rate / 1_000_000
         identify()
         if (songId != oomForSong) oomForSong = null
-        fade = 0f
-        if (!sing.onNow) releaseSingBuffers()
-        synchronized(ringLock) { ringFilled = 0 }
-        recheck = true
+        // Sonic drains and flushes even on a pitch-only change. Keep the aligned
+        // stem and fade across contiguous PCM (allow timestamp rounding by one frame).
+        if (!sing.onNow || songId == null || previousSong != songId ||
+            kotlin.math.abs(previousPosition - position) > 1L) {
+            fade = 0f
+            neuralReady = false
+            if (!sing.onNow) releaseSingBuffers()
+            synchronized(ringLock) { ringFilled = 0 }
+            recheck = true
+        } else position = previousPosition
         Log.d(TAG, "flush: song=$songId at ${position * 1000 / rate} ms (period ${periodFrames * 1000 / rate.coerceAtLeast(1)} ms)")
     }
 

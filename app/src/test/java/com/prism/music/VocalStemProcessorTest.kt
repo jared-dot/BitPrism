@@ -21,6 +21,43 @@ import kotlin.random.Random
  * separated vocals are a little out (as two decodes of a file can be): here they're 37 samples late.
  */
 class VocalStemProcessorTest {
+    @Test fun repeatedKeyChangesDrainRealSonicWithAndWithoutSing() {
+        val root = kotlin.io.path.createTempDirectory("pitch").toFile()
+        var enabled = false
+        val stem = VocalStemProcessor(object : VocalStemProcessor.Source {
+            override val onNow get() = enabled
+            override val levelNow = .5f
+            override val store = StemStore(root)
+        })
+        val sonic = androidx.media3.common.audio.SonicAudioProcessor()
+        val format = AudioProcessor.AudioFormat(rate, 2, C.ENCODING_PCM_16BIT)
+        try {
+            stem.configure(format)
+            repeat(48) { i ->
+                enabled = i in 12..35
+                val meta = AudioProcessor.StreamMetadata.Builder().setTimeline(OneSong("song1", 10_000_000L))
+                    .setPeriodUid("song1").setPositionOffsetUs(i * 100_000L).build()
+                stem.flush(meta)
+                sonic.setPitch(com.prism.music.playback.combinedPitch(if (i == 47) 0 else if (i%2==0) -12 else 12, enabled, if (i%2==0) -6 else 6))
+                sonic.configure(format)
+                sonic.flush(meta)
+                val pcm = ByteBuffer.allocateDirect(4800 * 4).order(ByteOrder.nativeOrder())
+                repeat(4800) { n ->
+                    val sample = (12000 * kotlin.math.sin(n * .06)).toInt().toShort()
+                    pcm.putShort(sample).putShort(sample)
+                }
+                pcm.flip()
+                stem.queueInput(pcm)
+                val processed = stem.output
+                if (sonic.isActive) {
+                    sonic.queueInput(processed)
+                    sonic.queueEndOfStream()
+                }
+                val result = if (sonic.isActive) sonic.output else processed
+                assertTrue("silent output at change $i", result.remaining() > 1000 && (0 until result.limit()).any { result.get(it).toInt() != 0 })
+            }
+        } finally { sonic.reset(); stem.reset(); stem.release(); root.deleteRecursively() }
+    }
     private val rate = 48_000
 
     private class OneSong(private val id: String, private val durationUs: Long) : Timeline() {

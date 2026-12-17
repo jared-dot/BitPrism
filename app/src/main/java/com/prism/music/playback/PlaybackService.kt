@@ -438,10 +438,12 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         scope.launch { c.library.likedIds.collect { updateButtons() } }
         // Sing: getting the playing and next songs ready, and the key moved for the singer.
         scope.launch {
+            var wasOn = false
             kotlinx.coroutines.flow.combine(c.sing.on, c.sing.semitones) { on, st -> on to st }.collect { (on, _) ->
                 val pitch = applyPitch()
                 AudioDiagnostics.log("sing", "key ${c.sing.semitones.value} (pitch %.3f), Sing ${if (on) "on" else "off"}".format(pitch))
-                if (on) singAhead()
+                if (on && !wasOn) singAhead()
+                wasOn = on
             }
         }
         // "Get songs ready while Sing is off" switched on: start with the playing song.
@@ -888,6 +890,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         c.eqRefused.value = false
         session.release()
         player.release()
+        vocals.release()
         scope.cancel()
         super.onDestroy()
     }
@@ -1041,13 +1044,15 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private var musicSpeed = 1f
     private var musicPitch = 0
     private val rateGate = PlaybackRateGate()
+    private val rateFlight = RateFlight()
+    private val rateHandler by lazy { android.os.Handler(player.playbackLooper) }
     private var rateOutput: RateOutput? = null
     private var rateJob: Job? = null
 
     internal fun adjustmentTransitionBusy() = mixing()
 
     internal fun applySongAdjustment(value: SongAdjustment, apply: Boolean = true) {
-        musicSpeed = value.speed
+        musicSpeed = value.speed.takeIf { it.isFinite() }?.coerceIn(.5f, 2f) ?: 1f
         musicPitch = value.pitch
         if (apply) scheduleRate()
     }
@@ -1072,7 +1077,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     private fun pitchNow(): Float {
         val song = player.currentMediaItem?.toSong() ?: return 1f
         if (song.isEpisode || song.isLive || c.cast.casting) return 1f
-        return singPitch() * Math.pow(2.0, musicPitch / 12.0).toFloat()
+        return combinedPitch(musicPitch, c.sing.onNow, c.sing.semitones.value)
     }
 
     private fun applyPitch(): Float {
@@ -1082,7 +1087,7 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
     }
 
     private fun applyRequestedRate() {
-        if (!::player.isInitialized || mixing()) return
+        if (!::player.isInitialized || mixing() || rateFlight.defer()) return
         val song = player.currentMediaItem?.toSong() ?: return
         val request = when {
             c.cast.casting || song.isLive -> RatePair.NORMAL
@@ -1095,7 +1100,17 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         val current = player.playbackParameters.let { RatePair(it.speed, it.pitch) }
         if (!rateGate.take(wanted, current, output, request)) return
         AudioDiagnostics.log("speed", "apply speed=${wanted.speed}, pitch=${wanted.pitch}, outputSupported=$supported")
-        player.playbackParameters = PlaybackParameters(wanted.speed, wanted.pitch)
+        try {
+            rateFlight.begin()
+            player.playbackParameters = PlaybackParameters(wanted.speed, wanted.pitch)
+        } catch (e: IllegalArgumentException) {
+            AudioDiagnostics.log("speed", "output declined parameters: ${e.message}")
+            if (current != RatePair.NORMAL) player.playbackParameters = PlaybackParameters.DEFAULT
+        } finally {
+            // ExoPlayer publishes optimistic callbacks before its playback thread has
+            // consumed the command. Serialize against that looper, not those callbacks.
+            if (!rateHandler.post { scope.launch { if (rateFlight.finish()) applyRequestedRate() } }) rateFlight.finish()
+        }
     }
 
     /**
@@ -2814,8 +2829,6 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
         resequenceJob = scope.launch { delay(RESEQUENCE_GAP_MS); resequence() }
     }
 
-    /** The pitch music plays at: Sing's key while Sing is on (−6…+6 semitones), else the song's own. */
-    private fun singPitch(): Float = if (c.sing.onNow) Math.pow(2.0, c.sing.semitones.value / 12.0).toFloat() else 1f
 
     /** A Wear OS watch's companion app (Pixel Watch, Wear OS) is on the phone ([updateButtons]). */
     private val watchPaired by lazy {

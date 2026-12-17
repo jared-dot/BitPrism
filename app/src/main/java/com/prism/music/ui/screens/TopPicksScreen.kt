@@ -1,5 +1,8 @@
 package com.prism.music.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -295,16 +298,26 @@ internal fun rememberPickOpen(open: (BrowseItem) -> Unit): (BrowseItem) -> Unit 
 }
 
 @Composable
-internal fun TopPicksShelf(feed: TopPicks.Feed?, title: String, style: SectionStyle, onMore: (TopPicks.Feed) -> Unit, open: (BrowseItem) -> Unit) {
+internal fun TopPicksShelf(feed: TopPicks.Feed?, title: String, style: SectionStyle, annual: AnnualPick?, onMore: (TopPicks.Feed) -> Unit, open: (BrowseItem) -> Unit) {
     val actualTitle = if (feed?.personalized == false) tr(R.string.bp_discover_music) else title
     SectionHeader(actualTitle, onMore = feed?.takeIf { it.items.isNotEmpty() }?.let { { onMore(it) } })
-    if (feed == null) { LoadingState(); return }
-    if (feed.items.isEmpty()) { EmptyState(PrismIcons.Album, tr(R.string.nothing_here_yet), tr(R.string.bp_top_picks_empty)); return }
-    val items = feed.items.take(12)
+    val items = feed?.items.orEmpty().take(12)
+    if (style != SectionStyle.HERO && annual != null) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) { AnnualPortrait(annual, pickWidth(maxWidth)) }
+    }
+    if (items.isEmpty() && feed != null && annual == null) {
+        EmptyState(PrismIcons.Album, tr(R.string.nothing_here_yet), tr(R.string.bp_top_picks_empty))
+        return
+    }
     if (style == SectionStyle.HERO) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val width = (maxWidth * .60f).coerceAtMost(280.dp)
+            val width = pickWidth(maxWidth)
             val list = rememberLazyListState()
+            // Keep a newly loaded annual entry visible when the row was resting at its start.
+            LaunchedEffect(annual?.year) {
+                if (annual != null && list.firstVisibleItemIndex <= 1 && list.firstVisibleItemScrollOffset == 0 &&
+                    !list.isScrollInProgress) list.scrollToItem(0)
+            }
             val selected by remember(list, items) { derivedStateOf {
                 if (list.isScrollInProgress) null else list.layoutInfo.visibleItemsInfo.maxByOrNull { info ->
                     (minOf(info.offset + info.size, list.layoutInfo.viewportEndOffset) - maxOf(info.offset, list.layoutInfo.viewportStartOffset)).coerceAtLeast(0)
@@ -313,12 +326,14 @@ internal fun TopPicksShelf(feed: TopPicks.Feed?, title: String, style: SectionSt
             var active by remember { mutableStateOf<String?>(null) }
             LaunchedEffect(selected) { active = null; if (selected != null) { delay(400); active = selected } }
             LazyRow(state = list, contentPadding = PaddingValues(horizontal = ReferencePageLayout.GUTTER.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (annual != null) item("annual:${annual.year}") { AnnualPortrait(annual, width) }
+                if (feed == null) item("loading") { Box(Modifier.pickFrame(width).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) { LoadingState() } }
                 items(items, key = ::topPickKey) { item ->
-                    TopPickPortrait(item, width, topPickKey(item) in feed.releases, active == topPickKey(item)) { open(item) }
+                    TopPickPortrait(item, width, feed?.releases?.contains(topPickKey(item)) == true, active == topPickKey(item)) { open(item) }
                 }
             }
         }
-    } else StyledItems(style, items, open)
+    } else if (feed == null) LoadingState() else StyledItems(style, items, open)
 }
 
 @Composable
@@ -348,18 +363,19 @@ private fun TopPickPortrait(item: BrowseItem, width: Dp, release: Boolean, selec
     val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val hidden = LocalHiddenByPlayer.current
     val prefs = settings.behavior.canvas
-    val active = selected && !hidden() && !settings.reduceMotion && lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+    var inView by remember(item.id) { mutableStateOf(false) }
+    val active = selected && inView && !hidden() && !settings.reduceMotion && lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
     val motion = active && online && prefs.enabled && prefs.covers && (!metered || (!settings.dataSaver && prefs.onCellular)) &&
         !settings.performancePauses(com.prism.music.data.prefs.PerformancePart.CANVAS)
     val url = c.covers.art(item)
     val palette = rememberArtPalette(url)
-    val clip by produceState<CanvasArtwork?>(null, item.id, motion) {
+    val clip by produceState<CanvasArtwork?>(null, item.id, motion, url) {
         value = null
         if (!motion) return@produceState
         value = try { withTimeoutOrNull(7000) {
             when (item) {
                 is SongItem -> c.canvas.prismCoverFor(item.song)
-                is AlbumItem -> c.ytm.album(item.id).songs.firstOrNull()?.let { c.canvas.prismCoverFor(it) }
+                is AlbumItem -> if (c.covers.albumArt(item.id, null) == null) c.canvas.artistArtwork.album(c.ytm.album(item.id))?.let { CanvasArtwork(it, title = item.title) } else null
                 is ArtistItem -> c.canvas.artistArtwork.find(c.ytm.artist(item.id))?.video?.let { CanvasArtwork(it, title = item.title) }
                 else -> null
             }
@@ -377,23 +393,71 @@ private fun TopPickPortrait(item: BrowseItem, width: Dp, release: Boolean, selec
     val menu = rememberPlayMenu { anchor.row }
     val target = item.playable()
     val base = palette?.dominant ?: Color(0xFF30343E)
-    Box(Modifier.width(width).aspectRatio(.75f).captureMenuBounds { anchor.row = it }.clip(shape).background(base)
+    Box(Modifier.pickFrame(width).onGloballyPositioned {
+        inView = it.boundsInWindow().height > it.size.height * .12f
+    }.captureMenuBounds { anchor.row = it }.clip(shape).background(base)
         .combinedClickable(onClick = origin.open, onLongClick = target?.let { { menu(it) } })) {
         Artwork(url, Modifier.matchParentSize().blur(24.dp), shape, size = 226)
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(androidx.compose.ui.graphics.RectangleShape).graphicsLayer {
             if (station) {
                 val wave = kotlin.math.sin(phase.value * 2f * kotlin.math.PI.toFloat())
                 scaleX = 1.04f + .04f * wave; scaleY = scaleX; rotationZ = wave * 2f
             }
         }) {
             Artwork(url, Modifier.matchParentSize().collectionArtworkMotion(sourceToken = origin.token), RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp), size = 544)
-            if (motion) clip?.let { CanvasPlayer(it, saved = false, isPlaying = true, modifier = Modifier.matchParentSize(), bottomFade = .18f) }
+            if (motion && (item !is AlbumItem || c.covers.albumArt(item.id, null) == null)) clip?.let { CanvasPlayer(it, saved = false, isPlaying = true, modifier = Modifier.matchParentSize(), bottomFade = .18f) }
         }
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, base.copy(alpha = .90f), Color.Black.copy(alpha = .92f)))))
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
             Text(tr(when { release -> R.string.new_release; station -> R.string.bp_artist_station; else -> R.string.picked_for_you }), color = Color.White.copy(alpha = .85f), fontSize = 13.sp, maxLines = 1)
-            Text(item.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(item.title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(shownKinds(item.subtitle), color = Color.White.copy(alpha = .8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+internal fun AlbumMotionLayer(page: CollectionPage, modifier: Modifier) {
+    val c = LocalContainer.current
+    val settings = LocalAppSettings.current
+    val online by c.network.online.collectAsState()
+    val metered by c.network.metered.collectAsState()
+    val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val prefs = settings.behavior.canvas
+    if (!online || !prefs.enabled || !prefs.covers || settings.reduceMotion ||
+        settings.performancePauses(com.prism.music.data.prefs.PerformancePart.CANVAS) ||
+        (metered && (settings.dataSaver || !prefs.onCellular)) || LocalHiddenByPlayer.current() ||
+        !lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) || c.covers.albumArt(page.id, null) != null) return
+    var visible by remember { mutableStateOf(false) }
+    Box(modifier.onGloballyPositioned { visible = it.boundsInWindow().height > it.size.height * .12f }) {
+        if (visible) key(page.id, page.songs) {
+            val video by produceState<String?>(null) {
+                delay(350)
+                value = c.canvas.artistArtwork.album(page)
+            }
+            video?.let { CanvasPlayer(CanvasArtwork(it, title = page.title), saved = false,
+                isPlaying = true, modifier = Modifier.matchParentSize(), bottomFade = .18f) }
+        }
+    }
+}
+
+internal fun pickWidth(viewport: Dp) = (viewport * .60f).coerceAtMost(280.dp)
+internal fun Modifier.pickFrame(width: Dp) = size(width, width / .75f).clip(RoundedCornerShape(12.dp))
+
+@Composable
+private fun AnnualPortrait(pick: AnnualPick, width: Dp) {
+    val base = rememberArtPalette(pick.cover)?.dominant ?: Color(0xFF30343E)
+    Box(Modifier.pickFrame(width).background(base).clickable(onClick = pick.open)) {
+        Artwork(pick.cover, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(12.dp), size = 544)
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, base.copy(alpha = .90f), Color.Black.copy(alpha = .92f)))))
+        Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+            Text(tr(R.string.your_year_in_music), color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tr(R.string.rewind, pick.year), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(pick.time, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        androidx.compose.material3.IconButton(pick.hide, Modifier.align(Alignment.TopEnd)) {
+            androidx.compose.material3.Icon(PrismIcons.Close, tr(R.string.hide), tint = Color.White,
+                modifier = Modifier.background(Color.Black.copy(alpha = .55f), androidx.compose.foundation.shape.CircleShape))
         }
     }
 }

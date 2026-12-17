@@ -28,6 +28,7 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
+@kotlinx.serialization.Serializable
 internal data class PublishedApk(val tag: String, val notes: String, val date: String, val name: String, val url: String,
     val bytes: Long, val digest: String?, val versionCode: Long? = null, val packageId: String? = null, val certificates: Set<String> = emptySet())
 
@@ -36,7 +37,7 @@ internal class ReleaseUpdate(private val context: Context) {
     val prefs = context.getSharedPreferences("release_updates", Context.MODE_PRIVATE)
     private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).callTimeout(3, TimeUnit.MINUTES).build()
     private val dir get() = File(context.cacheDir,"share/updates")
-    private val apk get() = File(dir,"BitPrism-update.apk")
+    val apk get() = File(dir,"BitPrism-update.apk")
     private fun digest(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString(""){"%02x".format(it)}
     @Suppress("DEPRECATION") private fun infoFlags() = if(Build.VERSION.SDK_INT>=28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
     @Suppress("DEPRECATION") private fun code(info: PackageInfo) = if(Build.VERSION.SDK_INT>=28)info.longVersionCode else info.versionCode.toLong()
@@ -54,7 +55,14 @@ internal class ReleaseUpdate(private val context: Context) {
             check(ReleasePolicy.trusted(u.host,u.isHttps) && u.username.isEmpty() && u.password.isEmpty() && u.port==443)
             val r=http.newCall(Request.Builder().url(u).header("Accept","application/vnd.github+json").build()).execute()
             if(r.code in 300..399){val location=r.header("Location"); r.close();next=location?.let{u.resolve(it)?.toString()}?:throw IOException("Missing redirect")}
-            else if(r.isSuccessful)return r else { val status=r.code;r.close();throw IOException("GitHub HTTP $status") }
+            else if(r.isSuccessful)return r else { val status=r.code
+                if (status == 429 || status == 403) {
+                    val now = System.currentTimeMillis()
+                    val until = r.header("Retry-After")?.toLongOrNull()?.let { now + it * 1000 }
+                        ?: r.header("X-RateLimit-Reset")?.toLongOrNull()?.times(1000) ?: (now + 3600000)
+                    prefs.edit().putLong("limited", maxOf(now + 60000, until)).apply()
+                }
+                r.close();throw IOException("GitHub HTTP $status") }
         }
         throw IOException("Too many redirects")
     }
@@ -71,38 +79,56 @@ internal class ReleaseUpdate(private val context: Context) {
             val rows=(0 until assets.length()).mapNotNull{assets.optJSONObject(it)}
             val metadataAsset = rows.firstOrNull { it.optString("name") == "bitprism-release.json" }
             val metadata = metadataAsset?.let { a ->
-                try{JSONObject(readBounded(get(a.getString("browser_download_url")),65536))}catch(e:CancellationException){throw e}catch(_:Exception){null}
+                try{JSONObject(readBounded(get(a.getString("browser_download_url")),65536))}catch(e:CancellationException){throw e}catch(_:org.json.JSONException){null}
             }
-            if (metadataAsset != null && metadata == null) continue
-            val candidate=rows.firstOrNull{a->ReleasePolicy.apkName(a.optString("name")) && a.optLong("size") in 1..350_000_000L && (metadata==null || metadata.optString("asset")==a.optString("name"))}?:continue
+            if (metadata == null || metadata.isNull("sha256")) continue
+            val candidate=rows.firstOrNull{a->ReleasePolicy.apkName(a.optString("name")) && a.optLong("size") in 1..350_000_000L && metadata.optString("asset")==a.optString("name")}?:continue
             val tag = release.optString("tag_name")
             val rawDigest = if (candidate.isNull("digest")) null else candidate.optString("digest")
-            val rawMetadataDigest = metadata?.optString("sha256")
+            val rawMetadataDigest = metadata.optString("sha256")
             if (!ReleasePolicy.validDigests(rawDigest, rawMetadataDigest)) continue
             val digest = ReleasePolicy.sha256(rawMetadataDigest ?: rawDigest)
-            val certArray=metadata?.optJSONArray("signingSha256")
+            val certArray=metadata.optJSONArray("signingSha256")
             val certs=if(certArray==null)emptySet() else (0 until certArray.length()).mapNotNull{ReleasePolicy.sha256(certArray.optString(it))}.toSet()
-            val found=PublishedApk(tag,release.optString("body").take(8000),release.optString("published_at"),candidate.optString("name"),candidate.optString("browser_download_url"),candidate.optLong("size"),digest,metadata?.optLong("versionCode",-1)?.takeIf{it>0},metadata?.optString("packageId"),certs)
-            if (metadata != null && (certArray == null || certs.size != certArray.length() || !matchesMetadata(found))) continue
+            val found=PublishedApk(tag,release.optString("body").take(8000),release.optString("published_at"),candidate.optString("name"),candidate.optString("browser_download_url"),candidate.optLong("size"),digest,metadata.optLong("versionCode",-1)?.takeIf{it>0},metadata.optString("packageId"),certs)
+            if (certArray == null || certs.size != certArray.length() || !matchesMetadata(found)) continue
             if(best==null || found.versionCode!=null && found.versionCode>(best.versionCode?:0))best=found
         }
-        prefs.edit().putLong("checked",System.currentTimeMillis()).apply();best
+        best
     }
     suspend fun download(release:PublishedApk, progress:(Float)->Unit):File=withContext(Dispatchers.IO){
         dir.mkdirs();check(dir.usableSpace>release.bytes+32_000_000);val partial=File.createTempFile("update-",".part.apk",dir)
         try{
             val hash=MessageDigest.getInstance("SHA-256");var size=0L
             get(release.url).use{r->r.body.byteStream().use{input->partial.outputStream().use{out->val bytes=ByteArray(65536);while(true){ensureActive();val n=input.read(bytes);if(n<0)break;size+=n;check(size<=release.bytes);hash.update(bytes,0,n);out.write(bytes,0,n);progress(size.toFloat()/release.bytes)}}}}
-            check(size==release.bytes);val actual=hash.digest().joinToString(""){"%02x".format(it)};check(release.digest==null||actual==release.digest)
-            check(verifyArchive(partial));if(apk.exists())check(apk.delete());check(partial.renameTo(apk));apk
+            ensureActive();check(size==release.bytes);val actual=hash.digest().joinToString(""){"%02x".format(it)};check(release.digest==null||actual==release.digest)
+            progress(1f);check(verifyArchive(partial,release.versionCode));if(apk.exists())check(apk.delete());check(partial.renameTo(apk));apk
         }finally{partial.delete()}
     }
-    @Suppress("DEPRECATION") fun verifyArchive(file:File):Boolean=runCatching{
+    @Suppress("DEPRECATION") fun verifyArchive(file:File, expected:Long? = null):Boolean=runCatching{
         val archive=context.packageManager.getPackageArchiveInfo(file.absolutePath,infoFlags())?:return@runCatching false
+        if(expected != null && code(archive) != expected) return@runCatching false
         val current=installed();ReleasePolicy.compatible(current.packageName,archive.packageName,code(current),code(archive),certs(current),certs(archive))
     }.getOrDefault(false)
-    fun install(file:File):Boolean{
-        check(file.canonicalFile==apk.canonicalFile && verifyArchive(file))
+    fun validFile(release: PublishedApk): Boolean {
+        if (!matchesMetadata(release) || !apk.isFile || apk.length() != release.bytes) return false
+        val hash = MessageDigest.getInstance("SHA-256")
+        apk.inputStream().use { input ->
+            val buffer = ByteArray(65536)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                hash.update(buffer, 0, read)
+            }
+        }
+        return hash.digest().joinToString("") { "%02x".format(it) } == release.digest &&
+            verifyArchive(apk, release.versionCode)
+    }
+    fun cleanPartial() { dir.listFiles()?.filter { it.name.endsWith(".part.apk") }?.forEach { it.delete() } }
+
+    fun install(release: PublishedApk):Boolean{
+        check(validFile(release))
+        val file = apk
         if(!context.packageManager.canRequestPackageInstalls()){
             context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return false
         }
@@ -112,25 +138,31 @@ internal class ReleaseUpdate(private val context: Context) {
     fun schedule(enabled:Boolean){
         prefs.edit().putBoolean("auto",enabled).apply()
         val manager=WorkManager.getInstance(context)
-        if(!enabled){manager.cancelUniqueWork("bitprism-release-check");return}
+        if (!enabled) {
+            manager.cancelUniqueWork("bitprism-release-check")
+            context.getSystemService(NotificationManager::class.java).cancel(813)
+            return
+        }
         val request=PeriodicWorkRequestBuilder<ReleaseCheckWorker>(24,TimeUnit.HOURS).setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).setRequiresBatteryNotLow(true).build()).setBackoffCriteria(BackoffPolicy.EXPONENTIAL,1,TimeUnit.HOURS).build()
-        manager.enqueueUniquePeriodicWork("bitprism-release-check",ExistingPeriodicWorkPolicy.UPDATE,request)
+        manager.enqueueUniquePeriodicWork("bitprism-release-check",ExistingPeriodicWorkPolicy.KEEP,request)
     }
 }
 
 class ReleaseCheckWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params){
     override suspend fun doWork():Result {
-        val u=ReleaseUpdate(applicationContext)
-        if(!u.prefs.getBoolean("auto",false))return Result.success()
+        val coordinator = UpdateCoordinator.get(applicationContext)
+        val u=coordinator.api
+        if(!u.prefs.getBoolean("auto",true))return Result.success()
         return try {
-            val release=u.checkForUpdate()?:return Result.success();val code=release.versionCode?:return Result.success()
+            val release=coordinator.check(false)?:return Result.success();val code=release.versionCode?:return Result.success()
             // Never notify solely from an untrusted tag or unverified release name.
-            if(!u.matchesMetadata(release)||code<=u.prefs.getLong("notified",0))return Result.success()
+            if(!coordinator.due(release)||!u.matchesMetadata(release)||code<=u.prefs.getLong("notified",0))return Result.success()
             if(Build.VERSION.SDK_INT>=33 && applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return Result.success()
             val nm=applicationContext.getSystemService(NotificationManager::class.java)
             if(!nm.areNotificationsEnabled())return Result.success()
             nm.createNotificationChannel(NotificationChannel("bitprism-updates",tr(R.string.bp_updates),NotificationManager.IMPORTANCE_DEFAULT))
             val launch=applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName)?:return Result.success()
+            launch.putExtra("showUpdate",true)
             val pending=PendingIntent.getActivity(applicationContext,813,launch,PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             nm.notify(813,NotificationCompat.Builder(applicationContext,"bitprism-updates").setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle(tr(R.string.bp_update_available)).setContentText(release.tag).setContentIntent(pending).setAutoCancel(true).build())
             u.prefs.edit().putLong("notified",code).apply();Result.success()

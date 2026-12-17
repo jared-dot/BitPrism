@@ -946,7 +946,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                     HeaderDetails(shown, centred = true, privacy = privacy, saved = null, onSaved = {})
                 } else {
                     if (hero) Unit
-                    else Header(type, shown, art, coverKey) { coverSheet = true }
+                    else Header(type, shown, art, coverKey, !live.offline) { coverSheet = true }
                     HeaderDetails(
                         shown, centred = true, privacy = privacy,
                         saved = null,
@@ -1004,6 +1004,7 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                         val controlHaze = dev.chrisbanes.haze.rememberHazeState()
                         Box(Modifier.fillMaxWidth().testTag("collectionHero")) {
                             CollectionArtwork(albumTransition, art, heroHeight, collectionBackground, Modifier.matchParentSize().then(if (sampleHeader) Modifier.hazeSource(controlHaze).background(collectionBackground) else Modifier), scrollProgress = scrollProgress)
+                            if (!live.offline && type == CollectionType.ALBUM) AlbumMotionLayer(page, Modifier.fillMaxWidth().height(heroHeight).collectionArtworkMotion(destination = true))
                             if (art == null) Box(Modifier.matchParentSize()) {
                                 Icon(PrismIcons.Album, null, Modifier.align(Alignment.TopCenter).padding(top = statusTop + 72.dp).size(64.dp), tint = MaterialTheme.colorScheme.primary.copy(alpha = .40f))
                             }
@@ -1020,8 +1021,11 @@ internal fun CollectionContent(type: CollectionType, live: LiveCollection, initi
                         val headerInset = tabletChrome?.contentInset ?: 24.dp
                         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top = maxOf(64.dp, tabletChrome?.topRoom ?: 0.dp), start = headerInset, end = headerInset, bottom = 12.dp),
                             verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Box(Modifier.size(coverSize).clip(LocalUi.current.shape(16.dp))) {
                             Artwork(art, Modifier.size(coverSize).collectionArtworkMotion(destination = true).clickable(enabled = coverKey != null) { coverSheet = true },
                                 LocalUi.current.shape(16.dp), size = 900, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                                if (!live.offline && type == CollectionType.ALBUM) AlbumMotionLayer(page, Modifier.matchParentSize())
+                            }
                             Column(Modifier.weight(1f)) {
                                 Text(shown.title, Modifier.fillMaxWidth().collectionForegroundMotion().padding(horizontal = 20.dp), style = MaterialTheme.typography.headlineMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 HeaderDetails(shown, centred = false, privacy = privacy, saved = null, onSaved = if (localAlbum) toggleSavedHere else toggleSaved)
@@ -1538,7 +1542,7 @@ private fun CollectionTopBar(
 
 /** Centred cover, title and details, Apple Music style; the frosted backdrop behind is the cover itself. */
 @Composable
-private fun Header(type: CollectionType, page: CollectionPage, art: String?, coverKey: String?, onEditCover: () -> Unit) {
+private fun Header(type: CollectionType, page: CollectionPage, art: String?, coverKey: String?, motionAllowed: Boolean, onEditCover: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val reference = com.prism.music.ui.components.LocalReferenceCollection.current
     val cover = if (reference) RoundedCornerShape(12.dp) else LocalUi.current.shape(16.dp)
@@ -1551,6 +1555,7 @@ private fun Header(type: CollectionType, page: CollectionPage, art: String?, cov
         Box(Modifier.clip(cover).clickable(enabled = coverKey != null, onClickLabel = tr(R.string.change_picture), onClick = onEditCover)) {
             if (art != null) {
                 Artwork(art, Modifier.size(sleeve).collectionArtworkMotion(destination = true), cover, size = 900, contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                if (motionAllowed && type == CollectionType.ALBUM) AlbumMotionLayer(page, Modifier.matchParentSize().collectionArtworkMotion(destination = true))
             } else {
                 Box(
                     Modifier.size(sleeve)

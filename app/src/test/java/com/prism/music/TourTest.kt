@@ -168,20 +168,16 @@ class TourTest {
     private val context get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
     private fun freshInstall() = context.getSharedPreferences("tour", android.content.Context.MODE_PRIVATE).edit().clear().commit()
 
-    /**
-     * 1.8.8 (plan-tour.md §3 B, §5): a new install is given First steps (five steps), not the history: no pager of every
-     * release's pages, then or at a later start; at this version nothing else is pending.
-     */
     @Test
-    fun aNewInstallGetsFirstStepsAndNotTheHistory() {
+    fun aNewInstallAndLegacyPendingTourStayManual() {
         freshInstall()
         com.prism.music.ui.tour.FirstSteps.load(context, returning = false)
-        assertTrue(com.prism.music.ui.tour.FirstSteps.pending)
+        assertTrue(!com.prism.music.ui.tour.FirstSteps.pending)
         assertEquals(5, com.prism.music.ui.tour.FirstSteps.steps {}.size)
         assertNull("no history pager for a new install", com.prism.music.ui.tour.pendingTour(context, returning = false))
-        // Prism closed before First steps came up: the next start (set up by then) still gives First steps, no pager.
+        context.getSharedPreferences("tour", 0).edit().putInt("first_steps", 1).commit()
         com.prism.music.ui.tour.FirstSteps.load(context, returning = true)
-        assertTrue(com.prism.music.ui.tour.FirstSteps.pending)
+        assertTrue(!com.prism.music.ui.tour.FirstSteps.pending)
         assertNull(com.prism.music.ui.tour.pendingTour(context, returning = true))
         // Done (finished or skipped): never again, and still no history.
         com.prism.music.ui.tour.FirstSteps.markDone(context)

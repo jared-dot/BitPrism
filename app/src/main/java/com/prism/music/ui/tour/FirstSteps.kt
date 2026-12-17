@@ -80,18 +80,13 @@ object FirstSteps {
     /** The First steps tour running, if it is. */
     private var current: CoachRun? = null
 
-    /**
-     * At each start of the activity. [returning]: Prism was set up before this run started. A new install (not
-     * returning, never shown the old tour) is marked due once, and the What's new pager marked seen at this version: a
-     * new install never gets the history, only later releases' What's new (D9).
-     */
+    /** Retire incomplete automatic tours. Manual Help launches never depend on this marker. */
     fun load(context: Context, returning: Boolean) {
         val p = prefs(context)
         if (!p.contains(PREF) && !returning && Tour.seenVersion(context) == 0) {
-            p.edit().putInt(PREF, DUE).apply()
             Tour.markSeen(context)
         }
-        pending = p.getInt(PREF, 0) == DUE
+        if (p.getInt(PREF, 0) != DONE) markDone(context) else pending = false
     }
 
     /** Finished or skipped: never again. */

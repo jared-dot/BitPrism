@@ -22,3 +22,9 @@ com.prism.music.connect.RemoteServerTest
 com.prism.music.PlayPauseGeometryTest
 com.prism.music.FactoryMobileTest
 com.prism.music.PickRotationTest
+com.prism.music.MobileIntegrationTest
+com.prism.music.playback.PlaybackRateGateTest
+com.prism.music.playback.SpeedOutputTest
+com.prism.music.VocalStemProcessorTest
+com.prism.music.data.canvas.ArtistArtworkParserTest
+com.prism.music.TourTest

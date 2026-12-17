@@ -267,9 +267,12 @@ jobs:
           if [[ "$SIGNING_MODE" == test ]]; then
             filename="Prism-Glass-v${PRISM_VERSION}-test.apk"
           else
-            filename="Prism-Glass-v${PRISM_VERSION}.apk"
+            filename="BitPrism-v${PRISM_VERSION}.apk"
           fi
           cp "${apks[0]}" "$RUNNER_TEMP/prism-glass-apk/$filename"
+          if [[ "$SIGNING_MODE" == release ]]; then
+            python3 .github/ci/release_metadata.py "$RUNNER_TEMP/prism-glass-apk/$filename" "$expected"
+          fi
 
       - name: Clean signing files
         if: always() && env.SIGNING_MODE == 'release' && env.SOURCE_DIR != ''
@@ -291,6 +294,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Prism-Glass-v${{ env.PRISM_VERSION }}-${{ env.SIGNING_MODE }}-APK-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/prism-glass-apk/*.apk
+          path: ${{ runner.temp }}/prism-glass-apk/
           if-no-files-found: error
           retention-days: 30

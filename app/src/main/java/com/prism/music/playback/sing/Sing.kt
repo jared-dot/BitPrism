@@ -316,6 +316,11 @@ class Sing(private val c: AppContainer) : VocalStemProcessor.Source {
     }
 
     fun setSemitones(v: Int) { _semitones.value = v.coerceIn(-6, 6) }
+    fun stepKey(delta: Int) {
+        do {
+            val old = _semitones.value
+        } while (!_semitones.compareAndSet(old, (old + delta.coerceIn(-1, 1)).coerceIn(-6, 6)))
+    }
 
     /**
      * Separated already, and well enough: a song done the quick way is done again once a network way runs here (the

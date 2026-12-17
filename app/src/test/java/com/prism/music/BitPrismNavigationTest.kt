@@ -7,12 +7,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BitPrismNavigationTest {
-    @Test fun defaultAndMissingValuesUseHomeOnly() {
-        assertEquals(listOf(NavTab.HOME), NavTabOrder.read(null))
+    @Test fun defaultAndMissingValuesUseFiveTabs() {
+        assertEquals(listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.PODCASTS, NavTab.LIBRARY, NavTab.SEARCH), NavTabOrder.read(null))
         assertEquals(NavTabOrder.defaults, NavTabOrder.read(""))
         assertEquals(NavTabOrder.defaults, NavTabOrder.read("UNKNOWN"))
     }
     @Test fun legacyAndExplicitOrderSurvive() {
+        assertEquals(listOf(NavTab.HOME), NavTabOrder.read("HOME"))
         assertEquals(listOf(NavTab.HOME, NavTab.LIBRARY, NavTab.PODCASTS, NavTab.SEARCH), NavTabOrder.read("HOME,LIBRARY,PODCASTS,SEARCH"))
         val order = listOf(NavTab.LIBRARY, NavTab.HOME, NavTab.RADIO, NavTab.DOWNLOADS, NavTab.SEARCH)
         assertEquals(order.map(NavTabOrder::canonical), NavTabOrder.read(order.joinToString(",") { it.name }))

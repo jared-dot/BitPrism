@@ -10,6 +10,20 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ArtistArtworkParserTest {
+    @Test fun albumUsesOnlyMatchedDetailMotion() {
+        val url = "https://mvod.itunes.apple.com/clip.m3u8"
+        val fixture = """<script id="serialized-server-data">{"data":[{"data":{"sections":[{"items":[{
+            "contentDescriptor":{"kind":"album","identifiers":{"storeAdamID":"42"}},
+            "title":"Album","subtitleLinks":[{"title":"Artist"}],"trackCount":1,
+            "videoArtwork":{"dictionary":{"motionDetailSquare":{"video":"$url"}}}
+        }]},{"items":[{"title":"Song"}]}]}}]}</script>"""
+        fun parse(html: String) = AlbumMotion.parse(html, 42, "Album", "Artist", listOf("Song"))
+        assertEquals(url, parse(fixture))
+        assertEquals(url, parse(fixture.replace("videoArtwork", "tallVideoArtwork").replace("motionDetailSquare", "motionDetailTall")))
+        for (field in listOf("42", "Album", "Artist", "Song", "motionDetailSquare", "apple.com")) {
+            assertNull(field, parse(fixture.replace(field, "other")))
+        }
+    }
     private val still = """{"dictionary":{"url":"https://is1-ssl.mzstatic.com/image/{w}x{h}.{f}","width":1000,"height":1000,"bgColor":"334455"}}"""
     private val motion = """{"dictionary":{"motionArtistSquare1x1":{"video":"https://video.apple.com/clip.m3u8"}}}"""
     private fun html(header: String) = "<script id='serialized-server-data'>[{\"header\":$header}]</script>"

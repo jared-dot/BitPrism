@@ -31,13 +31,13 @@ class FactoryMobileTest {
     @Test fun freshAndMissingPreferences() {
         for (s in listOf(SettingsRepository.defaultModel(), SettingsRepository.defaultModel(true))) {
             assertEquals("RECENT,MOODS,ARTISTS,EXPLORE", s.searchSections.joinToString(",") { it.name })
-            assertEquals(listOf(NavTab.HOME), s.navTabs)
+            assertEquals(listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.PODCASTS, NavTab.LIBRARY, NavTab.SEARCH), s.navTabs)
             assertEquals(HomeHeader.TITLE_ONLY, s.home.header)
             assertFalse(s.smartDownloads || s.autoplay || s.mix.automix || s.immersivePlayer || s.performanceMode || s.reduceMotion)
             assertTrue(s.mix.on && s.mix.auto && s.showTrackLength && s.autoGrid && s.behavior.smoothScrolling)
             assertEquals("STEADY", s.djFlow.name)
             assertTrue(s.behavior.canvas.run { enabled && covers && useVideos })
-            assertTrue(s.carLyrics && s.carLyricsOnPhone && s.lyrics.onPlayer)
+            assertTrue(s.carLyrics && !s.carLyricsOnPhone && s.lyrics.onPlayer)
             assertEquals("TEXT", s.carLyricsStyle.name)
             assertEquals("ONE_LINE", s.behavior.carLyricsLines.name)
             assertEquals(9.873806f, s.menuBlur, 0f)
@@ -46,7 +46,9 @@ class FactoryMobileTest {
             assertEquals("COVER", s.scrubberColor.name)
             assertEquals(HomeSections.initial.map(HomeSections::inYourLanguage), s.home.layout)
             assertEquals(20, s.home.layout.size)
-            assertEquals(listOf("local:top_picks", "yt:moods", "local:recent", "local:liked",
+            assertTrue(s.library.tiles.isEmpty())
+            assertEquals(mapOf("ARTISTS" to LibraryView.GRID, "PLAYLISTS" to LibraryView.GRID), s.library.views)
+            assertEquals(listOf("local:top_picks", "yt:moods", "local:recent", "local:quick_picks",
                 HomeSections.yearKey(java.time.Year.now().value), "yt:shelf:the holiday season",
                 "yt:shelf:happy hour vibes", "yt:shelf:throwbacks", "yt:shelf:new & trending songs"),
                 s.home.layout.filter { it.visible }.map { it.key })
@@ -76,8 +78,8 @@ class FactoryMobileTest {
             repo.editNow { } // Wait for the serialized reset write.
             val reset = repo.storedOf(repo.prefsLatest())
             assertEquals(9.873806f, reset.menuBlur, 0f)
-            assertTrue(reset.carLyricsOnPhone)
-            assertEquals(listOf(NavTab.HOME), reset.navTabs)
+            assertFalse(reset.carLyricsOnPhone)
+            assertEquals(listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.PODCASTS, NavTab.LIBRARY, NavTab.SEARCH), reset.navTabs)
             assertEquals(repo.officialDefaults().home.layout, reset.home.layout)
             assertEquals("rule:year:2031", repo.homeForYear(reset.home.layout, 2031)[8].key)
         } finally { scope.cancel() }

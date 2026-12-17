@@ -49,6 +49,41 @@ internal class ArtistArtworkSource(http: OkHttpClient, private val metadataFile:
     private class LookupGuard(val mutex: Mutex = Mutex(), var users: Int = 0)
     private val guards = mutableMapOf<String, LookupGuard>()
     private val requests = Semaphore(2)
+    private val albumLock = Mutex()
+    private val albums = LinkedHashMap<String, Pair<Long, String?>>()
+
+    suspend fun album(page: com.prism.music.data.model.CollectionPage): String? {
+        val artist = page.artists.singleOrNull()?.name?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        if (page.songs.isEmpty() || page.songs.any { it.isLocal || it.isUpload } ||
+            artist.equals("Various Artists", true)) return null
+        val tracks = page.songs.map { it.title }
+        val key = listOf(page.id, artist, page.title, tracks).toString()
+        return withContext(Dispatchers.IO) {
+            albumLock.withLock {
+                val now = System.currentTimeMillis()
+                albums[key]?.let { if (it.first > now) return@withLock it.second }
+                val result = try {
+                    withTimeoutOrNull(6500) {
+                        val url = "https://itunes.apple.com/search".toHttpUrl().newBuilder()
+                            .addQueryParameter("term", "$artist ${page.title}")
+                            .addQueryParameter("entity", "album").addQueryParameter("limit", "12").build()
+                        val rows = JSONObject(request(url.toString())).getJSONArray("results")
+                        val id = (0 until rows.length()).map { rows.getJSONObject(it) }
+                            .filter { it.optString("artistName").equals(artist, true) &&
+                                it.optString("collectionName").equals(page.title, true) &&
+                                it.optInt("trackCount") == tracks.size }
+                            .map { it.optLong("collectionId") }.distinct().singleOrNull()?.takeIf { it > 0 }
+                            ?: return@withTimeoutOrNull null
+                        AlbumMotion.parse(request("https://music.apple.com/us/album/$id"), id, page.title, artist, tracks)
+                    }
+                } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+                if (albums.size >= 64) albums.remove(albums.keys.first())
+                albums[key] = (now + if (result == null) 600_000 else 3_600_000) to result
+                result
+            }
+        }
+    }
+
     private val cache = object : LinkedHashMap<String, Entry>(64, .75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>) = size > 64
     }
@@ -249,11 +284,37 @@ internal object ArtistArtworkParser {
         return safe(json.optString("url").replace("{w}", width.toString()).replace("{h}", height.toString())
             .replace("{f}", format).replace("{c}", "bb"))
     }
-    private fun safe(url: String): String? = runCatching {
+    internal fun safe(url: String): String? = runCatching {
         val uri = URI(url)
         val host = uri.host.orEmpty().lowercase()
         url.takeIf { uri.scheme == "https" && (host.endsWith(".mzstatic.com") || host.endsWith(".apple.com")) && uri.userInfo == null }
     }.getOrNull()
     private fun argb(hex: String): Int? = hex.takeIf { it.matches(Regex("[0-9a-fA-F]{6}")) }
         ?.toLong(16)?.let { (it or 0xFF000000L).toInt() }
+}
+
+internal object AlbumMotion {
+    fun parse(html: String, id: Long, title: String, artist: String, tracks: List<String>): String? = runCatching {
+        val marker = html.indexOf("id=\"serialized-server-data\"")
+        if (marker < 0) return null
+        val start = html.indexOf('>', marker) + 1
+        val sections = JSONObject(html.substring(start, html.indexOf("</script>", start)))
+            .getJSONArray("data").getJSONObject(0).getJSONObject("data").getJSONArray("sections")
+        val header = sections.getJSONObject(0).getJSONArray("items").getJSONObject(0)
+        val descriptor = header.getJSONObject("contentDescriptor")
+        if (descriptor.getString("kind") != "album" ||
+            descriptor.getJSONObject("identifiers").getString("storeAdamID") != id.toString() ||
+            !title.equals(header.getString("title"), true) ||
+            !artist.equals(header.getJSONArray("subtitleLinks").getJSONObject(0).getString("title"), true) ||
+            tracks.isEmpty() || header.getInt("trackCount") != tracks.size) return null
+        val listing = sections.getJSONObject(1).getJSONArray("items")
+        if (listing.length() != tracks.size || tracks.indices.any {
+                !tracks[it].trim().equals(listing.getJSONObject(it).getString("title").trim(), true)
+            }) return null
+        listOf("videoArtwork" to "motionDetailSquare", "tallVideoArtwork" to "motionDetailTall")
+            .firstNotNullOfOrNull { (field, variant) ->
+                header.optJSONObject(field)?.optJSONObject("dictionary")?.optJSONObject(variant)
+                    ?.optString("video")?.let(ArtistArtworkParser::safe)
+            }
+    }.getOrNull()
 }

@@ -1,42 +1,92 @@
 package com.prism.music.ui.screens.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.currentStateAsState
+import com.prism.music.BuildConfig
 import com.prism.music.R
 import com.prism.music.tr
-import com.prism.music.data.update.PublishedApk
-import com.prism.music.data.update.ReleaseUpdate
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import java.io.File
+import com.prism.music.data.update.*
+import com.prism.music.ui.components.OpenWindows
+import com.prism.music.ui.components.PrismAlertDialog
 
 @Composable
-internal fun ReleaseUpdateRows(){
-    val context=LocalContext.current
-    val updater=remember(context){ReleaseUpdate(context.applicationContext)}
-    val scope=rememberCoroutineScope()
-    var pre by remember{mutableStateOf(updater.prefs.getBoolean("prerelease",false))}
-    var auto by remember{mutableStateOf(updater.prefs.getBoolean("auto",false))}
-    var candidate by remember{mutableStateOf<PublishedApk?>(null)}
-    var downloaded by remember{mutableStateOf<File?>(null)}
-    var progress by remember{mutableStateOf(0f)}
-    var busy by remember{mutableStateOf(false)}
-    var checked by remember{mutableStateOf(updater.prefs.getLong("checked",0))}
-    var status by remember{mutableStateOf<Int?>(null)}
-    var job by remember{mutableStateOf<Job?>(null)}
-    SwitchRow(tr(R.string.bp_update_prerelease),pre,enabled=!busy){pre=it;updater.prefs.edit().putBoolean("prerelease",it).apply();candidate=null;downloaded=null}
-    SwitchRow(tr(R.string.bp_update_auto),auto,info=tr(R.string.bp_update_auto_detail)){auto=it;updater.schedule(it)}
-    LinkRow(tr(R.string.bp_update_check),value=if(busy)tr(R.string.bp_update_working)else checked.takeIf{it>0}?.let{java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))},info=status?.let{tr(it)},enabled=!busy,action=true){
-        busy=true;status=null;downloaded=null;candidate=null
-        job=scope.launch{try{candidate=updater.checkForUpdate(pre);checked=updater.prefs.getLong("checked",0);if(candidate==null)status=R.string.bp_update_none}catch(e:CancellationException){throw e}catch(_:Exception){status=R.string.bp_update_failed}finally{busy=false}}
+internal fun ReleaseUpdateRows() {
+    val coordinator = UpdateCoordinator.get(LocalContext.current)
+    val state by coordinator.state.collectAsState()
+    val api = coordinator.api
+    var pre by remember { mutableStateOf(api.prefs.getBoolean("prerelease", false)) }
+    var auto by remember { mutableStateOf(coordinator.auto) }
+    SwitchRow(tr(R.string.bp_update_prerelease), pre, enabled = !state.busy) {
+        pre = it
+        coordinator.channel(it)
     }
-    candidate?.let{release->
-        LinkRow(tr(R.string.bp_update_download),value=if(busy)"${(progress*100).toInt()}%" else tr(R.string.bp_update_size, release.tag, release.bytes / 1_000_000),info="${release.date}\n${release.notes}",enabled=!busy,action=true){
-            busy=true;status=null;progress=0f;downloaded=null
-            job=scope.launch{try{downloaded=updater.download(release){progress=it};status=R.string.bp_update_verified}catch(e:CancellationException){throw e}catch(_:Exception){status=R.string.bp_update_rejected}finally{busy=false}}
+    SwitchRow(tr(R.string.bp_update_auto), auto, info = tr(R.string.bp_update_auto_detail)) {
+        auto = it
+        api.schedule(it)
+        if (!it) coordinator.later() else coordinator.resume()
+    }
+    state.release?.let { release ->
+        LinkRow(tr(R.string.bp_update_available), value = release.tag, action = true) { coordinator.reopen() }
+    }
+    val checked = api.prefs.getLong("checked", 0)
+    val status = when {
+        state.phase == Phase.ERROR -> R.string.bp_update_failed
+        state.release != null -> R.string.bp_update_available
+        checked > 0 -> R.string.bp_update_none
+        else -> null
+    }
+    LinkRow(tr(R.string.bp_update_check), value = if (state.busy) tr(R.string.bp_update_working)
+        else checked.takeIf { it > 0 }?.let { java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it)) },
+        info = status?.let { tr(it) }, enabled = !state.busy, action = true) { coordinator.manual() }
+}
+
+@Composable
+internal fun UpdatePopup(allowed: Boolean) {
+    val coordinator = UpdateCoordinator.get(LocalContext.current)
+    val state by coordinator.state.collectAsState()
+    val release = state.release ?: return
+    val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    var presented by remember(release.versionCode) { mutableStateOf(false) }
+    val available = allowed && lifecycle == androidx.lifecycle.Lifecycle.State.RESUMED && (presented || OpenWindows.count == 0)
+    LaunchedEffect(state.show, available) {
+        if (!state.show) presented = false
+        else if (available && !presented) {
+            kotlinx.coroutines.delay(1000)
+            presented = true
         }
     }
-    if(busy)LinkRow(tr(R.string.cancel),action=true){job?.cancel()}
-    downloaded?.let{file->LinkRow(tr(R.string.bp_update_install),action=true){try{if(!updater.install(file))status=R.string.bp_update_permission}catch(_:Exception){status=R.string.bp_update_rejected}}}
+    if (!presented || !state.show || !available) return
+    PrismAlertDialog(onDismissRequest = coordinator::later,
+        title = { Text(tr(R.string.prism_is_available, release.tag)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("v${BuildConfig.VERSION_NAME} → " + tr(R.string.bp_update_size, release.tag, release.bytes / 1_000_000))
+                when (state.phase) {
+                    Phase.DOWNLOADING -> Text("${tr(R.string.download_progress)} ${state.progress}%")
+                    Phase.VERIFYING, Phase.CHECKING -> Text(tr(R.string.checking))
+                    Phase.READY -> Text(tr(if (state.denied) R.string.bp_update_permission else R.string.bp_update_verified))
+                    Phase.INSTALLING -> Text(tr(R.string.installing_prism, release.tag))
+                    Phase.ERROR -> Text(tr(R.string.bp_update_rejected))
+                    else -> Unit
+                }
+                Text(release.notes)
+            }
+        },
+        dismissButton = { TextButton(onClick = coordinator::later) { Text(tr(R.string.later)) } },
+        confirmButton = {
+            when (state.phase) {
+                Phase.DOWNLOADING -> TextButton(onClick = { coordinator.cancel() }) { Text(tr(R.string.cancel)) }
+                Phase.READY -> TextButton(onClick = coordinator::install) { Text(tr(R.string.bp_update_install)) }
+                Phase.AVAILABLE, Phase.ERROR -> TextButton(onClick = coordinator::download) {
+                    Text(tr(if (state.phase == Phase.ERROR) R.string.try_again else R.string.update))
+                }
+                else -> Unit
+            }
+        })
 }

@@ -4,6 +4,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PlaybackRateGateTest {
+    @Test fun rapidDragAndFlushLeaveOnlyOnePendingRead() {
+        val flight = RateFlight()
+        assertFalse(flight.defer())
+        flight.begin()
+        repeat(500) { assertTrue(flight.defer()) }
+        assertTrue(flight.finish())
+        assertFalse(flight.defer())
+        flight.begin()
+        assertFalse(flight.finish())
+    }
+    @Test fun repeatedKeysAndTemporaryFallbackRestoreFinalPitch() {
+        val gate = PlaybackRateGate()
+        val blocked = RateOutput(2, true, false)
+        repeat(200) { i ->
+            val target = RatePair(1f, combinedPitch(if (i%2==0) 12 else -12, i%3==0, 6))
+            assertTrue(gate.take(target, normal, pcm))
+            assertTrue(gate.take(normal, target, blocked, target))
+            assertTrue(gate.take(target, normal, pcm))
+            assertFalse(gate.take(target, normal, pcm))
+        }
+        assertEquals(1f, combinedPitch(-6, true, 6), 0f)
+        assertEquals(1f, combinedPitch(0, false, 6), 0f)
+    }
     private val normal = RatePair.NORMAL
     private val pcm = RateOutput(2, false, false)
     private val float = RateOutput(4, false, false)

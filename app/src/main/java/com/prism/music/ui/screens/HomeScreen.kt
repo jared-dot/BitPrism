@@ -448,6 +448,7 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
     }
 
     val topPicks = rememberTopPicks(shelves, pickSongs, online, refreshes, layout.any { it.key == HomeSections.TOP_PICKS && it.visible })
+    val annual = annualPick(layout.any { it.key == HomeSections.TOP_PICKS && it.visible }, refreshes)
     val onSong: (SongItem) -> Unit = { c.player.playTappedSingle(it.song) }
     val openItem: (BrowseItem) -> Unit = { nav.open(it, onSong) }
     val openPick = rememberPickOpen(openItem)
@@ -529,10 +530,10 @@ fun HomeScreen(bottomPadding: androidx.compose.ui.unit.Dp) {
                         HomeSections.SEASONAL -> if (online) HolidaySection(cfg)
                         HomeSections.NEW_TO_YOU, HomeSections.DEEP_CUTS -> DiscoverMixSection(cfg, online)
                         HomeSections.ON_THIS_DAY -> OnThisDaySection(cfg, online)
-                        HomeSections.REPLAY -> ReplaySection(cfg, recap)
+                        HomeSections.REPLAY -> ReplaySection(cfg, recap, annualInPicks = annual != null)
                         HomeSections.GENRES -> TopGenresSection(cfg)
                         HomeSections.TOP_PICKS -> TopPicksShelf(topPicks, cfg.titled(tr(R.string.bp_top_picks)), cfg.style,
-                            onMore = { nav.go(Routes.TOP_PICKS) }, open = openPick)
+                            annual = annual, onMore = { nav.go(Routes.TOP_PICKS) }, open = openPick)
                         HomeSections.MOODS -> {
                             val ranked = (moods.state as? Load.Ok)?.value
                             if (ranked != null && ranked.picks.isNotEmpty()) {
@@ -812,11 +813,11 @@ private fun ContextLine() {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     val recent by c.library.recent.collectAsState()
-    val year = remember { Calendar.getInstance().get(Calendar.YEAR) }
-    val rewind = remember { Calendar.getInstance().get(Calendar.MONTH) == Calendar.DECEMBER && c.rewind.isOpen(year) }
+    val layout = LocalAppSettings.current.home.layout
+    val annual = annualPick(layout.none { it.visible && it.key in setOf(HomeSections.TOP_PICKS, HomeSections.REPLAY) }, 0)
     val album = recent.firstNotNullOfOrNull { s -> s.album?.takeIf { it.id != null && it.title.isNotBlank() } }
     val (label, open) = when {
-        rewind -> tr(R.string.your_rewind_is_ready, year) to { c.rewindRequest.value = year; nav.go(Routes.REPLAY) }
+        annual != null -> tr(R.string.your_rewind_is_ready, annual.year) to annual.open
         album != null -> tr(R.string.continue_text, album.title) to { nav.go(Routes.album(album.id!!)) }
         else -> return
     }
@@ -1245,7 +1246,7 @@ private suspend fun loadYearSoFar(
     c: com.prism.music.AppContainer, graph: com.prism.music.data.prefs.ReplayGraph, counted: Set<com.prism.music.data.imports.ImportSource>,
     now: Long = System.currentTimeMillis(),
 ): YearSoFar = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-    val start = Calendar.getInstance().apply { timeInMillis = now; set(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 0) }.timeInMillis
+    val start = Calendar.getInstance().apply { timeInMillis = now; set(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
     // 1.8.1: the sources Replay counts (Prism's own plays unless the listener counts an imported history too).
     val plays = c.imports.stats(counted)
     // This year's months, or (#286) the last weeks or days.
@@ -1264,11 +1265,11 @@ internal var homeReplayNow: (() -> Long)? = null
  * for the Replay card, but December's recap still shows. [now] is the clock (tests set it).
  */
 @Composable
-internal fun ReplaySection(cfg: HomeSectionConfig, recap: RecapCardState, now: Long = homeReplayNow?.invoke() ?: System.currentTimeMillis()) {
+internal fun ReplaySection(cfg: HomeSectionConfig, recap: RecapCardState, now: Long = homeReplayNow?.invoke() ?: System.currentTimeMillis(), annualInPicks: Boolean = false) {
     val c = LocalContainer.current
     val nav = LocalNavigator.current
     Column {
-        ReplayTeaser(cfg, now)
+        if (!annualInPicks) ReplayTeaser(cfg, now)
         recap.card?.let { r ->
             RecapHomeCard(r, onOpen = { c.recapRequest.value = r.month; nav.go(Routes.REPLAY) }, onDismiss = recap::dismiss)
         }
@@ -1444,5 +1445,49 @@ private fun TopGenresSection(cfg: HomeSectionConfig) {
                 Text(com.prism.music.data.model.songCount(n), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.BottomStart))
             }
         }
+    }
+}
+
+internal data class AnnualPick(val year: Int, val time: String, val cover: String?, val open: () -> Unit, val hide: () -> Unit)
+
+internal fun annualYear(now: Long, enabled: Boolean, hiddenYear: Int, ms: Long): Int? {
+    val calendar = Calendar.getInstance().apply { timeInMillis = now }
+    return calendar.get(Calendar.YEAR).takeIf {
+        enabled && calendar.get(Calendar.MONTH) == Calendar.DECEMBER && hiddenYear != it &&
+            ms > com.prism.music.data.StoryParts.LIGHT_MS && com.prism.music.data.RewindCalendar.isOpen(it, now, early = false)
+    }
+}
+
+@Composable
+private fun annualPick(enabled: Boolean, refresh: Int): AnnualPick? {
+    if (!enabled) return null
+    val c = LocalContainer.current
+    val nav = LocalNavigator.current
+    val life by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val graph = LocalAppSettings.current.view.replayGraph
+    val counted by c.imports.counted.collectAsState()
+    val prefs = remember { c.app.getSharedPreferences("annual-pick", 0) }
+    val settings = LocalAppSettings.current
+    val owner = remember(settings.authUser, settings.dataSyncId, settings.cookie, settings.accountEmail) { settings.pickOwner() }
+    var hidden by remember(owner) { mutableStateOf(prefs.getInt(owner, 0)) }
+    val year by produceState<Int?>(null, life, hidden, owner) {
+        while (life == androidx.lifecycle.Lifecycle.State.RESUMED) {
+            val now = homeReplayNow?.invoke() ?: System.currentTimeMillis()
+            value = annualYear(now, enabled, hidden, Long.MAX_VALUE)
+            kotlinx.coroutines.delay(60_000 - now % 60_000)
+        }
+    }
+    val y = year?.takeUnless { it == hidden } ?: return null
+    return androidx.compose.runtime.key(owner, y, counted) {
+        val stats by produceState<YearSoFar?>(null, refresh, life) {
+            if (life == androidx.lifecycle.Lifecycle.State.RESUMED) {
+                val now = homeReplayNow?.invoke() ?: System.currentTimeMillis()
+                value = runCatching { loadYearSoFar(c, graph, counted, now) }.getOrNull()
+                    ?.takeIf { annualYear(now, enabled, hidden, it.ms) == y }
+            }
+        }
+        stats?.let { AnnualPick(y, listenTotal(it.ms).full, it.topSong?.thumbnail,
+            { c.rewindRequest.value = y; nav.go(Routes.REPLAY) },
+            { hidden = y; prefs.edit().putInt(owner, y).apply() }) }
     }
 }

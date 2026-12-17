@@ -200,6 +200,8 @@ open class MainActivity : ComponentActivity() {
     // Each time Prism comes to the front (at most hourly): it can stay alive for days, with Home never built again (1.8.1.1).
     override fun onResume() {
         super.onResume()
+        com.prism.music.data.update.UpdateCoordinator.get(this).resume(intent.getBooleanExtra("showUpdate", false))
+        intent.removeExtra("showUpdate")
     }
     private val deepLink = MutableStateFlow<Uri?>(null)
 
@@ -208,6 +210,7 @@ open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.prism.music.data.update.UpdateCoordinator.get(this).apply { api.schedule(auto) }
         if (Build.VERSION.SDK_INT >= 31) {
             splashScreen.setOnExitAnimationListener { splash ->
                 val saved = container.settings.current
@@ -335,6 +338,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra("showUpdate", false)) setIntent(intent)
         linkIn(intent)?.let { deepLink.value = it }
     }
 
@@ -1551,16 +1555,11 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                 // runs; later releases show only what's new since the last one seen. Settings → About takes it again.
                 var tour by remember { mutableStateOf<com.prism.music.ui.tour.TourPlan?>(null) }
                 val firstSteps = com.prism.music.ui.tour.FirstSteps
+                com.prism.music.ui.screens.settings.UpdatePopup(showChrome && !playerOpen && tour == null && com.prism.music.ui.tour.Coach.run == null && !firstSteps.closing)
                 LaunchedEffect(showChrome) {
                     if (showChrome && tour == null) {
                         kotlinx.coroutines.delay(600) // after the first page has drawn
-                        // 1.8.8: a new install's First steps (plan-tour.md §3 B), on the coach, in place of the pager.
-                        if (firstSteps.pending) {
-                            if (com.prism.music.ui.tour.Coach.run == null) {
-                                playerOpen = false
-                                firstSteps.start(context) { firstSteps.quickPick?.let { c.player.cue(it) } }
-                            }
-                        } else tour = com.prism.music.ui.tour.pendingTour(context, c.returningUser == true)
+                        tour = com.prism.music.ui.tour.pendingTour(context, c.returningUser == true)
                     }
                 }
                 tour?.let { plan ->

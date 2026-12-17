@@ -127,7 +127,7 @@ class TabsMiniPlayerPageTest : TextTabsPageHarness(SettingsPageId.TABS_MINI_PLAY
     @Test fun theTabsListStillTicksMovesAndRenames() {
         show()
         val defaults = listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.PODCASTS, NavTab.LIBRARY, NavTab.SEARCH)
-        assertEquals(listOf(NavTab.HOME), stored.navTabs)
+        assertEquals(listOf(NavTab.HOME, NavTab.EXPLORE, NavTab.PODCASTS, NavTab.LIBRARY, NavTab.SEARCH), stored.navTabs)
         container.settings.setNavTabs(defaults)
         await("custom five tabs") { stored.navTabs == defaults }
         assertEquals(defaults, stored.navTabs)
