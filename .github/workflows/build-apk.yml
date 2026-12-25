@@ -20,6 +20,10 @@ on:
           - test
         default: release
         required: true
+      publish:
+        description: 'Publish as a GitHub release once full validation passes (main only)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -297,3 +301,36 @@ jobs:
           path: ${{ runner.temp }}/prism-glass-apk/
           if-no-files-found: error
           retention-days: 30
+
+  # Only when asked for, and only from a full, release-signed run of main. The one job that may write to the repository.
+  publish:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && inputs.validation == 'full' && inputs.signing == 'release' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Prism-Glass-v*-release-APK-${{ github.sha }}-${{ github.run_id }}-*
+          path: release
+          merge-multiple: true
+      - name: Publish the verified APK and its metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^[[:space:]]*versionName = "\([0-9][0-9.]*\)"[[:space:]]*$/\1/p' app/build.gradle.kts)
+          apk="release/BitPrism-v$version.apk"
+          [[ "$(jq -r .asset release/bitprism-release.json)" == "BitPrism-v$version.apk" ]]
+          echo "$(jq -r .sha256 release/bitprism-release.json)  $apk" | sha256sum --check
+          awk -v h="## BitPrism v$version" '$0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo '::error::No changelog section for this version'; exit 1; }
+          # Fails if the release already exists: a published version is never replaced.
+          gh release create "v$version" "$apk" release/bitprism-release.json --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "BitPrism v$version" --notes-file notes.md --latest
