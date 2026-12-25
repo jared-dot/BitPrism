@@ -2,6 +2,14 @@
 
 What changed in each release. Older releases are described on the [Releases page](https://github.com/Yigder/Prism/releases).
 
+## BitPrism v1.0.9
+
+- **Search doesn't wait on a stalled request.** When YouTube leaves one hanging, BitPrism asks again on a new connection, then as your account, and remembers the way that worked.
+- **Results sooner.** Once songs are in, slower kinds of results no longer hold the page back.
+- Playback diagnostics now note how each search request went and how long it took, never what was searched.
+
+**Testing note:** tested with the shorter BitPrism test set against simulated YouTube responses. The full suite was skipped, as for 1.0.8.
+
 ## BitPrism v1.0.8
 
 - **Search recovers by itself.** When YouTube Music stops taking the saved visitor id or client version, BitPrism reads new ones and asks again, instead of every search failing until a restart. It also catches up when it was opened offline.

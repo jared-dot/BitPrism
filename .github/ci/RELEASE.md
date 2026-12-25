@@ -1,4 +1,4 @@
-For the next approved release, use a versionCode higher than 9 (v1.0.8)
+For the next approved release, use a versionCode higher than 10 (v1.0.9)
 and every previously published build. Run full validation with persistent
 signing. Publish the extracted BitPrism-vVERSION.apk and bitprism-release.json
 from the same verified artifact together on GitHub Releases. Keep both names

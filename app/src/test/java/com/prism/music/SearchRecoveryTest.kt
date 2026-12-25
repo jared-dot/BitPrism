@@ -108,6 +108,17 @@ class SearchRecoveryTest {
         assertEquals("v3", visitors.last())
     }
 
+    @Test fun aSearchLeftHangingIsAskedAnotherWay() = runBlocking {
+        // The usual request never comes back; one without the visitor id does.
+        val ytm = ytm { visitor, _ -> if (visitor != null) { runCatching { Thread.sleep(15_000) }; 504 to "{}" } else 200 to found }
+        val started = System.nanoTime()
+        assertEquals(listOf("oRdxUFDoQe0"), ytm.finds())
+        org.junit.Assert.assertTrue((System.nanoTime() - started) / 1_000_000 < 8_000)
+        asked.clear()
+        assertEquals(listOf("oRdxUFDoQe0"), ytm.finds())
+        assertEquals("the way that answered goes first now", listOf<String?>(null), asked.map { it.visitor })
+    }
+
     @Test fun aKindThatHangsDoesNotHoldTheResults() = runBlocking {
         val http = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
             val req = chain.request()

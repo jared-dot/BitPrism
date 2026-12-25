@@ -536,13 +536,27 @@ class YouTubeMusic(
         val attempts: List<Pair<SearchFilter, Result<List<BrowseItem>>>>
         val cardAndSongs: Pair<BrowseItem?, List<SongItem>>?
         try {
-            kotlinx.coroutines.withTimeoutOrNull(ALL_KINDS_MS) { asked.map { it.second }.awaitAll(); top.await() }
+            val started = System.nanoTime()
+            kotlinx.coroutines.withTimeoutOrNull(ALL_KINDS_MS) {
+                var songsAt: Long? = null
+                while (asked.any { !it.second.isCompleted } || !top.isCompleted) {
+                    // The songs are in: the slower kinds have a moment more, then they're left out.
+                    if (songsAt == null && !asked.first().second.ready()?.getOrNull().isNullOrEmpty()) songsAt = System.nanoTime()
+                    if (songsAt != null && System.nanoTime() - songsAt > AFTER_SONGS_MS * 1_000_000) break
+                    kotlinx.coroutines.delay(40)
+                }
+            }
             // Nothing yet: whichever comes first.
             kotlinx.coroutines.withTimeoutOrNull(ANY_KIND_MS) {
                 while (asked.any { !it.second.isCompleted } && asked.none { !it.second.ready()?.getOrNull().isNullOrEmpty() }) kotlinx.coroutines.delay(100)
             }
             attempts = asked.map { (f, d) -> f to (d.ready() ?: Result.failure(java.net.SocketTimeoutException("timeout"))) }
             cardAndSongs = top.ready()
+            runCatching {
+                com.prism.music.playback.AudioDiagnostics.log("search", "shown after ${(System.nanoTime() - started) / 1_000_000} ms: " + attempts.joinToString {
+                    (f, r) -> f.name.lowercase() + " " + (r.getOrNull()?.size ?: r.exceptionOrNull()!!.javaClass.simpleName)
+                })
+            }
         } finally {
             asked.forEach { it.second.cancel() }
             top.cancel()
@@ -584,6 +598,7 @@ class YouTubeMusic(
 
     /** [searchTop]'s requests: how long it waits for all of them, then for any, and for a title track's album. */
     private val ALL_KINDS_MS = 4_000L
+    private val AFTER_SONGS_MS = 1_000L
     private val ANY_KIND_MS = 20_000L
     private val ALBUM_MS = 1_500L
     private val asking = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
@@ -602,7 +617,7 @@ class YouTubeMusic(
     private suspend fun <T> searchAsked(query: String, filter: SearchFilter, body: JsonObject, read: (JsonObject) -> T, nextPage: Boolean = false, urlQuery: String = "", empty: (T) -> Boolean): T {
         if (SearchAccount.withAccount(api.signedIn, searchWithAccount)) return read(api.post("search", body, urlQuery))
         var found = try {
-            read(api.postAnonymous("search", body, urlQuery))
+            read(api.postSearch(body, urlQuery))
         } catch (e: InnerTubeException) {
             // Refused without the account, new visitor id and all: signed in, the account can still ask.
             if (!api.signedIn || e.code !in REFUSED) throw e
@@ -610,7 +625,7 @@ class YouTubeMusic(
         }
         // Nothing at all can be a stale visitor id's doing: asked again with a new one.
         if (empty(found) && !nextPage && filter in FINDS_SONGS && api.refreshAfterNothing()) {
-            found = try { read(api.postAnonymous("search", body, urlQuery)) } catch (e: java.io.IOException) { found }
+            found = try { read(api.postSearch(body, urlQuery)) } catch (e: java.io.IOException) { found }
         }
         if (!SearchAccount.askAgain(api.signedIn, query, filter, empty(found), nextPage)) return found
         val again = try { read(api.post("search", body, urlQuery)) } catch (e: java.io.IOException) { return found }
