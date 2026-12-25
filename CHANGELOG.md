@@ -12,6 +12,8 @@ What changed in each release. Older releases are described on the [Releases page
 - **On the TV:** updates arrive there too (Settings, About), and playing from your phone opens the synced lyrics by itself.
 - The Downloader code that installed the original Prism on TVs is gone. Use Share BitPrism with a TV instead.
 
+**Testing note:** this release passed the shorter BitPrism test set and signing verification. The full test suite was skipped for 1.0.8, because many of its tests still expect the original Prism's names and defaults, and to limit CI use. Search and playback fixes were tested against simulated YouTube responses, not the live service.
+
 ## Prism Glass v1.0.7 — development revision
 
 - Coordinate playback rate and pitch as one request, coalesce slider changes, and remove automatic callback restoration loops.

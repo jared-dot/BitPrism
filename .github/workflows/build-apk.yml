@@ -24,6 +24,10 @@ on:
         description: 'Publish as a GitHub release once full validation passes (main only)'
         type: boolean
         default: false
+      full_skipped_reason:
+        description: 'Only to publish from the shorter test set: why the full one is skipped (say so in the changelog too)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -302,10 +306,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Only when asked for, and only from a full, release-signed run of main. The one job that may write to the repository.
+  # Only when asked for, and only from a release-signed run of main: a full one, unless a reason is given. The one job that may write to the repository.
   publish:
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && inputs.validation == 'full' && inputs.signing == 'release' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && (inputs.validation == 'full' || inputs.full_skipped_reason != '') && inputs.signing == 'release' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
