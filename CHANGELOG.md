@@ -5,6 +5,7 @@ What changed in each release. Older releases are described on the [Releases page
 ## BitPrism v1.0.8
 
 - **Search recovers by itself.** When YouTube Music stops taking the saved visitor id or client version, BitPrism reads new ones and asks again, instead of every search failing until a restart. It also catches up when it was opened offline.
+- **Playback holds on when YouTube refuses a stream.** The next try uses a new visitor id, and the later ones wait a moment instead of failing at once.
 - **Updates when you open it.** BitPrism looks for a new version when you open it, at most once an hour, on any connection. The window shows a progress bar and readable notes, and goes straight on to the installer. Releases published without a metadata file are found too.
 - **On the TV:** updates arrive there too (Settings, About), and playing from your phone opens the synced lyrics by itself.
 - The Downloader code that installed the original Prism on TVs is gone. Use Share BitPrism with a TV instead.

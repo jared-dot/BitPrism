@@ -87,6 +87,27 @@ class SearchRecoveryTest {
         assertEquals(listOf(false, false, true), asked.map { it.account })
     }
 
+    @Test fun playbackGetsANewVisitorIdWhenItsOwnIsRefused() {
+        var ids = 0
+        val visitors = mutableListOf<String?>()
+        val http = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            val req = chain.request()
+            val (code, text) = if (req.url.encodedPath.endsWith("visitor_id")) 200 to """{"responseContext":{"visitorData":"v${++ids}"}}""" else {
+                val v = req.header("X-Goog-Visitor-Id").also { visitors += it }
+                if (v == "v1") 403 to "{}" else 200 to """{"playabilityStatus":{"status":"OK"}}"""
+            }
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("fake")
+                .body(text.toResponseBody("application/json".toMediaType())).build()
+        }).build()
+        val api = InnerTube(http, { AppSettings() })
+        api.visionOsPlayer("oRdxUFDoQe0")
+        assertEquals(listOf("v1", "v2"), visitors)
+        // A refused link: the next lookup doesn't use that id again.
+        api.forgetVisionVisitor()
+        api.visionOsPlayer("oRdxUFDoQe0")
+        assertEquals("v3", visitors.last())
+    }
+
     @Test fun signedOutAndRefusedSaysSo(): Unit = runBlocking {
         val ytm = ytm { _, _ -> 403 to "{}" }
         try { ytm.finds(); fail("refused") } catch (e: InnerTubeException) { assertEquals(403, e.code) }

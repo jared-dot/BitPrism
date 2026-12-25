@@ -634,6 +634,9 @@ class InnerTube(
         }
     }
 
+    /** A link got with it was refused: the next lookup asks with a new one. */
+    fun forgetVisionVisitor() { visionVisitor = null }
+
     private fun visionVisitor(via: OkHttpClient? = null): String =
         visionVisitor ?: (visionOsPost("visitor_id", JsonObject(emptyMap()), null, via).str("responseContext", "visitorData")
             ?: throw InnerTubeException("No visitor id")).also { visionVisitor = it }
@@ -652,7 +655,15 @@ class InnerTube(
             put("contentCheckOk", true)
             put("racyCheckOk", true)
         }
-        val res = visionOsPost("player", body, visionVisitor(via), via)
+        val visitor = visionVisitor(via)
+        val res = try {
+            visionOsPost("player", body, visitor, via)
+        } catch (e: InnerTubeException) {
+            // A visitor id YouTube no longer takes: once more with a new one, as after a bot check.
+            if (e.code != 400 && e.code != 401 && e.code != 403) throw e
+            forgetVisionVisitor()
+            return visionOsPost("player", body, visionVisitor(via), via)
+        }
         val botCheck = res.str("playabilityStatus", "status") == "LOGIN_REQUIRED" &&
             res.str("playabilityStatus", "reason")?.contains("bot", ignoreCase = true) == true
         if (!botCheck) return res

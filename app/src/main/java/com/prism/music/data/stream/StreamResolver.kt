@@ -592,6 +592,8 @@ class StreamResolver(
             was?.let { busyWays.note(videoId, it.way.name) }
             return
         }
+        // A direct link carries the visitor id it was asked with: the next one is asked with a new one.
+        if (refused && was?.way?.name == StreamWay.DIRECT) innerTube.forgetVisionVisitor()
         // The same refusal told twice (a video's data source and the player both do): the step it started stands.
         if (refused && was == null && ipv4Retry.containsKey(videoId)) return
         if (refused && was != null && ipv4Step(videoId, was)) return

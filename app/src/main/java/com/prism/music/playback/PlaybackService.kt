@@ -1571,9 +1571,12 @@ open class PlaybackService : MediaLibraryService(), Player.Listener {
             c.streams.invalidate(id, refused = httpCode == 403, unavailable = com.prism.music.data.stream.serverBusy(httpCode))
             AudioDiagnostics.session.reResolve()
             val pos = player.currentPosition
-            player.prepare()
-            player.seekTo(pos)
-            player.play()
+            val index = player.currentMediaItemIndex
+            // The first try at once; YouTube can turn new links away for a few seconds, so the others wait a little.
+            scope.launch {
+                delay(REFUSED_WAIT_MS.getOrElse(attempts) { 0L })
+                playOnFrom(index, id, pos)
+            }
             return
         }
         // #93: a song YouTube won't play where the listener is, though its music video plays there: the video's sound
@@ -3646,6 +3649,8 @@ internal fun stuckPlaying(error: Throwable): Boolean = generateSequence(error) {
 
 /** How many times a song whose position stopped moving is tried again ([stuckPlaying]) before it counts as failed. */
 private const val STUCK_TRIES = 2
+/** How long each try at a refused link's song waits first. */
+private val REFUSED_WAIT_MS = listOf(0L, 1_500L, 4_000L)
 
 /** The standby service's moment in the foreground (#569): its own id, never Media3's 1001 that the playing one uses. */
 private const val STANDBY_NOTIFICATION_ID = 1569
