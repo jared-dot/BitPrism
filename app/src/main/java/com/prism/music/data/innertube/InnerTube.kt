@@ -341,7 +341,10 @@ class InnerTube(
             val from = System.nanoTime()
             val r = runCatching {
                 when (way) {
-                    0 -> retryRefused { postOrPlain("search", body, query, anonymous = true, onCall = { calls += it }) }
+                    // Signed in, a refusal goes straight to the account ([YouTubeMusic]): asking anonymously again only adds
+                    // to the requests YouTube is turning this address away for.
+                    0 -> if (signedIn) postOrPlain("search", body, query, anonymous = true, onCall = { calls += it })
+                        else retryRefused { postOrPlain("search", body, query, anonymous = true, onCall = { calls += it }) }
                     else -> postOnce("search", body, query, anonymous = way == 1, visitor = way != 1, via = spare, onCall = { calls += it })
                 }
             }

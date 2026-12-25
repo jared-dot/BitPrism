@@ -4,6 +4,8 @@ What changed in each release. Older releases are described on the [Releases page
 
 ## BitPrism v1.0.9
 
+- **Search works again where YouTube refuses it (HTTP 403).** YouTube has started turning away anonymous searches from some addresses. Signed in, BitPrism now searches as your account when that happens, so those searches can show in your YouTube history. Signed out, search may stay refused until YouTube lets the address through.
+- **Far fewer requests.** Top results asks YouTube twice instead of seven times, and only once you search, not at every pause while typing. Live streams have their own chip instead of a row in Top results.
 - **Search doesn't wait on a stalled request.** When YouTube leaves one hanging, BitPrism asks again on a new connection, then as your account, and remembers the way that worked.
 - **Results sooner.** Once songs are in, slower kinds of results no longer hold the page back.
 - Playback diagnostics now note how each search request went and how long it took, never what was searched.

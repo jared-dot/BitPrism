@@ -244,9 +244,17 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
         delay(320)
         live = query.trim()
     }
-    LaunchedEffect(live, filter, onPhone, tries) {
-        if (live.isBlank()) { top = null; list = null; return@LaunchedEffect }
+    // While typing, only the suggestions show: the results are asked for once the search is made, not at every pause.
+    var askedFor by remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(live, filter, onPhone, tries, focused) {
+        if (live.isBlank()) { top = null; list = null; askedFor = null; return@LaunchedEffect }
         if (onPhone) { loading = false; return@LaunchedEffect }
+        if (focused) { loading = false; return@LaunchedEffect }
+        // Tapped into the box and out again: the results are still these.
+        val asking = Triple(live, filter, tries)
+        if (askedFor == asking) return@LaunchedEffect
+        askedFor = null
+        if (filter == SearchFilter.TOP) top = null else list = null
         loading = true
         // Earlier results stay on screen until these land, so nothing flashes.
         if (filter == SearchFilter.TOP) {
@@ -271,6 +279,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
                 .fold({ continuation = it.continuation; Load.Ok(com.prism.music.data.ExplicitFilter.items(c.settings.current.behavior.explicitContent, it.items)) }, { if (it is kotlinx.coroutines.CancellationException) throw it; Load.Err(it.friendlyMessage(tr(R.string.search_failed))) })
         }
         loading = false
+        askedFor = asking
     }
     // A line of the lyrics typed into the box finds its song (1.7.6): asked beside the ordinary search, so the title
     // matches never wait for it. Lines read like lines (four words or more); anything shorter isn't asked.

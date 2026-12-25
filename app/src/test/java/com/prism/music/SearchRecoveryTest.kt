@@ -84,7 +84,13 @@ class SearchRecoveryTest {
     @Test fun theAccountAsksWhenEverythingElseIsRefused() = runBlocking {
         val ytm = ytm(signedIn = true) { _, account -> if (account) 200 to found else 403 to "{}" }
         assertEquals(listOf("oRdxUFDoQe0"), ytm.finds())
-        assertEquals(listOf(false, false, true), asked.map { it.account })
+        assertEquals("not asked anonymously again", listOf(false, true), asked.map { it.account })
+        asked.clear()
+        assertEquals(listOf("oRdxUFDoQe0"), ytm.finds())
+        assertEquals("the account from then on", listOf(true), asked.map { it.account })
+        asked.clear()
+        assertEquals("oRdxUFDoQe0", ytm.searchTop("beat it").top?.id)
+        assertEquals("two requests for Top results", 2, asked.size)
     }
 
     @Test fun playbackGetsANewVisitorIdWhenItsOwnIsRefused() {

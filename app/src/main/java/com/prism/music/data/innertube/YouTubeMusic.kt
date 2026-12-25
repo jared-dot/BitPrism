@@ -526,15 +526,17 @@ class YouTubeMusic(
      * well they fit the listener's [taste] ([SearchRank]).
      */
     suspend fun searchTop(query: String, taste: SearchRank.Taste = SearchRank.Taste.NONE): TopSearch = kotlinx.coroutines.coroutineScope {
-        val kinds = listOf(SearchFilter.SONGS, SearchFilter.ALBUMS, SearchFilter.ARTISTS, SearchFilter.PLAYLISTS, SearchFilter.VIDEOS, SearchFilter.LIVE)
+        // Two requests, not one for every kind: seven at a time is what gets an address refused. The unfiltered page
+        // has the other kinds too; each chip still asks for its own whole list.
+        val kinds = listOf(SearchFilter.SONGS)
         // YouTube's own "Top result" card, from its unfiltered search: it reads abbreviations and typos well.
         // Asked apart from this search, so one kind YouTube leaves hanging never keeps the others off the screen.
-        val top = asking.async { runCatching { youtubeTop(query) }.getOrNull() }
+        val top = asking.async { runCatching { topPage(query) } }
         val asked = kinds.map { f -> f to asking.async { runCatching { search(query, f).items } } }
         @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
         fun <T> kotlinx.coroutines.Deferred<T>.ready(): T? = if (isCompleted && !isCancelled) getCompleted() else null
         val attempts: List<Pair<SearchFilter, Result<List<BrowseItem>>>>
-        val cardAndSongs: Pair<BrowseItem?, List<SongItem>>?
+        val page: Result<Pair<BrowseItem?, List<BrowseItem>>>?
         try {
             val started = System.nanoTime()
             kotlinx.coroutines.withTimeoutOrNull(ALL_KINDS_MS) {
@@ -548,10 +550,10 @@ class YouTubeMusic(
             }
             // Nothing yet: whichever comes first.
             kotlinx.coroutines.withTimeoutOrNull(ANY_KIND_MS) {
-                while (asked.any { !it.second.isCompleted } && asked.none { !it.second.ready()?.getOrNull().isNullOrEmpty() }) kotlinx.coroutines.delay(100)
+                while ((asked.any { !it.second.isCompleted } || !top.isCompleted) && top.ready()?.getOrNull()?.second.isNullOrEmpty() && asked.none { !it.second.ready()?.getOrNull().isNullOrEmpty() }) kotlinx.coroutines.delay(100)
             }
             attempts = asked.map { (f, d) -> f to (d.ready() ?: Result.failure(java.net.SocketTimeoutException("timeout"))) }
-            cardAndSongs = top.ready()
+            page = top.ready()
             runCatching {
                 com.prism.music.playback.AudioDiagnostics.log("search", "shown after ${(System.nanoTime() - started) / 1_000_000} ms: " + attempts.joinToString {
                     (f, r) -> f.name.lowercase() + " " + (r.getOrNull()?.size ?: r.exceptionOrNull()!!.javaClass.simpleName)
@@ -561,22 +563,32 @@ class YouTubeMusic(
             asked.forEach { it.second.cancel() }
             top.cancel()
         }
-        val results = attempts.map { (f, r) -> f to r.getOrDefault(emptyList()) }
+        val onPage = page?.getOrNull()?.second.orEmpty()
+        val results = attempts.map { (f, r) -> f to r.getOrDefault(emptyList()) } + listOf(
+            SearchFilter.ALBUMS to onPage.filterIsInstance<com.prism.music.data.model.AlbumItem>(),
+            SearchFilter.ARTISTS to onPage.filterIsInstance<ArtistItem>(),
+            SearchFilter.PLAYLISTS to onPage.filterIsInstance<com.prism.music.data.model.PlaylistItem>(),
+            SearchFilter.VIDEOS to onPage.filterIsInstance<SongItem>().filter { it.song.isVideo },
+        )
+        val songsOnPage = onPage.filterIsInstance<SongItem>().filter { !it.song.isVideo }
         // Every search failed: keep why (offline, a timeout…), so the message can say so.
-        if (results.all { it.second.isEmpty() }) throw java.io.IOException("Search failed", attempts.firstNotNullOfOrNull { it.second.exceptionOrNull() })
-        val (card, pageSongs) = cardAndSongs ?: (null to emptyList())
-        val ranked = SearchRank.rank(query, results, taste, card, pageSongs)
+        if (results.all { it.second.isEmpty() } && songsOnPage.isEmpty())
+            throw java.io.IOException("Search failed", attempts.firstNotNullOfOrNull { it.second.exceptionOrNull() } ?: page?.exceptionOrNull())
+        val card = page?.getOrNull()?.first
+        // The song search left out or refused: the page's own songs stand in for it.
+        val filled = results.map { (f, items) -> if (f == SearchFilter.SONGS && items.isEmpty()) f to songsOnPage else f to items }
+        val ranked = SearchRank.rank(query, filled, taste, card, songsOnPage)
         // A title track on top whose album YouTube's album search left out (it varies from one request to the next:
         // "after hours" sometimes has no After Hours by The Weeknd): the song names its album, so look that up.
         val song = (ranked.top as? SongItem)?.song
         val ref = song?.album
         if (song == null || ref?.id == null || !SearchRank.namesItsAlbum(query, song)) return@coroutineScope ranked
         val looked = asking.async { runCatching { album(ref.id) }.getOrNull() }
-        val page = try { kotlinx.coroutines.withTimeoutOrNull(ALBUM_MS) { looked.await() } } finally { looked.cancel() }
-        if (page?.releaseKind != "Album") return@coroutineScope ranked
+        val album = try { kotlinx.coroutines.withTimeoutOrNull(ALBUM_MS) { looked.await() } } finally { looked.cancel() }
+        if (album?.releaseKind != "Album") return@coroutineScope ranked
         SearchRank.withAlbumOnTop(ranked, com.prism.music.data.model.AlbumItem(
-            ref.id, page.title, listOfNotNull("Album", page.artists.firstOrNull()?.name ?: song.primaryArtist, page.year?.toString()).joinToString(" • "),
-            page.thumbnail, page.playlistId,
+            ref.id, album.title, listOfNotNull("Album", album.artists.firstOrNull()?.name ?: song.primaryArtist, album.year?.toString()).joinToString(" • "),
+            album.thumbnail, album.playlistId,
         ))
     }
 
@@ -587,10 +599,14 @@ class YouTubeMusic(
      * That card, and the songs (not videos) on the same page: they sometimes hold the song a title is known for when
      * the song search leaves it out ("halo": Beyoncé's, under a Halo game soundtrack card).
      */
-    suspend fun youtubeTop(query: String): Pair<BrowseItem?, List<SongItem>> {
-        fun read(res: JsonObject): Pair<BrowseItem?, List<SongItem>> {
+    suspend fun youtubeTop(query: String): Pair<BrowseItem?, List<SongItem>> =
+        topPage(query).let { (card, items) -> card to items.filterIsInstance<SongItem>().filter { !it.song.isVideo } }
+
+    /** YouTube Music's unfiltered search: its card, and every kind of result under it. */
+    private suspend fun topPage(query: String): Pair<BrowseItem?, List<BrowseItem>> {
+        fun read(res: JsonObject): Pair<BrowseItem?, List<BrowseItem>> {
             val card = res.findAll("musicCardShelfRenderer").firstOrNull()?.let { Parser.card(it) }
-            val songs = res.findAll("musicResponsiveListItemRenderer").mapNotNull { Parser.responsive(it) as? SongItem }.filter { !it.song.isVideo }
+            val songs = res.findAll("musicResponsiveListItemRenderer").mapNotNull { Parser.responsive(it) }.distinctBy { it.id }
             return card to songs
         }
         return searchAsked(query, SearchFilter.TOP, buildJsonObject { put("query", query) }, ::read) { it.first == null && it.second.isEmpty() }
@@ -598,7 +614,7 @@ class YouTubeMusic(
 
     /** [searchTop]'s requests: how long it waits for all of them, then for any, and for a title track's album. */
     private val ALL_KINDS_MS = 4_000L
-    private val AFTER_SONGS_MS = 1_000L
+    private val AFTER_SONGS_MS = 2_000L
     private val ANY_KIND_MS = 20_000L
     private val ALBUM_MS = 1_500L
     private val asking = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
@@ -619,9 +635,10 @@ class YouTubeMusic(
         var found = try {
             read(api.postSearch(body, urlQuery))
         } catch (e: InnerTubeException) {
-            // Refused without the account, new visitor id and all: signed in, the account can still ask.
+            // YouTube turns away anonymous searches from some addresses (403, late December 2026; Prism #931). Signed in,
+            // the account asks, and keeps asking for the rest of the session.
             if (!api.signedIn || e.code !in REFUSED) throw e
-            return read(api.post("search", body, urlQuery))
+            return read(api.post("search", body, urlQuery)).also { if (e.code == 403) searchWithAccount = true }
         }
         // Nothing at all can be a stale visitor id's doing: asked again with a new one.
         if (empty(found) && !nextPage && filter in FINDS_SONGS && api.refreshAfterNothing()) {
