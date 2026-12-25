@@ -414,13 +414,13 @@ class MediaTree(private val c: AppContainer) {
 
     private suspend fun foundPlaylist(name: String): VoicePick? {
         val item = listOf(SearchFilter.FEATURED_PLAYLISTS, SearchFilter.PLAYLISTS).firstNotNullOfOrNull { f ->
-            c.ytm.search(name, f).items.filterIsInstance<PlaylistItem>().firstOrNull()
+            c.ytm.search(name, f, typed = true).items.filterIsInstance<PlaylistItem>().firstOrNull()
         } ?: return null
         return listPick(item)
     }
 
     private suspend fun artistPick(name: String): VoicePick? {
-        val artists = c.ytm.search(name, SearchFilter.ARTISTS).items.filterIsInstance<ArtistItem>()
+        val artists = c.ytm.search(name, SearchFilter.ARTISTS, typed = true).items.filterIsInstance<ArtistItem>()
         val artist = artists.firstOrNull { VoiceSearch.names(it.title, name) >= 3 } ?: artists.firstOrNull() ?: return null
         val page = runCatching { c.ytm.artist(artist.id) }.getOrNull() ?: return null
         val list = page.shelves.flatMap { s -> s.items.filterIsInstance<SongItem>().map { it.song } }.filter { !it.isVideo }.distinctBy { it.id }
@@ -428,7 +428,7 @@ class MediaTree(private val c: AppContainer) {
     }
 
     private suspend fun albumPick(title: String, artist: String?): VoicePick? {
-        val albums = c.ytm.search(listOfNotNull(title, artist).joinToString(" "), SearchFilter.ALBUMS).items.filterIsInstance<AlbumItem>()
+        val albums = c.ytm.search(listOfNotNull(title, artist).joinToString(" "), SearchFilter.ALBUMS, typed = true).items.filterIsInstance<AlbumItem>()
         val album = albums.firstOrNull { VoiceSearch.names(it.title, title) >= 3 } ?: albums.firstOrNull() ?: return null
         val page = runCatching { c.ytm.album(album.id) }.getOrNull() ?: return null
         return page.songs.takeIf { it.isNotEmpty() }?.let { VoicePick(page.title, it) }
@@ -436,7 +436,7 @@ class MediaTree(private val c: AppContainer) {
 
     /** The best song for [text] (the listener's own taste first, as in Search), and a radio after it. */
     private suspend fun songPick(text: String): VoicePick? {
-        val found = c.ytm.search(text, SearchFilter.SONGS).items.filterIsInstance<SongItem>()
+        val found = c.ytm.search(text, SearchFilter.SONGS, typed = true).items.filterIsInstance<SongItem>()
         val taste = runCatching { c.taste.searchTaste() }.getOrDefault(com.prism.music.data.innertube.SearchRank.Taste.NONE)
         val best = found.withIndex().maxByOrNull { (i, item) -> com.prism.music.data.innertube.SearchRank.score(text, item, i, taste) }?.value?.song
             ?: return null

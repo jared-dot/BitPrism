@@ -470,7 +470,7 @@ fun PickArtistsScreen(onboarding: Boolean, bottomPadding: Dp, onDone: () -> Unit
         val q = searched
         value = null
         value = if (!q.isNullOrBlank()) {
-            runCatching { withContext(Dispatchers.IO) { c.ytm.search(q, SearchFilter.ARTISTS) } }.getOrNull()?.items
+            runCatching { withContext(Dispatchers.IO) { c.ytm.search(q, SearchFilter.ARTISTS, typed = true) } }.getOrNull()?.items
                 ?.filterIsInstance<ArtistItem>()?.map { Pickable(it.id, it.title, it.thumbnail) } ?: emptyList()
         } else {
             val g = genres ?: return@produceState

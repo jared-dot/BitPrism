@@ -42,6 +42,8 @@
     <string name="bp_party_leave">Leave party</string>
     <string name="bp_party_error">Unable to connect or command rejected. Check the code and server.</string>
     <string name="bp_party_copy">Play a copy of party queue</string>
+    <string name="bp_search_refused">YouTube is refusing searches from this connection. Sign in to YouTube Music, or try again in 10 minutes.</string>
+    <string name="bp_search_refused_account">YouTube refused this search. Try again in a few minutes. If it keeps happening, sign in to YouTube Music again.</string>
     <string name="bp_update_view">View release</string>
     <string name="bp_tour_tv_get">Get it on the TV from this phone: Settings, Speakers, TVs &amp; browser, Share BitPrism with a TV</string>
     <string name="bp_update_size">%1$s · %2$d MB</string>

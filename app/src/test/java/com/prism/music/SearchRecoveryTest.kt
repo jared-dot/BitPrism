@@ -70,59 +70,32 @@ class SearchRecoveryTest {
         assertEquals(listOf("old", null), asked.map { it.visitor })
     }
 
-    @Test fun nothingFoundIsAskedOnceMoreWithANewVisitorId() = runBlocking {
-        val ytm = ytm { visitor, _ -> 200 to if (visitor == "new") found else "{}" }
-        assertEquals(listOf("oRdxUFDoQe0"), ytm.finds())
-    }
-
-    @Test fun nothingToFindDoesNotKeepReadingThePage() = runBlocking {
-        val ytm = ytm { _, _ -> 200 to "{}" }
-        repeat(5) { assertEquals(emptyList<String>(), ytm.finds()) }
-        assertEquals("at start-up, and once for the first empty search", 2, pages)
-    }
-
-    @Test fun theAccountAsksWhenEverythingElseIsRefused() = runBlocking {
+    @Test fun signedInWhatsTypedGoesAsTheAccountOnly() = runBlocking {
         val ytm = ytm(signedIn = true) { _, account -> if (account) 200 to found else 403 to "{}" }
-        assertEquals(listOf("oRdxUFDoQe0"), ytm.finds())
-        assertEquals("not asked anonymously again", listOf(false, true), asked.map { it.account })
+        suspend fun typed(q: String) = ytm.search(q, SearchFilter.SONGS, typed = true).items.map { it.id }
+        assertEquals(listOf("oRdxUFDoQe0"), typed("beat it"))
+        assertEquals(listOf(true), asked.map { it.account })
+        typed(" Beat it")
+        assertEquals("found a moment ago: not asked again", 1, asked.size)
         asked.clear()
-        assertEquals(listOf("oRdxUFDoQe0"), ytm.finds())
-        assertEquals("the account from then on", listOf(true), asked.map { it.account })
-        asked.clear()
-        assertEquals("oRdxUFDoQe0", ytm.searchTop("beat it").top?.id)
-        assertEquals("two requests for Top results", 2, asked.size)
+        assertEquals("oRdxUFDoQe0", ytm.searchTop("thriller").top?.id)
+        assertEquals("two requests for Top results", listOf(true, true), asked.map { it.account })
     }
 
-    @Test fun playbackGetsANewVisitorIdWhenItsOwnIsRefused() {
-        var ids = 0
-        val visitors = mutableListOf<String?>()
-        val http = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
-            val req = chain.request()
-            val (code, text) = if (req.url.encodedPath.endsWith("visitor_id")) 200 to """{"responseContext":{"visitorData":"v${++ids}"}}""" else {
-                val v = req.header("X-Goog-Visitor-Id").also { visitors += it }
-                if (v == "v1") 403 to "{}" else 200 to """{"playabilityStatus":{"status":"OK"}}"""
-            }
-            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(code).message("fake")
-                .body(text.toResponseBody("application/json".toMediaType())).build()
-        }).build()
-        val api = InnerTube(http, { AppSettings() })
-        api.visionOsPlayer("oRdxUFDoQe0")
-        assertEquals(listOf("v1", "v2"), visitors)
-        // A refused link: the next lookup doesn't use that id again.
-        api.forgetVisionVisitor()
-        api.visionOsPlayer("oRdxUFDoQe0")
-        assertEquals("v3", visitors.last())
+    @Test fun lookupsStayAnonymousAndPauseOnceRefused() = runBlocking {
+        val ytm = ytm(signedIn = true) { _, account -> if (account) 200 to found else 403 to "{}" }
+        repeat(4) { try { ytm.finds(); fail("refused") } catch (e: InnerTubeException) { assertEquals(403, e.code) } }
+        assertEquals("one, and once more with a new visitor id", listOf(false, false), asked.map { it.account })
+        // What the listener searches goes on.
+        assertEquals(1, ytm.search("beat it", SearchFilter.SONGS, typed = true).items.size)
     }
 
-    @Test fun aSearchLeftHangingIsAskedAnotherWay() = runBlocking {
-        // The usual request never comes back; one without the visitor id does.
-        val ytm = ytm { visitor, _ -> if (visitor != null) { runCatching { Thread.sleep(15_000) }; 504 to "{}" } else 200 to found }
-        val started = System.nanoTime()
-        assertEquals(listOf("oRdxUFDoQe0"), ytm.finds())
-        org.junit.Assert.assertTrue((System.nanoTime() - started) / 1_000_000 < 8_000)
-        asked.clear()
-        assertEquals(listOf("oRdxUFDoQe0"), ytm.finds())
-        assertEquals("the way that answered goes first now", listOf<String?>(null), asked.map { it.visitor })
+    @Test fun aRefusedAccountIsAskedTwiceAtMost() = runBlocking {
+        val ytm = ytm(signedIn = true) { _, _ -> 403 to "{}" }
+        try { ytm.search("beat it", SearchFilter.SONGS, typed = true); fail("refused") } catch (e: InnerTubeException) {
+            assertEquals(tr(R.string.bp_search_refused_account), e.message)
+        }
+        assertEquals(listOf(true, true), asked.map { it.account })
     }
 
     @Test fun aKindThatHangsDoesNotHoldTheResults() = runBlocking {

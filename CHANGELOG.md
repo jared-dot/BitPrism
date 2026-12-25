@@ -4,13 +4,15 @@ What changed in each release. Older releases are described on the [Releases page
 
 ## BitPrism v1.0.9
 
-- **Search works again where YouTube refuses it (HTTP 403).** YouTube has started turning away anonymous searches from some addresses. Signed in, BitPrism now searches as your account when that happens, so those searches can show in your YouTube history. Signed out, search may stay refused until YouTube lets the address through.
-- **Far fewer requests.** Top results asks YouTube twice instead of seven times, and only once you search, not at every pause while typing. Live streams have their own chip instead of a row in Top results.
-- **Search doesn't wait on a stalled request.** When YouTube leaves one hanging, BitPrism asks again on a new connection, then as your account, and remembers the way that worked.
-- **Results sooner.** Once songs are in, slower kinds of results no longer hold the page back.
-- Playback diagnostics now note how each search request went and how long it took, never what was searched.
+YouTube has started refusing anonymous searches from some connections (HTTP 403). This release changes how BitPrism searches:
 
-**Testing note:** tested with the shorter BitPrism test set against simulated YouTube responses. The full suite was skipped, as for 1.0.8.
+- **Signed in, your searches go as your account**, as on YouTube Music's own site. They can show in your YouTube search history; pause that history in your Google Account if you don't want it.
+- **Signed out**, a refused search says so, and shows matches from your library and phone. BitPrism then waits 10 minutes before asking again.
+- **Lookups BitPrism makes by itself** (matching songs, videos and lyrics) stay anonymous, and pause too when refused.
+- **Far fewer requests.** Top results asks twice instead of seven times, only once you search. Suggestions wait for a longer pause, and a search made in the last 10 minutes isn't asked for again. Live streams have their own chip instead of a row in Top results.
+- A failed search has a Try again button, and playback diagnostics note how each search went, never what was searched.
+
+**Testing note:** passed the shorter BitPrism test set and signing verification, against simulated YouTube responses. The full suite was skipped, as for 1.0.8, because many of its tests still expect the original Prism, and to limit CI use.
 
 ## BitPrism v1.0.8
 

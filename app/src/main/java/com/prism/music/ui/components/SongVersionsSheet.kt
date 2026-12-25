@@ -95,8 +95,8 @@ fun SongVersionsSheet(song: Song, onDismiss: () -> Unit) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 coroutineScope {
-                    val songs = async { runCatching { c.ytm.search(words, SearchFilter.SONGS).items }.getOrDefault(emptyList()) }
-                    val videos = async { runCatching { c.ytm.search(words, SearchFilter.VIDEOS).items }.getOrDefault(emptyList()) }
+                    val songs = async { runCatching { c.ytm.search(words, SearchFilter.SONGS, typed = true).items }.getOrDefault(emptyList()) }
+                    val videos = async { runCatching { c.ytm.search(words, SearchFilter.VIDEOS, typed = true).items }.getOrDefault(emptyList()) }
                     val all = (songs.await() + videos.await()).filterIsInstance<SongItem>().map { it.song }
                     if (all.isEmpty()) throw java.io.IOException()
                     SongVersions.searched(song, all)

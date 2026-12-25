@@ -232,7 +232,9 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
             com.prism.music.data.innertube.SearchRank.predict(query, taste, mySearches, limit = 2)
         }
         suggestions.clear(); suggestions.addAll(mine)
-        delay(140)
+        // One request for a word, not one for every letter.
+        if (query.trim().length < 2) { suggestedItems.clear(); return@LaunchedEffect }
+        delay(350)
         val (s, items) = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { c.ytm.searchSuggestionsWithItems(query) } }
             .getOrDefault(emptyList<String>() to emptyList())
         suggestions.clear()
@@ -275,7 +277,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
             }
         } else {
             if (list == null) list = Load.Loading
-            list = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { c.ytm.search(live, filter) } }
+            list = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { c.ytm.search(live, filter, typed = true) } }
                 .fold({ continuation = it.continuation; Load.Ok(com.prism.music.data.ExplicitFilter.items(c.settings.current.behavior.explicitContent, it.items)) }, { if (it is kotlinx.coroutines.CancellationException) throw it; Load.Err(it.friendlyMessage(tr(R.string.search_failed))) })
         }
         loading = false
@@ -394,7 +396,17 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
         else if (filter == SearchFilter.TOP) {
             when (val r = top) {
                 null, Load.Loading -> LoadingState()
-                is Load.Err -> ErrorState(r.message)
+                is Load.Err -> if (inLibrary.isEmpty() && onPhoneHits.isEmpty()) ErrorState(r.message, onRetry = { tries++ })
+                else Column(Modifier.fillMaxSize()) {
+                    // YouTube wouldn't answer: what the library and the phone have for it still shows.
+                    ErrorState(r.message, onRetry = { tries++ })
+                    Box(Modifier.weight(1f)) {
+                        TopResults(TopSearch(null, emptyList()), live, inLibrary, onPhoneHits, emptyList(), contentBottomPadding, onSeeAll = { filter = it }, onSeePhone = { onPhone = true }, open = open, onSongs = { songs, i ->
+                            focus.clearFocus()
+                            c.player.playTapped(songs, i, com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.OTHER, tr(R.string.search)))
+                        }, onPlay = {})
+                    }
+                }
                 is Load.Ok -> TopResults(r.value, live, inLibrary, onPhoneHits, lyricHits, contentBottomPadding, onSeeAll = { filter = it }, onSeePhone = { onPhone = true }, open = open, onSongs = { songs, i ->
                     saveQuery(live); focus.clearFocus()
                     c.player.playTapped(songs, i, com.prism.music.playback.QueueSource(com.prism.music.playback.QueueKind.OTHER, tr(R.string.search)))
@@ -406,7 +418,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
             }
         } else when (val r = list) {
             null, Load.Loading -> LoadingState()
-            is Load.Err -> ErrorState(r.message)
+            is Load.Err -> ErrorState(r.message, onRetry = { tries++ })
             is Load.Ok -> Box(Modifier.fillMaxSize()) {
                 val resultsState = androidx.compose.foundation.lazy.rememberLazyListState()
                 // Select many (1.8.3): the songs among the results.
@@ -418,7 +430,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
                     if (continuation != null) item {
                         LaunchedEffect(continuation) {
                             val token = continuation ?: return@LaunchedEffect
-                            runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { c.ytm.search(live, filter, token) } }.onSuccess { more ->
+                            runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { c.ytm.search(live, filter, token, typed = true) } }.onSuccess { more ->
                                 continuation = more.continuation
                                 list = Load.Ok(r.value + com.prism.music.data.ExplicitFilter.items(c.settings.current.behavior.explicitContent, more.items).filter { n -> r.value.none { it.id == n.id } })
                             }.onFailure { continuation = null }

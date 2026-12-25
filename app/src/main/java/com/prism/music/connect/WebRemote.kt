@@ -231,7 +231,7 @@ class WebRemote(private val app: Application, private val c: AppContainer) : Rem
         if (query.isBlank()) return """{"songs":[]}"""
         val songs = runCatching {
             runBlocking(Dispatchers.IO) {
-                withTimeoutOrNull(15_000) { c.ytm.search(query, SearchFilter.SONGS).items.filterIsInstance<SongItem>().map { it.song }.take(25) }
+                withTimeoutOrNull(15_000) { c.ytm.search(query, SearchFilter.SONGS, typed = true).items.filterIsInstance<SongItem>().map { it.song }.take(25) }
             }
         }.getOrNull() ?: return """{"songs":[],"error":"Search didn't answer. Try again."}"""
         return """{"songs":${json.encodeToString(kotlinx.serialization.builtins.ListSerializer(RSong.serializer()), songs.map(::rsong))}}"""

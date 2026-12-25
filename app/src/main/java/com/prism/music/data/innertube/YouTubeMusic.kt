@@ -531,8 +531,8 @@ class YouTubeMusic(
         val kinds = listOf(SearchFilter.SONGS)
         // YouTube's own "Top result" card, from its unfiltered search: it reads abbreviations and typos well.
         // Asked apart from this search, so one kind YouTube leaves hanging never keeps the others off the screen.
-        val top = asking.async { runCatching { topPage(query) } }
-        val asked = kinds.map { f -> f to asking.async { runCatching { search(query, f).items } } }
+        val top = asking.async { runCatching { topPage(query, typed = true) } }
+        val asked = kinds.map { f -> f to asking.async { runCatching { search(query, f, typed = true).items } } }
         @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
         fun <T> kotlinx.coroutines.Deferred<T>.ready(): T? = if (isCompleted && !isCancelled) getCompleted() else null
         val attempts: List<Pair<SearchFilter, Result<List<BrowseItem>>>>
@@ -603,13 +603,13 @@ class YouTubeMusic(
         topPage(query).let { (card, items) -> card to items.filterIsInstance<SongItem>().filter { !it.song.isVideo } }
 
     /** YouTube Music's unfiltered search: its card, and every kind of result under it. */
-    private suspend fun topPage(query: String): Pair<BrowseItem?, List<BrowseItem>> {
+    private suspend fun topPage(query: String, typed: Boolean = false): Pair<BrowseItem?, List<BrowseItem>> {
         fun read(res: JsonObject): Pair<BrowseItem?, List<BrowseItem>> {
             val card = res.findAll("musicCardShelfRenderer").firstOrNull()?.let { Parser.card(it) }
             val songs = res.findAll("musicResponsiveListItemRenderer").mapNotNull { Parser.responsive(it) }.distinctBy { it.id }
             return card to songs
         }
-        return searchAsked(query, SearchFilter.TOP, buildJsonObject { put("query", query) }, ::read) { it.first == null && it.second.isEmpty() }
+        return searchAsked(query, SearchFilter.TOP, buildJsonObject { put("query", query) }, ::read, typed = typed) { it.first == null && it.second.isEmpty() }
     }
 
     /** [searchTop]'s requests: how long it waits for all of them, then for any, and for a title track's album. */
@@ -617,32 +617,61 @@ class YouTubeMusic(
     private val AFTER_SONGS_MS = 2_000L
     private val ANY_KIND_MS = 20_000L
     private val ALBUM_MS = 1_500L
+    private val PAUSE_MS = 10 * 60_000L
+    private val RECENT_MS = 10 * 60_000L
     private val asking = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
-    /** The answers with which YouTube turns a request away, whatever was searched. */
-    private val REFUSED = setOf(400, 401, 403)
-    private val FINDS_SONGS = setOf(SearchFilter.SONGS, SearchFilter.TOP)
+    /**
+     * YouTube turned an anonymous search away (403: late December 2026 it began to, for some addresses): none is asked for
+     * [PAUSE_MS], since every further one only keeps the address refused.
+     */
+    @Volatile private var pausedUntil = 0L
+
+    /** What was found for the searches made lately, so the same one isn't asked for again (Back, another chip and back). */
+    private val recent = object : LinkedHashMap<String, Pair<Long, Any>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, Any>>) = size > 40
+    }
 
     /** #396: searches go with the account for the rest of the session ([SearchAccount]). */
     @Volatile private var searchWithAccount = false
 
     /**
-     * A search request read by [read]: without the account (signed in, YouTube keeps every search in the account's
-     * history, #27), unless [SearchAccount] says it goes with it, or asks it again with it when nothing was found.
+     * A search request read by [read]. [typed]: made by the listener, so signed in it goes as the account, as YouTube
+     * Music's own site does (it then shows in the account's search history, as there); refused, [InnerTube.post] has
+     * renewed the session and asked once more already, and that's the end of it. Prism's own lookups (matching songs,
+     * videos, lyrics) stay without the account (#27), unless [SearchAccount] says otherwise (Korea, #396).
      */
-    private suspend fun <T> searchAsked(query: String, filter: SearchFilter, body: JsonObject, read: (JsonObject) -> T, nextPage: Boolean = false, urlQuery: String = "", empty: (T) -> Boolean): T {
-        if (SearchAccount.withAccount(api.signedIn, searchWithAccount)) return read(api.post("search", body, urlQuery))
-        var found = try {
-            read(api.postSearch(body, urlQuery))
-        } catch (e: InnerTubeException) {
-            // YouTube turns away anonymous searches from some addresses (403, late December 2026; Prism #931). Signed in,
-            // the account asks, and keeps asking for the rest of the session.
-            if (!api.signedIn || e.code !in REFUSED) throw e
-            return read(api.post("search", body, urlQuery)).also { if (e.code == 403) searchWithAccount = true }
+    private suspend fun <T : Any> searchAsked(query: String, filter: SearchFilter, body: JsonObject, read: (JsonObject) -> T, nextPage: Boolean = false, urlQuery: String = "", typed: Boolean = false, empty: (T) -> Boolean): T {
+        if (!typed) return anonymousSearch(query, filter, body, read, nextPage, urlQuery, empty)
+        val key = "${api.signedIn} ${api.pageLanguage} $filter ${query.trim().lowercase()}"
+        if (!nextPage) synchronized(recent) { recent[key]?.takeIf { System.currentTimeMillis() - it.first in 0 until RECENT_MS } }?.let {
+            @Suppress("UNCHECKED_CAST") return it.second as T
         }
-        // Nothing at all can be a stale visitor id's doing: asked again with a new one.
-        if (empty(found) && !nextPage && filter in FINDS_SONGS && api.refreshAfterNothing()) {
-            found = try { read(api.postSearch(body, urlQuery)) } catch (e: java.io.IOException) { found }
+        val started = System.nanoTime()
+        fun note(said: String) = runCatching {
+            com.prism.music.playback.AudioDiagnostics.log("search", "${filter.name.lowercase()}, ${if (api.signedIn) "as the account" else "signed out"}: $said in ${(System.nanoTime() - started) / 1_000_000} ms")
+        }
+        val found = try {
+            if (api.signedIn) read(api.post("search", body, urlQuery)) else anonymousSearch(query, filter, body, read, nextPage, urlQuery, empty)
+        } catch (e: java.io.IOException) {
+            note("${e.javaClass.simpleName} ${(e as? InnerTubeException)?.code ?: ""}")
+            if (e is InnerTubeException && (e.code == 401 || e.code == 403))
+                throw InnerTubeException(tr(if (api.signedIn) R.string.bp_search_refused_account else R.string.bp_search_refused), e.code)
+            throw e
+        }
+        note(if (empty(found)) "nothing" else "found")
+        if (!nextPage && !empty(found)) synchronized(recent) { recent[key] = System.currentTimeMillis() to found }
+        return found
+    }
+
+    private suspend fun <T> anonymousSearch(query: String, filter: SearchFilter, body: JsonObject, read: (JsonObject) -> T, nextPage: Boolean, urlQuery: String, empty: (T) -> Boolean): T {
+        if (SearchAccount.withAccount(api.signedIn, searchWithAccount)) return read(api.post("search", body, urlQuery))
+        if (System.currentTimeMillis() < pausedUntil) throw InnerTubeException("Anonymous searches are paused", 403)
+        val found = try {
+            read(api.postAnonymous("search", body, urlQuery))
+        } catch (e: InnerTubeException) {
+            if (e.code == 403) pausedUntil = System.currentTimeMillis() + PAUSE_MS
+            throw e
         }
         if (!SearchAccount.askAgain(api.signedIn, query, filter, empty(found), nextPage)) return found
         val again = try { read(api.post("search", body, urlQuery)) } catch (e: java.io.IOException) { return found }
@@ -651,7 +680,8 @@ class YouTubeMusic(
         return again
     }
 
-    suspend fun search(query: String, filter: SearchFilter, continuation: String? = null): SearchResult {
+    /** [typed]: searched by the listener, not looked up by Prism ([searchAsked]). */
+    suspend fun search(query: String, filter: SearchFilter, continuation: String? = null, typed: Boolean = false): SearchResult {
         if (filter == SearchFilter.LIVE) return searchLive(query, continuation)
         val body = if (continuation != null) buildJsonObject { put("continuation", continuation) } else buildJsonObject {
             put("query", query)
@@ -661,7 +691,7 @@ class YouTubeMusic(
         return searchAsked(query, filter, body, { res ->
             val items = res.findAll("musicResponsiveListItemRenderer").mapNotNull { Parser.responsive(it) }
             SearchResult(items, Parser.continuation(res.obj("contents") ?: res.obj("continuationContents")))
-        }, nextPage = continuation != null, urlQuery = urlQuery) { it.items.isEmpty() }
+        }, nextPage = continuation != null, urlQuery = urlQuery, typed = typed) { it.items.isEmpty() }
     }
 
     private suspend fun searchLive(query: String, continuation: String?): SearchResult {

@@ -156,8 +156,8 @@ fun PodcastsScreen(bottomPadding: Dp, showBack: Boolean = true) {
             .filter { EpisodeSearch.matches(it, q) || libraryMatches(q, it.song.artistText) }
         if (!online) { value = PodcastSearch(q, localShows, localEpisodes, true); return@produceState }
         coroutineScope {
-            val shows = async { podcastResult { c.ytm.search(q, com.prism.music.data.innertube.SearchFilter.PODCASTS).items.filterIsInstance<PodcastItem>() } }
-            val eps = async { podcastResult { c.ytm.search(q, com.prism.music.data.innertube.SearchFilter.EPISODES).items.filterIsInstance<SongItem>().map { Episode(it.song, null, null) } } }
+            val shows = async { podcastResult { c.ytm.search(q, com.prism.music.data.innertube.SearchFilter.PODCASTS, typed = true).items.filterIsInstance<PodcastItem>() } }
+            val eps = async { podcastResult { c.ytm.search(q, com.prism.music.data.innertube.SearchFilter.EPISODES, typed = true).items.filterIsInstance<SongItem>().map { Episode(it.song, null, null) } } }
             val a = shows.await(); val b = eps.await()
             value = PodcastSearch(q, (localShows + a.getOrDefault(emptyList())).distinctBy { it.id },
                 (localEpisodes + b.getOrDefault(emptyList())).distinctBy { it.song.id }, a.isFailure || b.isFailure)

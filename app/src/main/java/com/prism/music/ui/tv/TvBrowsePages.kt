@@ -50,7 +50,7 @@ internal object TvSearchHistory {
 }
 
 /** How long typing pauses before the results are asked for (each key on a TV keyboard is slow; this keeps up). */
-private const val TYPE_PAUSE_MS = 450L
+private const val TYPE_PAUSE_MS = 1_200L
 
 /** The rows Search shows under the top result and the songs, in this order (as the phone's Top results). */
 private val SEARCH_ROWS = listOf(SearchFilter.ALBUMS, SearchFilter.ARTISTS, SearchFilter.PLAYLISTS, SearchFilter.VIDEOS)

@@ -2,7 +2,6 @@ package com.prism.music.data.innertube
 
 import com.prism.music.data.prefs.AppSettings
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -43,9 +42,6 @@ class InnerTube(
         private const val REFRESH_GAP_MS = 10_000L
         /** After a page that couldn't be read (opened offline), how long until it's tried again. */
         private const val VERSION_RETRY_MS = 30_000L
-        /** [postSearch]: how long a way has before the next is asked too, and how long a try on a new connection may take. */
-        private const val SEARCH_NEXT_MS = 1_800L
-        private const val SEARCH_CALL_MS = 12_000L
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
         private val JSON_TYPE = "application/json".toMediaType()
@@ -147,7 +143,7 @@ class InnerTube(
         return "SAPISIDHASH ${ts}_${sha1("$ts $sapisid $origin")}"
     }
 
-    private fun context(anonymous: Boolean = false, visitor: Boolean = true): JsonObject = buildJsonObject {
+    private fun context(anonymous: Boolean = false): JsonObject = buildJsonObject {
         val s = current
         putJsonObject("client") {
             put("clientName", "WEB_REMIX")
@@ -156,14 +152,14 @@ class InnerTube(
             put("gl", gl)
             put("platform", "DESKTOP")
             put("userAgent", USER_AGENT)
-            if (visitor && visitorData.isNotBlank() && !plainContext) put("visitorData", visitorData)
+            if (visitorData.isNotBlank() && !plainContext) put("visitorData", visitorData)
         }
         putJsonObject("user") {
             if (s.isLoggedIn && !anonymous) onBehalfOfUser()?.let { put("onBehalfOfUser", it) }
         }
     }
 
-    private fun Request.Builder.applyHeaders(anonymous: Boolean = false, visitor: Boolean = true): Request.Builder {
+    private fun Request.Builder.applyHeaders(anonymous: Boolean = false): Request.Builder {
         val s = current
         header("User-Agent", USER_AGENT)
         header("Origin", ORIGIN)
@@ -171,7 +167,7 @@ class InnerTube(
         header("X-Origin", ORIGIN)
         header("X-YouTube-Client-Name", "67")
         header("X-YouTube-Client-Version", clientVersion)
-        if (visitor && visitorData.isNotBlank() && !plainContext) header("X-Goog-Visitor-Id", visitorData)
+        if (visitorData.isNotBlank() && !plainContext) header("X-Goog-Visitor-Id", visitorData)
         if (s.isLoggedIn && !anonymous) {
             header("Cookie", s.cookie)
             authorization()?.let { header("Authorization", it) }
@@ -255,9 +251,6 @@ class InnerTube(
         refreshGaveNew
     }
 
-    /** A search that found nothing: a new visitor id to ask it with again, at most every ten minutes ([refreshIdentity]). */
-    suspend fun refreshAfterNothing(): Boolean = withContext(Dispatchers.IO) { refreshIdentity(10 * 60_000L) }
-
     /** [send] once more after [refreshIdentity], when YouTube refused it (401, 403). The second answer stands. */
     private inline fun <T> retryRefused(send: () -> T): T = try {
         send()
@@ -285,9 +278,9 @@ class InnerTube(
             retryRefused { postOrPlain(endpoint, body, query, anonymous = false) }
         }
 
-    private fun postOrPlain(endpoint: String, body: JsonObject, query: String, anonymous: Boolean, onCall: (okhttp3.Call) -> Unit = {}): JsonObject {
+    private fun postOrPlain(endpoint: String, body: JsonObject, query: String, anonymous: Boolean): JsonObject {
         try {
-            return postOnce(endpoint, body, query, anonymous, onCall = onCall)
+            return postOnce(endpoint, body, query, anonymous)
         } catch (e: InnerTubeException) {
             // "Request contains an invalid argument": seen right after signing in (a brand-account delegation or
             // visitor id YouTube won't take, or an odd region). The plain request usually goes through; keep to it.
@@ -295,7 +288,7 @@ class InnerTube(
             plainContext = true
             android.util.Log.w("InnerTube", "$endpoint refused (${e.message}); retrying with a plain context")
             try {
-                return postOnce(endpoint, body, query, anonymous, onCall = onCall)
+                return postOnce(endpoint, body, query, anonymous)
             } catch (again: InnerTubeException) {
                 plainContext = false
                 throw e
@@ -315,63 +308,6 @@ class InnerTube(
             // while the rest of Prism, which goes through [post], carried on.
             retryRefused { postOrPlain(endpoint, body, query, anonymous = true) }
         }
-
-    /** Connections of its own, over IPv4 and HTTP/1.1: a stalled one [http] keeps using isn't used again here. */
-    private val spare: OkHttpClient by lazy {
-        http.newBuilder().dns(com.prism.music.data.stream.Ipv4OnlyDns()).protocols(listOf(okhttp3.Protocol.HTTP_1_1))
-            .connectionPool(okhttp3.ConnectionPool()).callTimeout(SEARCH_CALL_MS, java.util.concurrent.TimeUnit.MILLISECONDS).build()
-    }
-    private val asking = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
-    /** The way that answered when the usual one stalled: it goes first for the rest of the session. */
-    @Volatile private var searchWay = 0
-
-    /**
-     * A search, asked without the account ([postAnonymous]). YouTube (or the network) can leave one hanging instead of
-     * refusing it, which no retry ever saw: after [SEARCH_NEXT_MS] it's also asked another way, and the first answer
-     * wins: 1. as ever; 2. on a new IPv4 connection without the visitor id; 3. the same as the account, signed in.
-     * A refusal is thrown at once, for the caller's own second chances. Each try is in the diagnostics, never the words.
-     */
-    suspend fun postSearch(body: JsonObject, query: String = ""): JsonObject {
-        withContext(Dispatchers.IO) { ensureClientVersion() }
-        val ways = listOf("usual", "new connection", "account").take(if (signedIn) 3 else 2)
-        val order = ways.indices.sortedBy { if (it == searchWay) -1 else it }
-        val answers = kotlinx.coroutines.channels.Channel<Pair<Int, Result<JsonObject>>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
-        val calls = java.util.concurrent.ConcurrentLinkedQueue<okhttp3.Call>()
-        fun start(way: Int) = asking.launch {
-            val from = System.nanoTime()
-            val r = runCatching {
-                when (way) {
-                    // Signed in, a refusal goes straight to the account ([YouTubeMusic]): asking anonymously again only adds
-                    // to the requests YouTube is turning this address away for.
-                    0 -> if (signedIn) postOrPlain("search", body, query, anonymous = true, onCall = { calls += it })
-                        else retryRefused { postOrPlain("search", body, query, anonymous = true, onCall = { calls += it }) }
-                    else -> postOnce("search", body, query, anonymous = way == 1, visitor = way != 1, via = spare, onCall = { calls += it })
-                }
-            }
-            val said = r.exceptionOrNull()?.let { "${it.javaClass.simpleName} ${(it as? InnerTubeException)?.code ?: ""}".trim() } ?: "answered"
-            runCatching { com.prism.music.playback.AudioDiagnostics.log("search", "${ways[way]}: $said in ${(System.nanoTime() - from) / 1_000_000} ms") }
-            answers.trySend(way to r)
-        }
-        try {
-            var next = 0
-            var waiting = 0
-            var failed: Throwable? = null
-            while (true) {
-                if (next < order.size) { start(order[next++]); waiting++ }
-                val got = if (next < order.size) kotlinx.coroutines.withTimeoutOrNull(SEARCH_NEXT_MS) { answers.receive() } else answers.receive()
-                if (got == null) continue
-                waiting--
-                val (way, r) = got
-                r.onSuccess { if (way != 0) searchWay = way; return it }
-                val e = r.exceptionOrNull()!!
-                if (way == 0 && e is InnerTubeException) throw e
-                if (failed == null || way == 0) failed = e
-                if (waiting == 0 && next >= order.size) throw failed!!
-            }
-        } finally {
-            calls.forEach { it.cancel() }
-        }
-    }
 
     /**
      * The channels of the Google account at [authUser] (0 = the first signed in on [cookie]'s session), as YouTube's
@@ -439,17 +375,17 @@ class InnerTube(
         }
     }
 
-    private fun postOnce(endpoint: String, body: JsonObject, query: String, anonymous: Boolean = false, visitor: Boolean = true, via: OkHttpClient = http, onCall: (okhttp3.Call) -> Unit = {}): JsonObject {
+    private fun postOnce(endpoint: String, body: JsonObject, query: String, anonymous: Boolean = false): JsonObject {
         val payload = buildJsonObject {
-            put("context", context(anonymous, visitor))
+            put("context", context(anonymous))
             body.forEach { (k, v) -> put(k, v) }
         }
         val req = Request.Builder()
             .url("$BASE$endpoint?prettyPrint=false$query")
             .post(payload.toString().toRequestBody(JSON_TYPE))
-            .applyHeaders(anonymous, visitor)
+            .applyHeaders(anonymous)
             .build()
-        return via.newCall(req).also(onCall).execute().use { resp ->
+        return http.newCall(req).execute().use { resp ->
             val text = resp.body.string()
             if (!resp.isSuccessful) {
                 val msg = runCatching { json.parseToJsonElement(text).str("error", "message") }.getOrNull()
