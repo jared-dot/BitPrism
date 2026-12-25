@@ -26,8 +26,8 @@ android {
         applicationId = "com.jared.prismglass"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
         buildConfigField("int", "UPSTREAM_FEATURE_VERSION", "71")
         vectorDrawables { useSupportLibrary = true }
         // The name under the launcher icon; a side-by-side build (below) is called "BitPrism Dev" so it can't be mistaken for Prism.

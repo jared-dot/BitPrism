@@ -233,7 +233,7 @@ fun TvSettingsPlace(nav: TvNav) {
         ),
         TvSettingGroup(tr(R.string.about_3), PrismIcons.Info, emptyList()) to listOf(
             TvSettingRow(TvSetting(tr(R.string.tv_version, BuildConfig.VERSION_NAME)), TvSettingAction.Run {}),
-        ),
+        ) + tvUpdateRows(),
     )
     val rows = groups.getOrNull(group)?.second.orEmpty()
     Box(Modifier.fillMaxSize()) {

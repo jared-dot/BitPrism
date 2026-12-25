@@ -38,6 +38,10 @@ class InnerTube(
     companion object {
         const val BASE = "https://music.youtube.com/youtubei/v1/"
         const val ORIGIN = "https://music.youtube.com"
+        /** Requests refused together share one reading of the web app's page. */
+        private const val REFRESH_GAP_MS = 10_000L
+        /** After a page that couldn't be read (opened offline), how long until it's tried again. */
+        private const val VERSION_RETRY_MS = 30_000L
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
         private val JSON_TYPE = "application/json".toMediaType()
@@ -66,7 +70,24 @@ class InnerTube(
     /** The visitor id read at start-up, used until the saved one comes through the settings. */
     @Volatile
     private var fetchedVisitor = ""
-    private val visitorData: String get() = current.visitorData.ifBlank { fetchedVisitor }
+
+    /** Which sign-in (or none) something was read for. In memory only, never logged. */
+    private class ReadFor(account: AppSettings) {
+        val cookie = account.cookie
+        private val authUser = account.authUser
+        private val dataSyncId = account.dataSyncId
+        fun still(s: AppSettings) = s.cookie == cookie && s.authUser == authUser && s.dataSyncId == dataSyncId
+    }
+
+    /**
+     * A visitor id read again after YouTube refused one (Prism 1.9.0's fix), with the account it was read for: it wins
+     * over the saved one only while that account is in use.
+     */
+    @Volatile
+    private var refreshedVisitor: Pair<ReadFor, String>? = null
+    private val visitorData: String get() = current.let { s ->
+        refreshedVisitor?.takeIf { (account, _) -> account.still(s) }?.second ?: s.visitorData.ifBlank { fetchedVisitor }
+    }
 
     private val locale: Locale get() = Locale.getDefault()
 
@@ -163,25 +184,84 @@ class InnerTube(
      * YouTube answers differently, and Top results lost "After Hours" by The Weeknd from its albums that way.
      */
     private suspend fun ensureClientVersion() {
-        if (versionChecked) return
+        if (!versionDue()) return
         versionLock.lock()
         try {
-            if (!versionChecked) fetchClientVersion()
+            // Opened offline, the page can't be read: it's tried again later rather than never, or every request went
+            // out with the built-in version and no visitor id until Prism was restarted.
+            if (versionDue()) {
+                versionChecked = fetchClientVersion()
+                versionTriedAt = System.nanoTime()
+            }
         } finally {
-            versionChecked = true
             versionLock.unlock()
         }
     }
 
-    private fun fetchClientVersion() {
+    @Volatile
+    private var versionTriedAt: Long? = null
+
+    private fun versionDue(): Boolean =
+        !versionChecked && versionTriedAt.let { it == null || System.nanoTime() - it > VERSION_RETRY_MS * 1_000_000 }
+
+    /** Whether the page was read and named its version. */
+    private fun fetchClientVersion(): Boolean {
+        var read = false
         runCatching {
             val req = Request.Builder().url(ORIGIN).header("User-Agent", USER_AGENT).build()
             val html = http.newCall(req).execute().use { it.body.string() }
-            Regex("\"INNERTUBE_CLIENT_VERSION\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let { clientVersion = it }
+            Regex("\"INNERTUBE_CLIENT_VERSION\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let { clientVersion = it; read = true }
             if (current.visitorData.isBlank()) {
                 Regex("\"VISITOR_DATA\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let { fetchedVisitor = it; saveVisitorData(it) }
             }
         }
+        return read
+    }
+
+    private val refreshLock = Any()
+    private var refreshedAt: Long? = null
+    private var refreshGaveNew = false
+
+    /**
+     * The client version and visitor id read at start-up (or saved long ago) go stale, and YouTube then refuses every
+     * request that carries them, or answers searches with nothing. Reads both again; the new visitor id replaces the
+     * saved one. Not more than once in [gapMs]: requests that fail together share one reading. True when there's
+     * something new to ask with. Signed in, the page is read as the account, so an anonymous visitor id never replaces
+     * its own.
+     */
+    private fun refreshIdentity(gapMs: Long): Boolean = synchronized(refreshLock) {
+        val last = refreshedAt
+        if (last != null && System.nanoTime() - last < gapMs * 1_000_000) return@synchronized refreshGaveNew && gapMs == REFRESH_GAP_MS
+        refreshGaveNew = false
+        runCatching {
+            val s = current
+            val account = ReadFor(s)
+            val before = clientVersion to visitorData
+            val req = Request.Builder().url(ORIGIN).header("User-Agent", USER_AGENT)
+                .apply { if (s.isLoggedIn) header("Cookie", account.cookie) }.build()
+            val html = http.newCall(req).execute().use { it.body.string() }
+            Regex("\"INNERTUBE_CLIENT_VERSION\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let { clientVersion = it }
+            Regex("\"VISITOR_DATA\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)?.let {
+                // Not when the account changed while the page loaded: this one isn't the new account's.
+                if (account.still(current)) { refreshedVisitor = account to it; saveVisitorData(it) }
+            }
+            refreshGaveNew = before != clientVersion to visitorData
+        }
+        refreshedAt = System.nanoTime()
+        refreshGaveNew
+    }
+
+    /** A search that found nothing: a new visitor id to ask it with again, at most every ten minutes ([refreshIdentity]). */
+    suspend fun refreshAfterNothing(): Boolean = withContext(Dispatchers.IO) { refreshIdentity(10 * 60_000L) }
+
+    /** [send] once more after [refreshIdentity], when YouTube refused it (401, 403). The second answer stands. */
+    private inline fun <T> retryRefused(send: () -> T): T = try {
+        send()
+    } catch (e: InnerTubeException) {
+        if (e.code != 401 && e.code != 403) throw e
+        android.util.Log.w("InnerTube", "YouTube Music answered ${e.code}; reading its client version and visitor id again, then once more")
+        refreshIdentity(REFRESH_GAP_MS)
+        send()
     }
 
     /** Reads VISITOR_DATA and DATASYNC_ID for a freshly signed-in cookie. */
@@ -198,22 +278,26 @@ class InnerTube(
     suspend fun post(endpoint: String, body: JsonObject = JsonObject(emptyMap()), query: String = ""): JsonObject =
         withContext(Dispatchers.IO) {
             ensureClientVersion()
+            retryRefused { postOrPlain(endpoint, body, query, anonymous = false) }
+        }
+
+    private fun postOrPlain(endpoint: String, body: JsonObject, query: String, anonymous: Boolean): JsonObject {
+        try {
+            return postOnce(endpoint, body, query, anonymous)
+        } catch (e: InnerTubeException) {
+            // "Request contains an invalid argument": seen right after signing in (a brand-account delegation or
+            // visitor id YouTube won't take, or an odd region). The plain request usually goes through; keep to it.
+            if (e.code != 400 || plainContext) throw e
+            plainContext = true
+            android.util.Log.w("InnerTube", "$endpoint refused (${e.message}); retrying with a plain context")
             try {
-                postOnce(endpoint, body, query)
-            } catch (e: InnerTubeException) {
-                // "Request contains an invalid argument": seen right after signing in (a brand-account delegation or
-                // visitor id YouTube won't take, or an odd region). The plain request usually goes through; keep to it.
-                if (e.code != 400 || plainContext) throw e
-                plainContext = true
-                android.util.Log.w("InnerTube", "$endpoint refused (${e.message}); retrying with a plain context")
-                try {
-                    postOnce(endpoint, body, query)
-                } catch (again: InnerTubeException) {
-                    plainContext = false
-                    throw e
-                }
+                return postOnce(endpoint, body, query, anonymous)
+            } catch (again: InnerTubeException) {
+                plainContext = false
+                throw e
             }
         }
+    }
 
     /**
      * The same request without the account (no cookies, no brand-account delegation; the visitor id stays). For
@@ -223,7 +307,9 @@ class InnerTube(
     suspend fun postAnonymous(endpoint: String, body: JsonObject = JsonObject(emptyMap()), query: String = ""): JsonObject =
         withContext(Dispatchers.IO) {
             ensureClientVersion()
-            postOnce(endpoint, body, query, anonymous = true)
+            // The same second chances as [post]: without them a visitor id YouTube stopped taking broke every search
+            // while the rest of Prism, which goes through [post], carried on.
+            retryRefused { postOrPlain(endpoint, body, query, anonymous = true) }
         }
 
     /**

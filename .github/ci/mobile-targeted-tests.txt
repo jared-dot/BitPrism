@@ -28,3 +28,6 @@ com.prism.music.playback.SpeedOutputTest
 com.prism.music.VocalStemProcessorTest
 com.prism.music.data.canvas.ArtistArtworkParserTest
 com.prism.music.TourTest
+com.prism.music.SearchRecoveryTest
+com.prism.music.SearchWithAccountTest
+com.prism.music.SpeakersTvsBrowserPageTest

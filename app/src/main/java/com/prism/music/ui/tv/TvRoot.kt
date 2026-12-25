@@ -129,6 +129,18 @@ fun TvRoot(link: kotlinx.coroutines.flow.MutableStateFlow<android.net.Uri?> = re
         }
         val holder = rememberSaveableStateHolder()
         val top = stack.lastOrNull()
+        // A phone playing here: its song's lyrics fill the screen by themselves, once each time it starts. Back goes to
+        // the player, and then to where the TV was. The first run and a pairing finish first.
+        val following by com.prism.music.connect.TvFollower.following.collectAsState()
+        val busy = top is TvRoute.Pair || top == TvRoute.Welcome
+        var shownFor by remember { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(following, busy) {
+            if (!following) shownFor = false
+            else if (!busy && !shownFor) {
+                shownFor = true
+                if (top != TvRoute.Lyrics && top != TvRoute.Video) { nav.go(TvRoute.Player); nav.go(TvRoute.Lyrics) }
+            }
+        }
         val pick: (TvSection) -> Unit = { section = it; memory.opening("section:${it.name}") }
         // The song only (not its progress, which moves twice a second): the shell redraws when it changes, not as it plays.
         val playingNow by c.player.currentSong.collectAsState()
@@ -175,6 +187,8 @@ fun TvRoot(link: kotlinx.coroutines.flow.MutableStateFlow<android.net.Uri?> = re
             }
             // A phone bringing its Prism here: a card in the corner over any screen (never takes focus).
             TvBringBanner()
+            // A newer BitPrism, over the places only: never over a song, a video or the first run.
+            TvUpdatePanel(allowed = top == null, under = sectionKey)
         } } }
     }
 }

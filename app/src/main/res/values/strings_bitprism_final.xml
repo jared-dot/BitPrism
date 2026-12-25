@@ -22,10 +22,10 @@
     <string name="bp_update_available">New compatible release available</string>
     <string name="bp_update_prerelease">Include pre-releases</string>
     <string name="bp_update_auto">Automatic update checks</string>
-    <string name="bp_update_auto_detail">Check daily on unmetered connections when the battery is not low. Notifications require compatible published release metadata.</string>
+    <string name="bp_update_auto_detail">When you open BitPrism, at most once an hour, and once a day in the background on Wi-Fi.</string>
     <string name="bp_update_check">Check for updates</string>
     <string name="bp_update_working">Checking or downloading…</string>
-    <string name="bp_update_none">No compatible release metadata found.</string>
+    <string name="bp_update_none">You have the latest version.</string>
     <string name="bp_update_failed">Unable to check releases. Try again later.</string>
     <string name="bp_update_download">Download APK</string>
     <string name="bp_update_verified">APK signature, identity and version verified.</string>
@@ -42,5 +42,7 @@
     <string name="bp_party_leave">Leave party</string>
     <string name="bp_party_error">Unable to connect or command rejected. Check the code and server.</string>
     <string name="bp_party_copy">Play a copy of party queue</string>
+    <string name="bp_update_view">View release</string>
+    <string name="bp_tour_tv_get">Get it on the TV from this phone: Settings, Speakers, TVs &amp; browser, Share BitPrism with a TV</string>
     <string name="bp_update_size">%1$s · %2$d MB</string>
 </resources>

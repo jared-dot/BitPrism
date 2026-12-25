@@ -131,5 +131,8 @@ class MobileIntegrationTest {
         assertFalse(UpdateCoordinator.stale(now, now - 5000, 0))
         assertFalse(UpdateCoordinator.stale(now, 0, now + 1))
         assertTrue(UpdateCoordinator.stale(now, now - UpdateCoordinator.DAY, now))
+        // Opening BitPrism asks again after an hour.
+        assertTrue(UpdateCoordinator.stale(now, now - UpdateCoordinator.HOUR, 0))
+        assertFalse(UpdateCoordinator.stale(now, now - UpdateCoordinator.HOUR + 1, 0))
     }
 }

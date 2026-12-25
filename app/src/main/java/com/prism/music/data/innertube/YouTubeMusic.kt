@@ -564,6 +564,10 @@ class YouTubeMusic(
         return searchAsked(query, SearchFilter.TOP, buildJsonObject { put("query", query) }, ::read) { it.first == null && it.second.isEmpty() }
     }
 
+    /** The answers with which YouTube turns a request away, whatever was searched. */
+    private val REFUSED = setOf(400, 401, 403)
+    private val FINDS_SONGS = setOf(SearchFilter.SONGS, SearchFilter.TOP)
+
     /** #396: searches go with the account for the rest of the session ([SearchAccount]). */
     @Volatile private var searchWithAccount = false
 
@@ -573,7 +577,17 @@ class YouTubeMusic(
      */
     private suspend fun <T> searchAsked(query: String, filter: SearchFilter, body: JsonObject, read: (JsonObject) -> T, nextPage: Boolean = false, urlQuery: String = "", empty: (T) -> Boolean): T {
         if (SearchAccount.withAccount(api.signedIn, searchWithAccount)) return read(api.post("search", body, urlQuery))
-        val found = read(api.postAnonymous("search", body, urlQuery))
+        var found = try {
+            read(api.postAnonymous("search", body, urlQuery))
+        } catch (e: InnerTubeException) {
+            // Refused without the account, new visitor id and all: signed in, the account can still ask.
+            if (!api.signedIn || e.code !in REFUSED) throw e
+            return read(api.post("search", body, urlQuery))
+        }
+        // Nothing at all can be a stale visitor id's doing: asked again with a new one.
+        if (empty(found) && !nextPage && filter in FINDS_SONGS && api.refreshAfterNothing()) {
+            found = try { read(api.postAnonymous("search", body, urlQuery)) } catch (e: java.io.IOException) { found }
+        }
         if (!SearchAccount.askAgain(api.signedIn, query, filter, empty(found), nextPage)) return found
         val again = try { read(api.post("search", body, urlQuery)) } catch (e: java.io.IOException) { return found }
         if (empty(again)) return found

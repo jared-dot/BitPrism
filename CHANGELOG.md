@@ -2,6 +2,13 @@
 
 What changed in each release. Older releases are described on the [Releases page](https://github.com/Yigder/Prism/releases).
 
+## BitPrism v1.0.8
+
+- **Search recovers by itself.** When YouTube Music stops taking the saved visitor id or client version, BitPrism reads new ones and asks again, instead of every search failing until a restart. It also catches up when it was opened offline.
+- **Updates like FitDash's.** BitPrism looks for a new version when you open it, at most once an hour, on any connection. The window shows a progress bar and readable notes, and goes straight on to the installer. Releases published without a metadata file are found too.
+- **On the TV:** updates arrive there too (Settings, About), and playing from your phone opens the synced lyrics by itself.
+- The Downloader code that installed the original Prism on TVs is gone. Use Share BitPrism with a TV instead.
+
 ## Prism Glass v1.0.7 — development revision
 
 - Coordinate playback rate and pitch as one request, coalesce slider changes, and remove automatic callback restoration loops.

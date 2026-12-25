@@ -3,7 +3,6 @@ package com.prism.music.data.update
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.BatteryManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -30,8 +29,12 @@ internal class UpdateCoordinator(
             instance ?: UpdateCoordinator(context.applicationContext).also { instance = it }
         }
         const val DAY = 86_400_000L
+        const val HOUR = 3_600_000L
+        /** Without a connection nothing was asked, so this is soon enough to try again. */
+        const val OFFLINE_RETRY = 600_000L
+        /** Whether opening BitPrism asks GitHub: not more than once an hour. */
         fun stale(now: Long, checked: Long, retry: Long) =
-            now >= retry && (checked == 0L || now - checked !in 0 until DAY)
+            now >= retry && (checked == 0L || now - checked !in 0 until HOUR)
     }
 
     private val prefs = api.prefs
@@ -40,23 +43,29 @@ internal class UpdateCoordinator(
     private var transfer: Job? = null
     val state = MutableStateFlow(UpdateState())
     val auto get() = prefs.getBoolean("auto", true)
+    /** Without the daily background check (a TV has no notifications to say it in). */
+    fun setAuto(on: Boolean) = prefs.edit().putBoolean("auto", on).apply()
     private val restored = scope.async {
         api.cleanPartial()
         val saved = prefs.getString("release", null) ?: return@async
         val release = runCatching { Json.decodeFromString<PublishedApk>(saved) }
-            .getOrNull()?.takeIf { api.matchesMetadata(it) }
+            .getOrNull()?.takeIf { api.offers(it) }
         if (release != null) {
             val ready = runCatching { api.validFile(release) }.getOrDefault(false)
             state.value = UpdateState(if (ready) Phase.READY else Phase.AVAILABLE, release)
+        } else {
+            // Installed by now: the file is only taking up space.
+            prefs.edit().remove("release").apply()
+            api.apk.delete()
         }
     }
 
-    fun due(r: PublishedApk) = auto && (prefs.getLong("laterCode", 0) != r.versionCode ||
+    fun due(r: PublishedApk) = auto && (prefs.getLong("laterCode", 0) != r.key ||
         System.currentTimeMillis() >= prefs.getLong("later", 0))
 
     fun later() {
         val r = state.value.release ?: return
-        prefs.edit().putLong("laterCode", r.versionCode ?: return).putLong("later", System.currentTimeMillis() + DAY).apply()
+        prefs.edit().putLong("laterCode", r.key).putLong("later", System.currentTimeMillis() + DAY).apply()
         state.update { it.copy(show = false) }
     }
 
@@ -65,12 +74,22 @@ internal class UpdateCoordinator(
         state.value = UpdateState()
     }
 
+    /** Android only lets an app open the installer while it's on screen. */
+    @Volatile private var inFront = false
+
+    fun leave() { inFront = false }
+
+    /**
+     * On every return to the app (Android can keep it running for days): what was found earlier is there at once, and
+     * GitHub is asked again after an hour. The check is a few KB, so mobile data and a low battery don't hold it back.
+     */
     fun resume(notification: Boolean = false) {
+        inFront = true
         scope.launch {
             restored.await()
             val current = state.value
             if (current.phase == Phase.INSTALLING) state.update { it.copy(phase = Phase.READY) }
-            if (current.release != null && prefs.getLong("permissionVersion", 0) == current.release.versionCode) {
+            if (current.release != null && prefs.contains("permissionVersion") && prefs.getLong("permissionVersion", 0) == current.release.key) {
                 prefs.edit().remove("permissionVersion").apply()
                 state.update { it.copy(show = true, denied = !canInstall()) }
                 if (canInstall()) install()
@@ -78,12 +97,8 @@ internal class UpdateCoordinator(
             }
             if (!auto || current.busy) return@launch
             val network = app.getSystemService(ConnectivityManager::class.java)
-            val battery = app.getSystemService(BatteryManager::class.java)
-            val online = network.getNetworkCapabilities(network.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-            if (auto && online && !network.isActiveNetworkMetered && (battery.isCharging ||
-                    battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) > 15)) {
-                runCatching { check(false) }
-            }
+            val online = network.getNetworkCapabilities(network.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            if (online) runCatching { check(false) }
             state.update { if (it.release != null && (notification || due(it.release))) it.copy(show = true) else it }
         }
     }
@@ -120,8 +135,9 @@ internal class UpdateCoordinator(
                 found
             } catch (e: CancellationException) { state.value = old; throw e }
             catch (e: Exception) {
+                val unreached = e is java.net.UnknownHostException || e is java.net.SocketException || e is java.net.SocketTimeoutException
                 val failures = (prefs.getInt("failures", 0) + 1).coerceAtMost(6)
-                prefs.edit().putInt("failures", failures).putLong("retry", requested + (900_000L shl failures)).apply()
+                prefs.edit().putInt("failures", failures).putLong("retry", requested + if (unreached) OFFLINE_RETRY else 900_000L shl failures).apply()
                 state.value = if (manual) old.copy(phase = Phase.ERROR) else old
                 throw e
             }
@@ -144,6 +160,8 @@ internal class UpdateCoordinator(
                             progress = (fraction * 100).toInt()) }
                     }
                     state.update { it.copy(phase = Phase.READY) }
+                    // Straight on to Android's own question, if the window is still open.
+                    if (state.value.show && inFront) install()
                 } catch (e: CancellationException) {
                     state.update { it.copy(phase = Phase.AVAILABLE) }
                     throw e
@@ -159,7 +177,7 @@ internal class UpdateCoordinator(
                 if (state.value.phase != Phase.READY) return@withLock
                 state.update { it.copy(phase = Phase.VERIFYING, denied = false) }
                 try {
-                    if (!canInstall()) prefs.edit().putLong("permissionVersion", requireNotNull(r.versionCode)).commit()
+                    if (!canInstall()) prefs.edit().putLong("permissionVersion", r.key).commit()
                     state.update { it.copy(phase = Phase.INSTALLING) }
                     if (launchInstaller(r)) prefs.edit().remove("permissionVersion").apply()
                 } catch (_: Exception) {

@@ -551,7 +551,9 @@ const val V1_8_9 = 71
             tr(R.string.tour_180_tv_body),
             listOf(
                 tr(R.string.tour_180_tv_phone),
-                tr(R.string.tour_180_tv_get, com.prism.music.connect.TvInstall.DOWNLOADER_CODE),
+                com.prism.music.connect.TvInstall.DOWNLOADER_CODE.let { code ->
+                    if (code.isBlank()) tr(R.string.bp_tour_tv_get) else tr(R.string.tour_180_tv_get, code)
+                },
                 tr(R.string.tour_180_tv_big),
             ),
             listOf(PrismIcons.Tv, PrismIcons.Handoff),

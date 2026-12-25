@@ -79,10 +79,10 @@ class TvInstall(private val apk: () -> File?) {
         const val MIME = "application/vnd.android.package-archive"
 
         /**
-         * The AFTVnews Downloader code for `releases/latest/download/Prism.apk` (go.aftvnews.com; codes are permanent and
-         * the link always names the newest release). Also aftv.news/8986606 in a browser.
+         * The AFTVnews Downloader code for BitPrism's newest release (go.aftvnews.com). Blank: there is none, and the
+         * settings and the guide leave it out. (The one inherited from Prism installs Prism, not BitPrism.)
          */
-        const val DOWNLOADER_CODE = "8986606"
+        const val DOWNLOADER_CODE = ""
 
         /** The installed copy when it's one file (sideloaded Prism always is); null for a copy installed in parts. */
         fun installedApk(info: android.content.pm.ApplicationInfo): File? =

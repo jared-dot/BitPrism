@@ -260,7 +260,7 @@ data class TvAction(val label: String, val icon: androidx.compose.ui.graphics.ve
  * opens on the first; Back or Left closes it (the caller's BackHandler).
  */
 @Composable
-fun BoxScope.TvActionPanel(title: String, actions: List<TvAction>, modifier: Modifier = Modifier) {
+fun BoxScope.TvActionPanel(title: String, actions: List<TvAction>, modifier: Modifier = Modifier, note: String? = null) {
     val scheme = MaterialTheme.colorScheme
     Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color.Transparent, scheme.background.copy(alpha = 0.85f)))))
     Column(
@@ -268,6 +268,7 @@ fun BoxScope.TvActionPanel(title: String, actions: List<TvAction>, modifier: Mod
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(title, style = MaterialTheme.typography.headlineSmall, color = scheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (note != null) Text(note, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         // A list that scrolls: a choice can be long (Settings' 32 languages), and every one must be reachable.
         LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp)) {

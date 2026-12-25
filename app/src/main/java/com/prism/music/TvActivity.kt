@@ -22,6 +22,12 @@ class TvActivity : ComponentActivity() {
     // Each time Prism comes to the front (at most hourly): it can stay alive for days, with Home never built again (1.8.1.1).
     override fun onResume() {
         super.onResume()
+        com.prism.music.data.update.UpdateCoordinator.get(this).resume()
+    }
+
+    override fun onPause() {
+        com.prism.music.data.update.UpdateCoordinator.get(this).leave()
+        super.onPause()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

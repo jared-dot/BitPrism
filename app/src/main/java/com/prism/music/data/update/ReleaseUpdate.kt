@@ -30,12 +30,17 @@ import java.util.concurrent.TimeUnit
 
 @kotlinx.serialization.Serializable
 internal data class PublishedApk(val tag: String, val notes: String, val date: String, val name: String, val url: String,
-    val bytes: Long, val digest: String?, val versionCode: Long? = null, val packageId: String? = null, val certificates: Set<String> = emptySet())
+    val bytes: Long, val digest: String?, val versionCode: Long? = null, val packageId: String? = null, val certificates: Set<String> = emptySet()) {
+    /** What tells one offered version from another ("Later", and carrying on after the install permission). */
+    val key: Long get() = versionCode ?: tag.hashCode().toLong()
+}
 
 /** Public releases only. No credentials and no arbitrary download destination. APK archive is the final authority. */
 internal class ReleaseUpdate(private val context: Context) {
     val prefs = context.getSharedPreferences("release_updates", Context.MODE_PRIVATE)
     private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).callTimeout(3, TimeUnit.MINUTES).build()
+    /** Downloads: as long as it takes on a slow connection, but not on one that has stopped. */
+    private val transfers = http.newBuilder().callTimeout(0, TimeUnit.MILLISECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     private val dir get() = File(context.cacheDir,"share/updates")
     val apk get() = File(dir,"BitPrism-update.apk")
     private fun digest(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString(""){"%02x".format(it)}
@@ -48,12 +53,19 @@ internal class ReleaseUpdate(private val context: Context) {
         val i=installed()
         return release.versionCode?.let { ReleasePolicy.compatible(i.packageName,release.packageId.orEmpty(),code(i),it,certs(i),release.certificates) } == true && release.digest!=null
     }
-    private fun get(url:String):Response {
+    /**
+     * Whether [release] can be offered: by its metadata file, or, published without one, by its version and GitHub's own
+     * checksum. Either way the downloaded APK's package, version and signer have the last word ([verifyArchive]).
+     */
+    fun offers(release: PublishedApk): Boolean =
+        if (release.versionCode != null) matchesMetadata(release)
+        else release.digest != null && ReleasePolicy.newerVersion(com.prism.music.BuildConfig.VERSION_NAME, release.tag)
+    private fun get(url:String,client:OkHttpClient=http):Response {
         var next=url
         repeat(6){
             val u=next.toHttpUrlOrNull() ?: throw IOException("Invalid release URL")
             check(ReleasePolicy.trusted(u.host,u.isHttps) && u.username.isEmpty() && u.password.isEmpty() && u.port==443)
-            val r=http.newCall(Request.Builder().url(u).header("Accept","application/vnd.github+json").build()).execute()
+            val r=client.newCall(Request.Builder().url(u).header("Accept","application/vnd.github+json").build()).execute()
             if(r.code in 300..399){val location=r.header("Location"); r.close();next=location?.let{u.resolve(it)?.toString()}?:throw IOException("Missing redirect")}
             else if(r.isSuccessful)return r else { val status=r.code
                 if (status == 429 || status == 403) {
@@ -81,7 +93,16 @@ internal class ReleaseUpdate(private val context: Context) {
             val metadata = metadataAsset?.let { a ->
                 try{JSONObject(readBounded(get(a.getString("browser_download_url")),65536))}catch(e:CancellationException){throw e}catch(_:org.json.JSONException){null}
             }
-            if (metadata == null || metadata.isNull("sha256")) continue
+            if (metadata == null) {
+                // A metadata file that can't be read is left alone; without one, the release speaks for itself ([offers]).
+                if (metadataAsset != null) continue
+                val apk = rows.firstOrNull { ReleasePolicy.apkName(it.optString("name")) && it.optLong("size") in 1..350_000_000L } ?: continue
+                val plain = PublishedApk(release.optString("tag_name"), release.optString("body").take(8000), release.optString("published_at"),
+                    apk.optString("name"), apk.optString("browser_download_url"), apk.optLong("size"), ReleasePolicy.sha256(apk.optString("digest")))
+                if (offers(plain) && (best == null || best.versionCode == null && ReleasePolicy.newerVersion(best.tag, plain.tag))) best = plain
+                continue
+            }
+            if (metadata.isNull("sha256")) continue
             val candidate=rows.firstOrNull{a->ReleasePolicy.apkName(a.optString("name")) && a.optLong("size") in 1..350_000_000L && metadata.optString("asset")==a.optString("name")}?:continue
             val tag = release.optString("tag_name")
             val rawDigest = if (candidate.isNull("digest")) null else candidate.optString("digest")
@@ -100,7 +121,7 @@ internal class ReleaseUpdate(private val context: Context) {
         dir.mkdirs();check(dir.usableSpace>release.bytes+32_000_000);val partial=File.createTempFile("update-",".part.apk",dir)
         try{
             val hash=MessageDigest.getInstance("SHA-256");var size=0L
-            get(release.url).use{r->r.body.byteStream().use{input->partial.outputStream().use{out->val bytes=ByteArray(65536);while(true){ensureActive();val n=input.read(bytes);if(n<0)break;size+=n;check(size<=release.bytes);hash.update(bytes,0,n);out.write(bytes,0,n);progress(size.toFloat()/release.bytes)}}}}
+            get(release.url,transfers).use{r->r.body.byteStream().use{input->partial.outputStream().use{out->val bytes=ByteArray(65536);while(true){ensureActive();val n=input.read(bytes);if(n<0)break;size+=n;check(size<=release.bytes);hash.update(bytes,0,n);out.write(bytes,0,n);progress(size.toFloat()/release.bytes)}}}}
             ensureActive();check(size==release.bytes);val actual=hash.digest().joinToString(""){"%02x".format(it)};check(release.digest==null||actual==release.digest)
             progress(1f);check(verifyArchive(partial,release.versionCode));if(apk.exists())check(apk.delete());check(partial.renameTo(apk));apk
         }finally{partial.delete()}
@@ -111,7 +132,7 @@ internal class ReleaseUpdate(private val context: Context) {
         val current=installed();ReleasePolicy.compatible(current.packageName,archive.packageName,code(current),code(archive),certs(current),certs(archive))
     }.getOrDefault(false)
     fun validFile(release: PublishedApk): Boolean {
-        if (!matchesMetadata(release) || !apk.isFile || apk.length() != release.bytes) return false
+        if (!offers(release) || !apk.isFile || apk.length() != release.bytes) return false
         val hash = MessageDigest.getInstance("SHA-256")
         apk.inputStream().use { input ->
             val buffer = ByteArray(65536)
@@ -130,7 +151,11 @@ internal class ReleaseUpdate(private val context: Context) {
         check(validFile(release))
         val file = apk
         if(!context.packageManager.canRequestPackageInstalls()){
-            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return false
+            // Some TVs have only the whole list of apps, or keep it under Security.
+            val pages = listOf(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:${context.packageName}")),
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES), Intent(Settings.ACTION_SECURITY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+            for (page in pages) try { context.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return false } catch (_: android.content.ActivityNotFoundException) {}
+            return false
         }
         val uri=FileProvider.getUriForFile(context,"${context.packageName}.share",file)
         context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK));return true

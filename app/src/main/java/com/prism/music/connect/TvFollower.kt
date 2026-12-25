@@ -70,6 +70,7 @@ internal class TvFollower(private val c: AppContainer, private val link: HLink, 
 
     private fun start(first: FollowState) {
         c.queue.followingHost = true
+        _following.value = true
         apply(first.cleaned())
         c.player.afterPending { c.player.player?.addListener(this) }
         Log.i(TAG, "playing along with $from")
@@ -78,6 +79,7 @@ internal class TvFollower(private val c: AppContainer, private val link: HLink, 
     private fun end() {
         c.player.player?.removeListener(this)
         synchronized(TvFollower) { if (active !== this) return; active = null }
+        _following.value = false
         c.queue.followingHost = false
         c.player.setPlaying(false)
         Log.i(TAG, "stopped playing along with $from")
@@ -208,6 +210,9 @@ internal class TvFollower(private val c: AppContainer, private val link: HLink, 
         private const val TAG = "PrismTvFollow"
         /** How often the TV says where it is. */
         const val WHERE_EVERY_MS = 1_000L
+        private val _following = kotlinx.coroutines.flow.MutableStateFlow(false)
+        /** Whether a phone is playing on this TV now (the TV shows its lyrics by itself). */
+        val following: kotlinx.coroutines.flow.StateFlow<Boolean> = _following
         /** The phone this TV is playing along with now. */
         @Volatile private var active: TvFollower? = null
     }

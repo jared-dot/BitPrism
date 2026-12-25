@@ -1,11 +1,13 @@
 package com.prism.music.ui.screens.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.currentStateAsState
 import com.prism.music.BuildConfig
@@ -51,6 +53,7 @@ internal fun UpdatePopup(allowed: Boolean) {
     val coordinator = UpdateCoordinator.get(LocalContext.current)
     val state by coordinator.state.collectAsState()
     val release = state.release ?: return
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     var presented by remember(release.versionCode) { mutableStateOf(false) }
     val available = allowed && lifecycle == androidx.lifecycle.Lifecycle.State.RESUMED && (presented || OpenWindows.count == 0)
@@ -68,14 +71,18 @@ internal fun UpdatePopup(allowed: Boolean) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("v${BuildConfig.VERSION_NAME} → " + tr(R.string.bp_update_size, release.tag, release.bytes / 1_000_000))
                 when (state.phase) {
-                    Phase.DOWNLOADING -> Text("${tr(R.string.download_progress)} ${state.progress}%")
+                    Phase.DOWNLOADING -> {
+                        Text("${tr(R.string.download_progress)} ${state.progress}%")
+                        com.prism.music.ui.components.PrismProgressBar({ state.progress / 100f }, Modifier.padding(vertical = 8.dp))
+                    }
                     Phase.VERIFYING, Phase.CHECKING -> Text(tr(R.string.checking))
                     Phase.READY -> Text(tr(if (state.denied) R.string.bp_update_permission else R.string.bp_update_verified))
                     Phase.INSTALLING -> Text(tr(R.string.installing_prism, release.tag))
                     Phase.ERROR -> Text(tr(R.string.bp_update_rejected))
                     else -> Unit
                 }
-                Text(release.notes)
+                Text(ReleasePolicy.plainNotes(release.notes), Modifier.padding(top = 12.dp))
+                TextButton(onClick = { runCatching { uri.openUri(ReleasePolicy.page(release.tag)) } }) { Text(tr(R.string.bp_update_view)) }
             }
         },
         dismissButton = { TextButton(onClick = coordinator::later) { Text(tr(R.string.later)) } },

@@ -203,6 +203,11 @@ open class MainActivity : ComponentActivity() {
         com.prism.music.data.update.UpdateCoordinator.get(this).resume(intent.getBooleanExtra("showUpdate", false))
         intent.removeExtra("showUpdate")
     }
+
+    override fun onPause() {
+        com.prism.music.data.update.UpdateCoordinator.get(this).leave()
+        super.onPause()
+    }
     private val deepLink = MutableStateFlow<Uri?>(null)
 
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}

@@ -17,6 +17,14 @@ class ReleasePolicyTest {
         check(!ReleasePolicy.eligible(true,false,true));check(!ReleasePolicy.eligible(false,true,false));check(ReleasePolicy.eligible(false,true,true))
         check(ReleasePolicy.newer(9,10));check(!ReleasePolicy.newer(10,9));check(!ReleasePolicy.newer(10,10))
     }
+    @Test fun versionsAreComparedForReleasesWithoutMetadata() {
+        check(ReleasePolicy.newerVersion("1.0.7", "v1.0.8"));check(ReleasePolicy.newerVersion("1.0.9", "v1.0.10"));check(ReleasePolicy.newerVersion("1.0.7", "1.1"))
+        check(!ReleasePolicy.newerVersion("1.0.7", "v1.0.7"));check(!ReleasePolicy.newerVersion("1.0.7", "v1.0"));check(!ReleasePolicy.newerVersion("1.0.7", "nightly"))
+        check(!ReleasePolicy.newerVersion("1.0.8", "v1.0.8-beta.1"));check(ReleasePolicy.newerVersion("1.0.8-beta.1", "v1.0.8"))
+    }
+    @Test fun notesReadWithoutTheirMarkdown() {
+        check(ReleasePolicy.plainNotes("## New\r\n\r\n\r\n- **Search** [works](https://example.test)") == "New\n\n• Search works")
+    }
     @Test fun packageAndSignerMustMatch() {
         val signed=setOf("fixture")
         check(ReleasePolicy.compatible("p","p",8,9,signed,signed))
