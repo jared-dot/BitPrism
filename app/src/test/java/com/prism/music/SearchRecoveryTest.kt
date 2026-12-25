@@ -108,6 +108,32 @@ class SearchRecoveryTest {
         assertEquals("v3", visitors.last())
     }
 
+    @Test fun aKindThatHangsDoesNotHoldTheResults() = runBlocking {
+        val http = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            val req = chain.request()
+            // youtube.com's own search (Live) never answers in time; YouTube Music's do.
+            if (req.url.host == "www.youtube.com") Thread.sleep(9_000)
+            val text = if (req.url.encodedPath.contains("/youtubei/v1/")) found else page
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(200).message("fake")
+                .body(text.toResponseBody("application/json".toMediaType())).build()
+        }).build()
+        val started = System.nanoTime()
+        val results = YouTubeMusic(InnerTube(http, { AppSettings(visitorData = "old") })).searchTop("beat it")
+        assertEquals("oRdxUFDoQe0", results.top?.id)
+        org.junit.Assert.assertTrue((System.nanoTime() - started) / 1_000_000 < 8_000)
+    }
+
+    @Test fun theCursorComesBackAtTheEndOfAKeptSearch() {
+        val session = PrismSearchSession().apply { query.value = "Earrings" }
+        val field = SearchFieldText(session)
+        assertEquals(androidx.compose.ui.text.TextRange(8), field.value.selection)
+        field.change(androidx.compose.ui.text.input.TextFieldValue("Ear", androidx.compose.ui.text.TextRange(1)))
+        assertEquals("Ear", session.query.value)
+        assertEquals(androidx.compose.ui.text.TextRange(1), field.value.selection)
+        session.query.value = "earrings malcolm todd"
+        assertEquals(androidx.compose.ui.text.TextRange(21), field.value.selection)
+    }
+
     @Test fun signedOutAndRefusedSaysSo(): Unit = runBlocking {
         val ytm = ytm { _, _ -> 403 to "{}" }
         try { ytm.finds(); fail("refused") } catch (e: InnerTubeException) { assertEquals(403, e.code) }

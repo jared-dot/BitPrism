@@ -169,6 +169,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
     var top by remember { mutableStateOf<Load<TopSearch>?>(null) }
     var list by remember { mutableStateOf<Load<List<BrowseItem>>?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var tries by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var continuation by remember { mutableStateOf<String?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Worked out once from the first letter, apart from the typing: the next letter would cancel it and start it over.
@@ -192,6 +193,8 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
     fun submit(q: String) {
         if (q.isBlank()) return
         query = q; live = q.trim()
+        // Searching again for what failed asks again.
+        if (top is Load.Err || list is Load.Err) tries++
         focus.clearFocus()
         saveQuery(q)
     }
@@ -241,7 +244,7 @@ fun SearchScreen(bottomPadding: Dp, initialFocus: Boolean = false, initialVoice:
         delay(320)
         live = query.trim()
     }
-    LaunchedEffect(live, filter, onPhone) {
+    LaunchedEffect(live, filter, onPhone, tries) {
         if (live.isBlank()) { top = null; list = null; return@LaunchedEffect }
         if (onPhone) { loading = false; return@LaunchedEffect }
         loading = true

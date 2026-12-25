@@ -528,19 +528,37 @@ class YouTubeMusic(
     suspend fun searchTop(query: String, taste: SearchRank.Taste = SearchRank.Taste.NONE): TopSearch = kotlinx.coroutines.coroutineScope {
         val kinds = listOf(SearchFilter.SONGS, SearchFilter.ALBUMS, SearchFilter.ARTISTS, SearchFilter.PLAYLISTS, SearchFilter.VIDEOS, SearchFilter.LIVE)
         // YouTube's own "Top result" card, from its unfiltered search: it reads abbreviations and typos well.
-        val top = async { runCatching { youtubeTop(query) }.getOrNull() }
-        val attempts = kinds.map { f -> async { f to runCatching { search(query, f).items } } }.awaitAll()
+        // Asked apart from this search, so one kind YouTube leaves hanging never keeps the others off the screen.
+        val top = asking.async { runCatching { youtubeTop(query) }.getOrNull() }
+        val asked = kinds.map { f -> f to asking.async { runCatching { search(query, f).items } } }
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        fun <T> kotlinx.coroutines.Deferred<T>.ready(): T? = if (isCompleted && !isCancelled) getCompleted() else null
+        val attempts: List<Pair<SearchFilter, Result<List<BrowseItem>>>>
+        val cardAndSongs: Pair<BrowseItem?, List<SongItem>>?
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(ALL_KINDS_MS) { asked.map { it.second }.awaitAll(); top.await() }
+            // Nothing yet: whichever comes first.
+            kotlinx.coroutines.withTimeoutOrNull(ANY_KIND_MS) {
+                while (asked.any { !it.second.isCompleted } && asked.none { !it.second.ready()?.getOrNull().isNullOrEmpty() }) kotlinx.coroutines.delay(100)
+            }
+            attempts = asked.map { (f, d) -> f to (d.ready() ?: Result.failure(java.net.SocketTimeoutException("timeout"))) }
+            cardAndSongs = top.ready()
+        } finally {
+            asked.forEach { it.second.cancel() }
+            top.cancel()
+        }
         val results = attempts.map { (f, r) -> f to r.getOrDefault(emptyList()) }
         // Every search failed: keep why (offline, a timeout…), so the message can say so.
         if (results.all { it.second.isEmpty() }) throw java.io.IOException("Search failed", attempts.firstNotNullOfOrNull { it.second.exceptionOrNull() })
-        val (card, pageSongs) = top.await() ?: (null to emptyList())
+        val (card, pageSongs) = cardAndSongs ?: (null to emptyList())
         val ranked = SearchRank.rank(query, results, taste, card, pageSongs)
         // A title track on top whose album YouTube's album search left out (it varies from one request to the next:
         // "after hours" sometimes has no After Hours by The Weeknd): the song names its album, so look that up.
         val song = (ranked.top as? SongItem)?.song
         val ref = song?.album
         if (song == null || ref?.id == null || !SearchRank.namesItsAlbum(query, song)) return@coroutineScope ranked
-        val page = runCatching { album(ref.id) }.getOrNull()
+        val looked = asking.async { runCatching { album(ref.id) }.getOrNull() }
+        val page = try { kotlinx.coroutines.withTimeoutOrNull(ALBUM_MS) { looked.await() } } finally { looked.cancel() }
         if (page?.releaseKind != "Album") return@coroutineScope ranked
         SearchRank.withAlbumOnTop(ranked, com.prism.music.data.model.AlbumItem(
             ref.id, page.title, listOfNotNull("Album", page.artists.firstOrNull()?.name ?: song.primaryArtist, page.year?.toString()).joinToString(" • "),
@@ -563,6 +581,12 @@ class YouTubeMusic(
         }
         return searchAsked(query, SearchFilter.TOP, buildJsonObject { put("query", query) }, ::read) { it.first == null && it.second.isEmpty() }
     }
+
+    /** [searchTop]'s requests: how long it waits for all of them, then for any, and for a title track's album. */
+    private val ALL_KINDS_MS = 4_000L
+    private val ANY_KIND_MS = 20_000L
+    private val ALBUM_MS = 1_500L
+    private val asking = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     /** The answers with which YouTube turns a request away, whatever was searched. */
     private val REFUSED = setOf(400, 401, 403)

@@ -140,6 +140,7 @@ internal fun TabletWorkspaceNavigation(
     val motion = if (reduced) snap<Float>() else spring<Float>(dampingRatio = .84f, stiffness = Spring.StiffnessMediumLow)
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val field = remember(session) { SearchFieldText(session) }
     val focus = LocalFocusManager.current
     val context = LocalContext.current
     val voice = rememberVoiceSearch { session.query.value = it }
@@ -238,7 +239,7 @@ internal fun TabletWorkspaceNavigation(
                     Box(Modifier.weight(1f)) {
                         if (session.query.value.isEmpty()) Text(if (voice.listening) "Listening…" else "Search music", maxLines = 1,
                             overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        BasicTextField(value = session.query.value, onValueChange = { session.query.value = it }, singleLine = true,
+                        BasicTextField(value = field.value, onValueChange = field::change, singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { submit() }),
@@ -254,7 +255,7 @@ internal fun TabletWorkspaceNavigation(
                 Box(Modifier.width(closedSearch).fillMaxHeight().tabletCapsuleClick(if (searchActive) "Close search" else "Search") {
                     if (searchActive) { if (voice.listening) voice.toggle(); onCloseSearch() } else onSearch()
                 }, contentAlignment = Alignment.Center) {
-                    Icon(if (searchActive) PrismIcons.Close else PrismIcons.Search, if (searchActive) "Close search" else "Search", Modifier.size(23.dp))
+                    Icon(if (searchActive) PrismIcons.ArrowBack else PrismIcons.Search, if (searchActive) "Close search" else "Search", Modifier.size(23.dp))
                 }
             }
         }

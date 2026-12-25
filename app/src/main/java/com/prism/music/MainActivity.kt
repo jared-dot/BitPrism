@@ -788,6 +788,11 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
             }
         }
         val searchKeyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        // Search opens at once, ready to type; with a search kept from before, on its results (a tap on the text edits it).
+        val openSearch = {
+            activateSearch(false)
+            if (searchSession.query.value.isNotBlank()) searchFocus = false
+        }
         val searchFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
         val closeSearch: () -> Unit = {
             searchKeyboardController?.hide()
@@ -908,7 +913,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                 pendingPrimary = null
                 if (searchActive) com.prism.music.ui.screens.SearchTabRetap.trigger()
                 else if (useRail) activateSearch(false)
-                else if (searchExpanded) closeSearch() else searchExpanded = true
+                else if (searchExpanded) closeSearch() else openSearch()
                 return@select
             }
             if (pushTabs && tabMotion != null) pendingPrimary = r else selectPrimary(r)
@@ -1400,7 +1405,7 @@ private fun PrismRoot(deepLink: MutableStateFlow<Uri?>) {
                             com.prism.music.ui.theme.AdaptiveGlassContent(rootAppearance.background.value) {
                             PrismGlassChrome(tabs, activePrimary, settings, compactChrome, searchChrome, compactProgress, searchProgress, miniProgress, keyboardProgress,
                                 onExpand = { scrollDirection.reset(); barCompact = false }, onSelect = selectTab,
-                                onSearch = { if (searchChrome) closeSearch() else searchExpanded = true }, onActivateSearch = activateSearch,
+                                onSearch = { if (searchChrome) closeSearch() else openSearch() }, onActivateSearch = activateSearch,
                                 onOpenPlayer = { playerOpen = true }, searchActive = searchActive,
                                 searchSession = searchSession, initialFocus = searchFocus, initialVoice = searchVoice,
                                 onActivated = { searchVoice = false; searchFocus = false })

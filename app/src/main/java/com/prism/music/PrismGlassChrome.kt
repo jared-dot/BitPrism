@@ -47,6 +47,18 @@ class PrismSearchSession {
     fun submit() { if (query.value.isNotBlank()) submitCount++ }
 }
 
+/** The search box's text with its cursor: at the end whenever the text comes from elsewhere (a search kept from before). */
+@Stable
+internal class SearchFieldText(private val session: PrismSearchSession) {
+    private var last by mutableStateOf(atEnd(session.query.value))
+    val value: androidx.compose.ui.text.input.TextFieldValue
+        get() = session.query.value.let { if (last.text == it) last else atEnd(it) }
+
+    fun change(to: androidx.compose.ui.text.input.TextFieldValue) { last = to; session.query.value = to.text }
+
+    private fun atEnd(text: String) = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length))
+}
+
 /** One mini-player and one bottom geometry. The expanding field is anchored on the right,
  * and the tab capsule on the left. All positions derive from one root-owned fold, search, player and keyboard state. */
 @Composable
@@ -112,7 +124,7 @@ internal fun PrismGlassChrome(
                         Box(Modifier.size(48.dp).testTag("prism:search-toggle").clip(CircleShape).clickable(enabled = searching, onClickLabel = "Close search") {
                             if (voice.listening) voice.toggle(); onSearch()
                         }, contentAlignment = Alignment.Center) {
-                            Icon(PrismIcons.Close, "Close search", Modifier.size(24.dp))
+                            Icon(PrismIcons.ArrowBack, "Close search", Modifier.size(24.dp))
                         }
                         Spacer(Modifier.width(4.dp))
                         if (searchActive) {
@@ -120,10 +132,11 @@ internal fun PrismGlassChrome(
                                 fieldReady = true
                                 onDispose { fieldReady = false }
                             }
+                            val field = remember { SearchFieldText(searchSession) }
                             Box(Modifier.weight(1f)) {
                                 if (searchSession.query.value.isEmpty()) Text(if (voice.listening) "Listening…" else "Search music", maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                BasicTextField(value = searchSession.query.value, onValueChange = { searchSession.query.value = it }, singleLine = true,
+                                BasicTextField(value = field.value, onValueChange = field::change, singleLine = true,
                                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                     keyboardActions = KeyboardActions(onSearch = { submit() }),
@@ -134,13 +147,20 @@ internal fun PrismGlassChrome(
                                             enter
                                         })
                             }
-                            if (searchSession.query.value.isNotEmpty()) Box(Modifier.size(40.dp).clip(CircleShape).clickable { searchSession.query.value = "" }, contentAlignment = Alignment.Center) {
-                                Icon(PrismIcons.Close, "Clear search", Modifier.size(20.dp))
-                            }
                         } else Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(32.dp)).clickable(enabled = searching) { onActivateSearch(false) }, contentAlignment = Alignment.CenterStart) {
-                            Text("Search music", maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            // What was searched last stays in sight, never an empty box that fills in when it's tapped.
+                            val kept = searchSession.query.value
+                            Text(kept.ifEmpty { "Search music" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (kept.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                         }
-                        Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = searching) {
+                        // One button at the end: the microphone while the box is empty, clear once there's text.
+                        if (searchSession.query.value.isNotEmpty() && !voice.listening) Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = searching) {
+                            searchSession.query.value = ""
+                            if (searchActive) { runCatching { focusRequester.requestFocus() }; keyboard?.show() }
+                        }, contentAlignment = Alignment.Center) {
+                            Icon(PrismIcons.Close, "Clear search", Modifier.size(20.dp))
+                        } else Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = searching) {
                             if (!searchActive) onActivateSearch(true) else { focus.clearFocus(); keyboard?.hide(); voice.toggle() }
                         }, contentAlignment = Alignment.Center) {
                             Icon(if (voice.listening) PrismIcons.Close else PrismIcons.Mic, if (voice.listening) "Cancel listening" else "Voice search",
@@ -151,7 +171,7 @@ internal fun PrismGlassChrome(
                         .clickable(enabled = compact || searching, onClickLabel = if (searching) "Close search" else "Search") {
                             if (voice.listening) voice.toggle(); onSearch()
                         }, contentAlignment = Alignment.Center) {
-                        Icon(if (searching) PrismIcons.Close else PrismIcons.Search,
+                        Icon(if (searching) PrismIcons.ArrowBack else PrismIcons.Search,
                             if (searching) "Close search" else "Search", Modifier.size(28.dp))
                     }
                 }
